@@ -1,0 +1,437 @@
+/* Kin OS — Interactive Demo Modals & Mobile Menu Drawer
+   Matches the exact dark-glass squircle system in tokens.css / kin.css. */
+
+.kin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.72);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  animation: kin-fade-in 200ms var(--ease-out);
+}
+
+@keyframes kin-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.kin-modal {
+  position: relative;
+  width: min(100%, 460px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+  border-radius: var(--r-l);
+  background: rgba(24, 24, 28, 0.92);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  color: var(--ink-1);
+  box-shadow: 0 28px 80px -24px rgba(0, 0, 0, 0.75);
+  animation: kin-modal-in 240ms var(--ease-expo);
+}
+
+@keyframes kin-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+.kin-modal__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kin-modal__close {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--fill-2);
+  color: var(--ink-1);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-ui) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+}
+
+.kin-modal__close:hover {
+  background: var(--fill-3);
+}
+
+.kin-modal__close:active {
+  transform: scale(var(--press));
+}
+
+.kin-modal__head {
+  display: grid;
+  gap: 6px;
+}
+
+.kin-modal__title {
+  margin: 0;
+  font-size: clamp(20px, 2.2vw, 24px);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: var(--tr-l);
+  color: var(--ink-1);
+}
+
+.kin-modal__sub {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.kin-modal__disclaimer {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-s);
+  background: var(--fill-1);
+  font-size: 12px;
+  line-height: 1.4;
+  color: #c4c4ca;
+}
+
+.kin-modal__form {
+  display: grid;
+  gap: 16px;
+}
+
+.kin-field {
+  display: grid;
+  gap: 8px;
+}
+
+.kin-field__label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.kin-field__input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--card);
+  color: var(--ink-1);
+  font: 400 15px / 1 var(--font-text);
+  letter-spacing: var(--tr-m);
+}
+
+.kin-field__input::placeholder {
+  color: var(--ink-3);
+}
+
+.kin-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kin-choice {
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--fill-1);
+  color: var(--ink-2);
+  font: 500 13px / 1 var(--font-text);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-ui) var(--ease-out),
+    color var(--dur-ui) var(--ease-out);
+}
+
+.kin-choice.is-on {
+  background: rgba(200, 169, 235, 0.22);
+  color: var(--ink-1);
+}
+
+.kin-modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--r-s);
+  font: 500 14px / 1 var(--font-text);
+  letter-spacing: var(--tr-s);
+  cursor: pointer;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-ui) var(--ease-out);
+}
+
+.kin-btn:active {
+  transform: scale(var(--press));
+}
+
+.kin-btn--primary {
+  background: var(--yellow);
+  color: var(--bg);
+}
+
+.kin-btn--primary:hover {
+  background: #ecf04a;
+}
+
+.kin-btn--secondary {
+  background: #3c3c42;
+  color: var(--ink-1);
+}
+
+.kin-btn--secondary:hover {
+  background: #4b4b53;
+}
+
+.kin-btn--full {
+  width: 100%;
+}
+
+.kin-result {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--r-m);
+  background: var(--fill-1);
+}
+
+.kin-result__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-1);
+}
+
+.kin-result__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.kin-result__meta {
+  margin: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--lavender);
+}
+
+/* Status rows */
+.kin-status-list {
+  display: grid;
+  gap: 10px;
+}
+
+.kin-status-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-m);
+  background: var(--fill-1);
+}
+
+.kin-status-row__name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-1);
+}
+
+.kin-status-row__detail {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.kin-status-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--r-s);
+  background: var(--fill-2);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-1);
+}
+
+.kin-status-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lavender);
+}
+
+.kin-status-pill--live .kin-status-pill__dot {
+  background: var(--cyan);
+}
+
+.kin-status-pill--quiet .kin-status-pill__dot {
+  background: var(--ink-2);
+}
+
+.kin-jump-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kin-jump-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--r-s);
+  background: var(--fill-1);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-1);
+  transition: background-color var(--dur-ui) var(--ease-out);
+}
+
+.kin-jump-link:hover {
+  background: var(--fill-2);
+}
+
+/* Mobile menu sheet */
+.kin-mobile-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: rgba(0, 0, 0, 0.56);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: kin-fade-in 180ms var(--ease-out);
+}
+
+.kin-mobile-drawer {
+  position: fixed;
+  top: 64px;
+  inset-inline: 8px;
+  z-index: 36;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--r-l);
+  background: rgba(24, 24, 28, 0.94);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.72);
+  animation: kin-modal-in 200ms var(--ease-expo);
+}
+
+.kin-mobile-drawer__status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: var(--r-s);
+  background: var(--fill-1);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.kin-mobile-drawer__links {
+  display: grid;
+  gap: 6px;
+}
+
+.kin-mobile-drawer__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--fill-1);
+  color: var(--ink-1);
+  font: 500 14px / 1 var(--font-text);
+  text-align: start;
+  cursor: pointer;
+}
+
+.kin-mobile-drawer__link:hover {
+  background: var(--fill-2);
+}
+
+.kin-mobile-drawer__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+/* Kin-styled NotFound route */
+.kin-notfound {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--site);
+  color: var(--ink-1);
+}
+
+.kin-notfound__card {
+  width: min(100%, 440px);
+  display: grid;
+  gap: 18px;
+  padding: 28px;
+  border-radius: var(--r-l);
+  background: rgba(40, 40, 44, 0.56);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  text-align: center;
+  justify-items: center;
+}
+
+.kin-notfound__code {
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-size: 64px;
+  line-height: 1;
+  color: var(--lavender);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kin-modal-backdrop,
+  .kin-modal,
+  .kin-mobile-drawer-backdrop,
+  .kin-mobile-drawer {
+    animation: none;
+  }
+}

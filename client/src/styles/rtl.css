@@ -1,0 +1,140 @@
+/* Kin OS — Arabic (ar / RTL) edition overrides.
+   Loaded last so it tunes typography and direction without changing the base composition:
+   palette, spacing rhythm, motion and the WebGL stage stay untouched. */
+
+html[dir="rtl"] {
+  /* Arabic UI face (Cairo) with Inter / Helvetica Latin fallbacks */
+  --font-text: "Cairo", "IBM Plex Sans Arabic", "Inter", "Helvetica Neue", Arial,
+    sans-serif;
+  /* Arabic display face for the hero greeting and pixel accents */
+  --font-pixel: "Readex Pro", "Cairo", "Inter", sans-serif;
+  --font-dots: "Readex Pro", "Cairo", sans-serif;
+
+  /* Arabic ascenders/descenders need generous leading */
+  --lh-s: 1.5;
+  --lh-m: 1.65;
+  --lh-l: 1.4;
+  --lh-d1: 1.2;
+}
+
+/* Arabic is a connected script: never letter-space it (breaks cursive joins) */
+html[dir="rtl"] *,
+html[dir="rtl"] *::before,
+html[dir="rtl"] *::after {
+  letter-spacing: 0 !important;
+}
+
+html[dir="rtl"] body {
+  text-align: start;
+}
+
+/* Hero greeting: Arabic glyphs are wider and join, so give the display line
+   a slightly larger cap-height scale while keeping the same vertical anchor */
+html[dir="rtl"] .hero__title {
+  font-weight: 600;
+  /* "مرحبًا، أنا Kin" measures ~6.07px per 100px of font size: keep ~5% side margin */
+  font-size: calc((100vw - 48px) / 6.4);
+  text-transform: none;
+}
+
+@media (max-width: 767px) {
+  html[dir="rtl"] .hero__title {
+    inset-inline-start: 0;
+    font-size: calc((100vw - 48px) / 3.35);
+    line-height: 1.3;
+  }
+}
+
+/* Frame headline on the light OS ground */
+html[dir="rtl"] .frame-head__title {
+  line-height: 1.45;
+}
+
+/* Editorial headlines & panel titles: slightly heavier weight reads better in Arabic */
+html[dir="rtl"] .screen__title {
+  line-height: 1.5;
+}
+
+html[dir="rtl"] .screen__text {
+  max-width: 44ch;
+  line-height: 1.75;
+}
+
+/* Pills and chips: keep the fixed OS heights, allow the text to breathe */
+html[dir="rtl"] .badge,
+html[dir="rtl"] .chip,
+html[dir="rtl"] .seg__btn,
+html[dir="rtl"] .lchip,
+html[dir="rtl"] .kin-choice,
+html[dir="rtl"] .kin-status-pill {
+  line-height: 1.3;
+}
+
+/* Keyboard shortcut keys stay LTR and compact */
+html[dir="rtl"] kbd {
+  direction: ltr;
+  letter-spacing: 0 !important;
+}
+
+/* Numeric OS data stays LTR-stable */
+html[dir="rtl"] .stat__value,
+html[dir="rtl"] .kin-result__meta {
+  direction: ltr;
+  text-align: start;
+}
+
+html[dir="rtl"] .stat__value {
+  text-align: end;
+}
+
+html[dir="rtl"] .stat__value small {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Directional glyphs (↘ ↗) mirror to ↙ ↖ in RTL */
+.ico-flip {
+  display: inline-block;
+}
+
+[dir="rtl"] .ico-flip {
+  transform: scaleX(-1);
+}
+
+/* Mobile menu button: the two lines read the same mirrored */
+[dir="rtl"] .hd__menu-lines {
+  justify-items: end;
+}
+
+/* Composer typed text / placeholder: Arabic input reads from the right */
+html[dir="rtl"] .composer__text {
+  line-height: 1.7;
+}
+
+/* Modal body copy: native-grade leading */
+html[dir="rtl"] .kin-modal__title {
+  line-height: 1.45;
+}
+
+html[dir="rtl"] .kin-modal__sub,
+html[dir="rtl"] .kin-result__text,
+html[dir="rtl"] .kin-modal__disclaimer {
+  line-height: 1.7;
+}
+
+html[dir="rtl"] .kin-field__label {
+  line-height: 1.5;
+}
+
+html[dir="rtl"] .kin-field__input {
+  line-height: 1.4;
+}
+
+html[dir="rtl"] .kin-mobile-drawer__link {
+  line-height: 1.3;
+}
+
+/* Email / handle placeholders are Latin: keep them LTR inside the RTL form */
+html[dir="rtl"] .kin-field__input {
+  text-align: start;
+}

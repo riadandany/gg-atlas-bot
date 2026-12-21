@@ -1,0 +1,17 @@
+/* Self-hosted Geist Pixel (Vercel, OFL-1.1) from client/public/fonts/ */
+
+@font-face {
+  font-family: "Geist Pixel Square";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/GeistPixel-Square.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Pixel Circle";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/GeistPixel-Circle.woff2") format("woff2");
+}
