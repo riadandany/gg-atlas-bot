@@ -1,0 +1,7 @@
+import express from "express";
+import type { Request, Response } from "express";
+import { registerAtlasApi } from "../server/_core/atlasApi";
+const app = express();
+app.use(express.json({limit:"1mb"}));
+registerAtlasApi(app);
+export default function handler(req:Request,res:Response){return app(req,res);}

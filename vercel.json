@@ -1,0 +1,9 @@
+{
+  "buildCommand": "pnpm build:static",
+  "outputDirectory": "dist/public",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "rewrites": [
+    { "source": "/api/atlas/:path*", "destination": "/api/atlas" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}
