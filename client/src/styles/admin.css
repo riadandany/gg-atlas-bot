@@ -31,3 +31,74 @@ html[data-atlas-theme="dark"] .admin-feature,html[data-atlas-theme="dark"] .admi
 html[data-atlas-theme="dark"] .admin-empty{border-color:#4b3c22;color:#c9bea9}html[data-atlas-theme="dark"] .admin-error{border-color:#69423a;background:#2b1c19;color:#ffd2c9}html[data-atlas-theme="dark"] .admin-toast{border-color:#35533d;background:#1b2a20;color:#c6f2d7}html[data-atlas-theme="dark"] .password-banner{border-color:#4b3c22;background:#242018}html[data-atlas-theme="dark"] .password-banner p{color:#d0c5b0}
 html[data-atlas-theme="dark"] .admin-account-status{background:#1d3325;color:#a9dfb6}html[data-atlas-theme="dark"] .admin-account-status.inactive{background:#39231f;color:#ffb7a7}html[data-atlas-theme="dark"] .admin-role-badge{background:#28231a;color:#e5c978}html[data-atlas-theme="dark"] .admin-account-main>p{color:#c3b9a5}html[data-atlas-theme="dark"] .admin-generated-code{border-color:#436c50;background:#1b2a20}html[data-atlas-theme="dark"] .admin-generated-code b{color:#c6f2d7}html[data-atlas-theme="dark"] .admin-generated-code p{color:#c2ddc9}html[data-atlas-theme="dark"] .admin-generated-code code{border-color:#39583d;background:#111d15;color:#d5fff0}
 html[data-atlas-theme="dark"] .notice-tools label{color:#e0d7c5}html[data-atlas-theme="dark"] .notice-tools>button{border-color:#4b3c22;background:#28231a;color:#ebd79f}html[data-atlas-theme="dark"] .atlas-notice-editor{border-color:#4b3c22;background:#11100e;color:#f4eddf}html[data-atlas-theme="dark"] .atlas-notice-editor:empty:before{color:#a99f8b}html[data-atlas-theme="dark"] .admin-plan-save{background:#dfbd70;color:#19160e}
+
+/* Final admin polish: consistent hierarchy, resilient rows, and keyboard clarity. */
+.admin-layout{min-width:0}
+.admin-content{min-width:0}
+.admin-content>header{align-items:center;padding-bottom:18px;border-bottom:1px solid #e8e1d2}
+.admin-content>header>div{min-width:0}
+.admin-content>header small{display:inline-flex;align-items:center;min-height:25px;padding:3px 9px;border:1px solid #e7ddc7;border-radius:999px;background:#fbf8f0;color:#816328;font-weight:600}
+.admin-content>header h1{line-height:1.35;overflow-wrap:anywhere}
+.admin-card{min-width:0;box-shadow:0 8px 24px rgba(40,34,23,.045);transition:border-color .18s ease,box-shadow .18s ease}
+.admin-grid>.admin-card{height:100%}
+.admin-card :where(p,small,b,label,button,a){overflow-wrap:anywhere}
+.admin-subhead{align-items:flex-start;padding-bottom:15px;border-bottom:1px solid #eee8da}
+.admin-subhead>div{min-width:0}
+.admin-form>label,.admin-login label,.admin-add-fields>label,.admin-plan>label,.admin-code-form>label,.atlas-notice-form>label{line-height:1.6}
+.admin-form input,.admin-form textarea,.admin-login input,.admin-add-fields input,.admin-add-fields select,.admin-inline-field select,.admin-price-input input,.admin-code-form input,.admin-code-form select,.admin-plan input:not([type=checkbox]),.admin-plan textarea,.atlas-notice-form input,.atlas-notice-form select,.atlas-notice-editor,.notice-tools select{max-width:100%;min-width:0}
+.admin-feature,.admin-account,.admin-code-row,.atlas-discord-user{min-width:0}
+.admin-feature>div,.admin-account-main,.admin-account-controls,.admin-code-row>div,.atlas-discord-user>div{min-width:0}
+.admin-account-main{grid-template-columns:minmax(0,auto) auto auto}
+.admin-feature button,.admin-side-bottom button,.admin-show-password,.notice-tools>button{border-radius:8px;transition:background-color .16s ease,color .16s ease}
+.admin-feature button{padding:8px 10px}
+.admin-admins>header button,.admin-card button,.admin-sidebar button,.admin-menu-trigger,.admin-login a,.admin-content>header>a{transition:filter .16s ease,background-color .16s ease,border-color .16s ease}
+.admin-sidebar>button.active{box-shadow:inset 3px 0 0 #bd913b}
+.admin-content>header>a{min-height:38px;padding:8px 11px;border:1px solid #e7ddc7;border-radius:10px;background:#fffefa;white-space:nowrap}
+.admin-content>header>a:hover{background:#f7f1e4}
+.admin-content>header .admin-menu-trigger{flex:none}
+.admin-content :where(button,a,input,select,textarea,[contenteditable="true"],summary):focus-visible,.admin-sidebar>button:focus-visible,.admin-sidebar a:focus-visible,.admin-drawer-close:focus-visible{outline:3px solid #9b762d;outline-offset:3px}
+.admin-login :where(input,button,a):focus-visible{outline-color:#9b762d}
+.admin-content>header .admin-menu-trigger:focus-visible{outline-color:#dfbd70}
+.admin-add-actions button,.admin-subhead>button,.admin-form>button,.admin-plan-save,.admin-code-form button,.admin-generated-code button,.atlas-notice-form>button{min-height:44px}
+.admin-generated-code,.admin-error,.admin-toast{min-width:0;overflow-wrap:anywhere}
+.admin-generated-code code{max-width:100%}
+.admin-dot{display:none!important}
+
+@media(max-width:850px){
+  .admin-content{padding-inline:clamp(18px,4vw,34px)}
+  .admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admin-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+  .admin-content{padding:18px 14px 28px}
+  .admin-content>header{align-items:flex-start;padding-bottom:14px}
+  .admin-content>header>div{flex:1 1 100%;order:2}
+  .admin-content>header .admin-menu-trigger{order:1}
+  .admin-content>header>a{order:3;margin-inline-start:auto}
+  .admin-content>header h1{font-size:clamp(23px,7vw,29px);margin:8px 0 0}
+  .admin-grid,.admin-plan-grid{grid-template-columns:minmax(0,1fr)}
+  .admin-subhead{gap:12px}
+  .admin-subhead>button{max-width:100%;white-space:normal}
+  .admin-feature{grid-template-columns:minmax(0,1fr) auto}
+  .admin-feature>div{overflow-wrap:anywhere}
+  .admin-feature>label{grid-column:1}
+  .admin-feature>button{grid-column:2;grid-row:2}
+  .admin-account-main{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .admin-account-main .admin-role-badge{grid-column:1/-1;justify-self:start}
+  .admin-account-main>p{grid-column:1/-1}
+  .admin-account-controls{gap:10px}
+  .admin-code-row{overflow-wrap:anywhere}
+  .admin-code-row p{line-height:1.7}
+  .admin-content :where(input,select,textarea){font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){
+  .admin-card,.admin-feature button,.admin-side-bottom button,.admin-show-password,.notice-tools>button,.admin-admins>header button,.admin-sidebar button,.admin-menu-trigger,.admin-login a,.admin-content>header>a{transition:none}
+}
+html[data-atlas-theme="dark"] .admin-content>header{border-color:#40351f}
+html[data-atlas-theme="dark"] .admin-content>header small{border-color:#4b3c22;background:#201c15;color:#e2bd70}
+html[data-atlas-theme="dark"] .admin-content>header>a{border-color:#4b3c22;background:#1b1915;color:#e2bd70}
+html[data-atlas-theme="dark"] .admin-content>header>a:hover{background:#28231a}
+html[data-atlas-theme="dark"] .admin-card{box-shadow:0 10px 28px #0003}
+html[data-atlas-theme="dark"] .admin-subhead{border-color:#40351f}
+html[data-atlas-theme="dark"] .admin-content :where(button,a,input,select,textarea,[contenteditable="true"],summary):focus-visible,html[data-atlas-theme="dark"] .admin-sidebar>button:focus-visible,html[data-atlas-theme="dark"] .admin-sidebar a:focus-visible{outline-color:#dfbd70}
+html[data-atlas-theme="dark"] .admin-sidebar>button.active{box-shadow:inset 3px 0 0 #dfbd70}

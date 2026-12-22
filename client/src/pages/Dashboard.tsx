@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowRight, BadgeCheck, Bell, Bot, ChevronLeft, CircleAlert, Crown, ExternalLink, LayoutDashboard, LoaderCircle, LogOut, MessageCircle, RefreshCw, Shield, Users } from "lucide-react";
 import { useParams } from "wouter";
 import { applySavedAtlasTheme, atlasDashboardMutation, atlasDashboardRequest, atlasGuildInviteUrl, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
+import { readAtlasGuildCache, writeAtlasGuildCache } from "@/lib/atlasGuildCache";
 import "@/styles/dashboard.css";
 
 type AuthState = {
@@ -125,9 +126,20 @@ export function Dashboard() {
   const [filter, setFilter] = useState("all");
   const [reloadKey, setReloadKey] = useState(0);
   const [poster,setPoster]=useState<PosterSubscription|null>(null);const [posterError,setPosterError]=useState("");
+  const [guildsOwner, setGuildsOwner] = useState("");
+  const [usingCachedList, setUsingCachedList] = useState(false);
+  const [lastGuildSyncAt, setLastGuildSyncAt] = useState<number | null>(null);
+  const latestGuildRequest = useRef(0);
 
   useEffect(() => {
-    const refreshWhenAvailable = () => { if (document.visibilityState === "visible") setReloadKey((value) => value + 1); };
+    let lastAutomaticRefresh = Date.now();
+    const refreshWhenAvailable = () => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastAutomaticRefresh < 7000) return;
+      lastAutomaticRefresh = now;
+      setReloadKey((value) => value + 1);
+    };
     window.addEventListener("online", refreshWhenAvailable);
     window.addEventListener("focus", refreshWhenAvailable);
     document.addEventListener("visibilitychange", refreshWhenAvailable);
@@ -135,37 +147,62 @@ export function Dashboard() {
   }, []);
 
   useEffect(() => {
-    if (!auth.session) { setLoading(false); return; }
+    if (!auth.session) { setLoading(false); setGuilds([]); setGuildsOwner(""); setUsingCachedList(false); setLastGuildSyncAt(null); return; }
     let alive = true;
+    const userId = auth.session.user.id;
+    const requestId = ++latestGuildRequest.current;
+    const cached = readAtlasGuildCache(userId);
+    setGuildsOwner(userId);
+    if (cached) {
+      setGuilds(cached.guilds);
+      setUsingCachedList(true);
+      setLastGuildSyncAt(cached.savedAt);
+    } else {
+      setGuilds([]);
+      setUsingCachedList(false);
+      setLastGuildSyncAt(null);
+    }
     setLoading(true);
     setError("");
     setReconnectRequired(false);
+    setPosterError("");
+    setPoster(null);
     void atlasDashboardRequest<PosterSubscription>("/api/atlas/dashboard/subscription",auth.session).then(x=>{if(alive)setPoster(x)}).catch(e=>{if(alive)setPosterError(e instanceof Error?e.message:"تعذر تحميل حالة Poster")});
     void atlasDashboardRequest<GuildSummary[]>("/api/atlas/dashboard/guilds", auth.session)
-      .then((result) => { if (alive) setGuilds(result); })
-      .catch((cause) => { if (alive) { setError(cause instanceof Error ? cause.message : "تعذر تحميل سيرفراتك."); setReconnectRequired((cause as { code?: string })?.code === "discord_reauth_required"); } })
-      .finally(() => { if (alive) setLoading(false); });
+      .then((result) => {
+        if (!alive || requestId !== latestGuildRequest.current) return;
+        setGuildsOwner(userId);
+        setGuilds(result);
+        setUsingCachedList(false);
+        const syncedAt = Date.now();
+        setLastGuildSyncAt(syncedAt);
+        writeAtlasGuildCache(userId, result);
+      })
+      .catch((cause) => { if (alive && requestId === latestGuildRequest.current) { setError(cause instanceof Error ? cause.message : "تعذر تحميل سيرفراتك."); setReconnectRequired((cause as { code?: string })?.code === "discord_reauth_required"); } })
+      .finally(() => { if (alive && requestId === latestGuildRequest.current) setLoading(false); });
     return () => { alive = false; };
   }, [auth.session?.access_token, auth.session?.provider_token, reloadKey]);
 
   const login = () => { void beginDiscordLogin("/dashboard").catch((cause) => setError(cause instanceof Error ? cause.message : "تعذر بدء تسجيل الدخول.")); };
   if (auth.loading || !auth.session) return <AuthRequired loading={auth.loading} error={auth.error} onLogin={login}/>;
   const reconnect = Boolean(error && (reconnectRequired || /إعادة ربط|انتهت صلاحية (?:تفويض|ربط) Discord/i.test(error)));
-  const visible = guilds.filter((guild) => filter === "all" || (filter === "manage" ? guild.can_manage : !guild.can_manage));
+  const accountGuilds = guildsOwner === auth.session.user.id ? guilds : [];
+  const visible = accountGuilds.filter((guild) => filter === "all" || (filter === "manage" ? guild.can_manage : !guild.can_manage));
   const sorted = [...visible].sort((a, b) => Number(b.can_manage) - Number(a.can_manage) || a.name.localeCompare(b.name));
 
   return <DashboardFrame session={auth.session} client={auth.client} active="servers">
     <div className="dashboard-heading"><div><small>مساحة حسابك</small><h1>لوحة التحكم</h1><p>تظهر هنا السيرفرات التي تنتمي إليها. تفتح لوحة السيرفر للمالك أو لمن يملك صلاحية Discord Administrator، أيّاً كان اسم الرتبة.</p></div><button className="dashboard-refresh" disabled={loading} onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> تحديث القائمة</button></div>
     {reconnect && <ReconnectNotice error={error} onReconnect={login}/>}
-    {error && !reconnect && <div className="dashboard-alert" role="alert"><CircleAlert size={19}/><div><b>تعذر تحميل سيرفرات Discord</b><p>{error}</p><button onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> إعادة المحاولة</button></div></div>}
+    {error && !reconnect && <div className="dashboard-alert" role="alert"><CircleAlert size={19}/><div><b>{accountGuilds.length ? "تعذر تحديث قائمة Discord" : "تعذر تحميل سيرفرات Discord"}</b><p>{error}{accountGuilds.length && lastGuildSyncAt ? ` — بقيت آخر قائمة ناجحة ظاهرة (آخر تحديث ${new Date(lastGuildSyncAt).toLocaleString("ar")}).` : ""}</p><button onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> إعادة المحاولة</button></div></div>}
+    {usingCachedList && !error && lastGuildSyncAt && <div className="dashboard-alert dashboard-cache-note" role="status"><Shield size={18}/><div><b>قائمة محفوظة لهذا الحساب</b><p>نعرض آخر قائمة ناجحة من {new Date(lastGuildSyncAt).toLocaleString("ar")}. يتم التحقق مجدداً من Discord قبل فتح لوحة أي سيرفر.</p></div></div>}
     <section className="poster-status-card"><div><small>Poster · حساب Discord</small><h2>{poster?.active?"Active":"لا يوجد منشور نشط"}</h2><p>هذا الاستحقاق user-scoped (مرتبط بحساب Discord)، وليس بخطة سيرفر.</p>{poster?.plan&&<p>الخطة: {poster.plan.name} · المنشورات النشطة: {poster.active_post_count}</p>}</div>{posterError&&<p role="status">حالة Poster غير متاحة: {posterError} — قد تكون الهجرة المطلوبة لم تُشغّل بعد.</p>}{poster?.posts?.map((post,i)=><p key={post.id||i}>{post.title||"منشور Poster"} {post.url&&<a href={post.url} target="_blank" rel="noreferrer">فتح المنشور</a>}</p>)}</section>
     <section className="guild-overview">
-      <div className="guild-overview-item"><span><Bot size={17}/></span><div><b>{guilds.length}</b><small>كل السيرفرات</small></div></div>
-      <div className="guild-overview-item"><span><Crown size={17}/></span><div><b>{guilds.filter((guild) => guild.can_manage).length}</b><small>لديك صلاحية إدارتها</small></div></div>
-      <div className="guild-overview-item"><span><Users size={17}/></span><div><b>{guilds.filter((guild) => !guild.can_manage).length}</b><small>عضو للعرض فقط</small></div></div>
+      <div className="guild-overview-item"><span><Bot size={17}/></span><div><b>{accountGuilds.length}</b><small>كل السيرفرات</small></div></div>
+      <div className="guild-overview-item"><span><Crown size={17}/></span><div><b>{accountGuilds.filter((guild) => guild.can_manage).length}</b><small>لديك صلاحية إدارتها</small></div></div>
+      <div className="guild-overview-item"><span><Users size={17}/></span><div><b>{accountGuilds.filter((guild) => !guild.can_manage).length}</b><small>عضو للعرض فقط</small></div></div>
     </section>
     <div className="guild-list-heading"><div><h2>سيرفراتك</h2><p>لوحة السيرفر لا تُفتح إلا بعد تأكيد Discord وجود ATLAS، وبصلاحية المالك أو Administrator.</p></div><div className="guild-filters" role="group" aria-label="تصفية السيرفرات"><button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>الكل</button><button className={filter === "manage" ? "active" : ""} onClick={() => setFilter("manage")}>صلاحية إدارة</button><button className={filter === "member" ? "active" : ""} onClick={() => setFilter("member")}>عضو فقط</button></div></div>
-    {loading ? <div className="dashboard-loading"><LoaderCircle className="spin" size={22}/> جارٍ جلب السيرفرات والتحقق من ATLAS…</div> : sorted.length ? <div className="guild-grid">{sorted.map((guild) => <GuildCard key={guild.id} guild={guild}/>)}</div> : <div className="dashboard-empty"><Bot size={28}/><b>لم نعثر على سيرفرات ضمن هذا الاختيار</b><p>تأكد من أنك منضم إلى سيرفرات Discord أو جرّب مرشحاً آخر.</p><a href="https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot" target="_blank" rel="noreferrer">إضافة ATLAS إلى سيرفر <ExternalLink size={14}/></a></div>}
+    {loading && sorted.length === 0 ? <div className="dashboard-loading"><LoaderCircle className="spin" size={22}/> جارٍ جلب السيرفرات والتحقق من ATLAS…</div> : sorted.length ? <div className="guild-grid">{sorted.map((guild) => <GuildCard key={guild.id} guild={guild}/>)}</div> : error ? <div className="dashboard-empty" role="status"><Bot size={28}/><b>تعذّر تأكيد قائمة السيرفرات الآن</b><p>لم نتمكن من الوصول إلى Discord. لن نعتبر القائمة فارغة؛ أعد المحاولة بعد قليل.</p><button className="dashboard-button" onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> إعادة المحاولة</button></div> : <div className="dashboard-empty"><Bot size={28}/><b>لم نعثر على سيرفرات ضمن هذا الاختيار</b><p>تأكد من أنك منضم إلى سيرفرات Discord أو جرّب مرشحاً آخر.</p><a href="https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot" target="_blank" rel="noreferrer">إضافة ATLAS إلى سيرفر <ExternalLink size={14}/></a></div>}
   </DashboardFrame>;
 }
 

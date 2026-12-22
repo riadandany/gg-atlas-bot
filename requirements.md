@@ -1,23 +1,28 @@
 # ATLAS Website — Requirements
 
-## Product and identity
-- Replace the public-facing Kin brand and copy with the Arabic-first ATLAS Bot identity. Keep `lang="ar"` and `dir="rtl"`; support later localization without changing the Arabic launch.
-- Use the owner-provided ATLAS logo and original assets as supplied, preserving aspect ratio and never treating the checkerboard preview as transparent. Palette: deep navy, cobalt, sky-cyan, white; premium restrained glass, responsive layouts, high contrast, reduced motion.
-- Build an interactive multi-layer parallax website using Nano Banana 3 transparent imagery. Preserve the existing Three.js point-cloud and liquid motion engine, and retain graceful WebGL/reduced-motion/mobile fallbacks.
-- Use only confirmed bot facts. Use the supplied bot invite exactly. Do not invent the community-server invite, member counts, command lists, or live status. The public bot dashboard remains marked “قيد التطوير”.
+## Product identity and design
+- Arabic-first public ATLAS Bot experience (`lang="ar"`, RTL), using the owner's original logo/art and the current white, gold, and black identity. Keep the existing motion/Three.js scenes; retain responsive layouts, high contrast, keyboard focus, and `prefers-reduced-motion` support.
+- Use only confirmed product/runtime facts. Do not invent bot commands, member counts, online status, feature execution, or Discord post automation. The bot's runtime is maintained by an external developer and is not in this repository.
+- Preserve the owner-provided Discord invitation. The public server dashboard remains clearly marked “قيد التطوير” where server controls are not implemented.
 
-## Website behavior
-- Home page: glass navigation, original logo and brand, Arabic hero, invitation action, product/community chapters, invite finale, footer. Discord OAuth goes through Supabase Auth and shows clear errors when the provider is not configured.
-- `/admin` is distinct from the public bot dashboard. The private admin portal uses server-verified login, HttpOnly cookies, rate limiting, hashed passwords, forced bootstrap password change, logout/session expiry, multi-admin roles/permissions, site settings, feature CRUD/toggle/order, and an audit trail. No secrets or plaintext credentials enter the client bundle.
-- Settings/features are read publicly only through explicit public fields/RLS. Admin writes occur through server routes using `SUPABASE_SERVICE_ROLE_KEY` only on the server.
+## Public routes and content
+- Home page keeps the original editorial/parallax experience and offers clear routes to `/features` and `/subscriptions`, with a concise dynamic plan preview sourced from the public plans API.
+- `/features` explains confirmed website/control capabilities separately from functions that require the external bot runtime. Do not claim unverified bot-side services are active.
+- `/subscriptions` reads only active records from `GET /api/atlas/public/plans`; do not hard-code prices. Show each plan's scope and entitlements accurately. Checkout/payment is not implemented; never imply a paid plan can be purchased online. Gift-code redemption is available at `/redeem` for eligible guild plans. Poster is user-scoped and must not be treated as a guild purchase; its automatic Discord event feed depends on the external bot integration.
+- Keep the current black/gold/white brand, RTL, responsive layout, usable reduced-motion experience, and non-blocking 3D orbit animation on public pages.
 
-## Supabase
-- Provide `supabase/supabase_schema.sql` for `site_settings`, `features`, `admin_users`, and `audit_logs`, safe for reruns and not destructive.
-- RLS is enabled on all tables; public reads are limited to public settings and active features; no public admin/audit access or writes. The server verifies permissions for every admin request.
-- First admin bootstrap uses protected environment values, stores a password hash, and forces a new password at first login. Never store or ship bootstrap credentials in source/archive.
+## User dashboard and Discord
+- List the signed-in user's Discord guilds, distinguish owners/Discord Administrators from members, and show actual ATLAS presence only when the bot API confirms it. Opening a guild remains gated by fresh server-side checks for Discord membership, manage permission, and bot presence; a cached UI snapshot never grants authorization.
+- Persist the last successful guild list per Supabase account in tab-scoped storage so route navigation/reload or a transient outage does not erase it. Keep stale entries clearly marked and show a useful retry/error; never represent a failed fetch as an empty account.
+- Reduce duplicate concurrent guild-list calls and retry a bounded number of transient Discord failures. Log only sanitized upstream status/attempt metadata; never log credentials, OAuth tokens, user identifiers, guild names, or raw upstream bodies.
 
-## Runtime, tests and launch
-- Preserve the existing Vite + React + TypeScript + Express/Three.js stack to avoid replacing the working motion engine; provide Vercel-compatible API routing and a static frontend build.
-- Provide `.env.example`, setup instructions, original asset copies, and a package-ready ZIP including this brief.
-- Verify typecheck, production build, web accessibility/responsiveness, live Preview, auth/migration state. Do not claim Supabase write tests or Discord OAuth success until the owner's configured project/provider accepts them.
-- Never publish automatically; the site stays private/unpublished until the owner chooses Publish.
+## Admin and security
+- `/admin` is a private portal with server-verified login, HttpOnly cookies, rate limiting, hashed passwords, forced bootstrap password change, session expiry/logout, roles and permissions, site settings, feature/plan administration, users, notifications, audit. Keep the mobile navigation and forms legible and preserve confirmation/unsaved-change protection.
+- Never expose secrets or plaintext credentials to the client. Don't add controls that pretend to alter Discord bot Gateway status. Presence/name/avatar changes require the external bot Runtime API/code.
+- Supabase writes use server-only `SUPABASE_SERVICE_ROLE_KEY`; public reads are limited to explicit active/public fields and RLS.
+- No SQL migration is needed unless code inspection proves a missing schema requirement; do not run a migration speculatively.
+
+## Runtime, validation, and deployment
+- Preserve the Vite + React + TypeScript + Express/Three.js stack and Vercel API routing. Run `pnpm check`, the impacted Vitest suites, and production build before release.
+- The owner has authorized code updates to the specified GitHub repository's `main`; Vercel deploys automatically from that branch. Verify the resulting deployment and health endpoint; report any outside integration still required.
+- Do not claim Supabase write behavior, payment, bot runtime, or Discord OAuth success unless independently verified against the owner's configured services.

@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUpLeft, Bot, ChevronDown, ChevronLeft, Command, Gauge, 
 import { themeConfig } from "@/config/themeConfig";
 import type { CloudController } from "@/lib/kin/cloud";
 import type { CursorController } from "@/lib/kin/cursor";
+import AtlasPublicPlanTeaser from "@/components/AtlasPublicPlanTeaser";
 import "@/styles/atlas.css";
 
 const botInvite = "https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot";
@@ -244,7 +245,7 @@ export default function Home() {
     <header className="atlas-header" data-header>
       <a href="#top" className="atlas-brand" aria-label="ATLAS — الصفحة الرئيسية"><img src="/media/atlas/atlas-orbit.webp" alt="" /><span>ATLAS</span><small>BOT</small></a>
       <nav className={menuOpen ? "atlas-nav is-open" : "atlas-nav"} aria-label="التنقل الرئيسي">
-        <a href="#features" onClick={() => setMenuOpen(false)}>المزايا</a><a href="#community" onClick={() => setMenuOpen(false)}>المجتمع</a><a href="#invite" onClick={() => setMenuOpen(false)}>ابدأ الآن</a>
+        <a href="/features" onClick={() => setMenuOpen(false)}>المزايا</a><a href="#community" onClick={() => setMenuOpen(false)}>المجتمع</a><a href="/subscriptions" onClick={() => setMenuOpen(false)}>الاشتراكات</a><a href="#invite" onClick={() => setMenuOpen(false)}>ابدأ الآن</a>
       </nav>
       <div className="atlas-header-actions">
         <button className="atlas-theme-toggle" type="button" onClick={toggleTheme} aria-label={theme === "light" ? "تفعيل الوضع الليلي" : "تفعيل الوضع النهاري"} aria-pressed={theme === "dark"} title={theme === "light" ? "الوضع الليلي" : "الوضع النهاري"}>{theme === "light" ? <Moon size={17} /> : <Sun size={17} />}</button>
@@ -281,8 +282,9 @@ export default function Home() {
         <div className="atlas-scroll-cue">اسحب للاستكشاف <ArrowDown size={15} /></div>
         <span className="atlas-index">0{i + 1}<i> / 04</i></span>
       </section>)}
-      <section className="atlas-feature-band" id="features-band"><div><img className="atlas-banner-asset" src="/media/atlas/atlas-banner-ar.gif" alt="ATLAS Bot — الشعار والهوية العربية" loading="lazy" decoding="async"/><span>01 — مجتمع ديسكورد</span><h2>أدوات يومية، من الإشراف إلى التفاعل.</h2><p>من الإشراف والتذاكر إلى المستويات والاقتصاد الاختياري؛ اختر ما يلائم سيرفرك.</p></div><div className="atlas-feature-icons"><div><Bot /><b>مصمم لـ Discord</b><small>إضافة مباشرة للسيرفر</small></div><div><Gauge /><b>حماية وإشراف</b><small>إعدادات وتنبيهات للسيرفر</small></div><div><Command /><b>تفاعل مستمر</b><small>اقتراحات وسحوبات ومستويات</small></div></div></section>
-      <footer className="atlas-footer"><a href="#top" className="atlas-brand"><img src="/media/atlas/atlas-orbit.webp" alt=""/><span>ATLAS</span><small>BOT</small></a><span>أدوات عملية لإدارة مجتمعات Discord.</span><a href={botInvite} target="_blank" rel="noreferrer">إضافة البوت <ChevronLeft size={16} /></a></footer>
+      <section className="atlas-feature-band" id="features-band"><div><img className="atlas-banner-asset" src="/media/atlas/atlas-banner-ar.gif" alt="ATLAS Bot — الشعار والهوية العربية" loading="lazy" decoding="async"/><span>01 — مجتمع ديسكورد</span><h2>بوابة أوضح لإدارة مجتمعك.</h2><p>راجع خطط ATLAS واستحقاقاتها، وتعرّف على صلاحيات الوصول قبل فتح لوحة السيرفر. الإعداد الظاهر هنا لا يثبت وحده تنفيذ البوت للميزة.</p></div><div className="atlas-feature-icons"><div><Bot /><b>مصمم لـ Discord</b><small>إضافة مباشرة للسيرفر</small></div><div><Gauge /><b>صلاحيات مؤكدة</b><small>المالك أو Administrator</small></div><div><Command /><b>خطط واستحقاقات</b><small>وفق بيانات الخطط الحالية</small></div></div></section>
+      <AtlasPublicPlanTeaser />
+      <footer className="atlas-footer"><a href="#top" className="atlas-brand"><img src="/media/atlas/atlas-orbit.webp" alt=""/><span>ATLAS</span><small>BOT</small></a><span>أدوات عملية لإدارة مجتمعات Discord.</span><nav aria-label="روابط الموقع"><a href="/features">المزايا</a><a href="/subscriptions">الاشتراكات</a></nav><a href={botInvite} target="_blank" rel="noreferrer">إضافة البوت <ChevronLeft size={16} /></a></footer>
     </main>
     <div className="stage" data-stage aria-hidden="true"><div className="stage__fallback" /></div>
     {webglFallback && <div className="atlas-webgl-note" aria-live="polite">المشهد التفاعلي غير متاح على هذا الجهاز؛ تبقى الصفحة كاملة قابلة للاستخدام.</div>}

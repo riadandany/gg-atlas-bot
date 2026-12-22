@@ -2,8 +2,11 @@ import { lazy, Suspense } from "react";
 import { Route, Switch } from "wouter";
 import NotFound from "@/pages/NotFound";
 import { AtlasClickSoundService } from "@/components/AtlasClickSound";
+import "@/styles/publicPages.css";
 
 const Home = lazy(() => import("@/pages/Home"));
+const Features = lazy(() => import("@/pages/Features"));
+const Subscriptions = lazy(() => import("@/pages/Subscriptions"));
 const AtlasAdmin = lazy(() => import("@/pages/AtlasAdmin"));
 const Dashboard = lazy(() => import("@/pages/Dashboard").then((module) => ({ default: module.Dashboard })));
 const GuildDashboard = lazy(() => import("@/pages/Dashboard").then((module) => ({ default: module.GuildDashboard })));
@@ -17,6 +20,8 @@ export default function App() {
   return <><AtlasClickSoundService/><Suspense fallback={<PageLoading />}>
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/features" component={Features} />
+      <Route path="/subscriptions" component={Subscriptions} />
       <Route path="/admin" component={AtlasAdmin} />
       <Route path="/dashboard/servers/:guildId" component={GuildDashboard} />
       <Route path="/dashboard" component={Dashboard} />

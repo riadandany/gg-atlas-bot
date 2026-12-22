@@ -176,6 +176,64 @@ describe("ATLAS dashboard guild access", () => {
     expect(result.body.code).toBe("account_banned");
   });
 
+  it("retries one transient Discord guild-list failure and returns the recovered list", async () => {
+    const baseFetch = dashboardFetch();
+    let guildCalls = 0;
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/users/@me/guilds")) {
+        guildCalls++;
+        if (guildCalls === 1) return new Response("temporary", { status: 503 });
+      }
+      return baseFetch(input, init);
+    }));
+
+    const result = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);
+
+    expect(result.status).toBe(200);
+    expect(result.body).toHaveLength(testGuilds.length);
+    expect(guildCalls).toBe(2);
+  });
+
+  it("reports only safe upstream status on persistent Discord rate limits", async () => {
+    const baseFetch = dashboardFetch();
+    const logged = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/users/@me/guilds")) {
+        return new Response(JSON.stringify({ message: "raw upstream body must not escape" }), { status: 429, headers: { "retry-after": "2" } });
+      }
+      return baseFetch(input, init);
+    }));
+
+    const result = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);
+
+    expect(result.status).toBe(503);
+    expect(result.body).toMatchObject({ code: "discord_rate_limited", upstream_status: 429, retry_after_seconds: 2, attempts: 1 });
+    expect(result.body.error).toContain("مؤقتاً");
+    expect(JSON.stringify([result.body, logged.mock.calls])).not.toContain("discord-token-never-log");
+    expect(JSON.stringify([result.body, logged.mock.calls])).not.toContain("raw upstream body must not escape");
+  });
+
+  it("coalesces concurrent dashboard guild-list requests for the same provider token", async () => {
+    const baseFetch = dashboardFetch();
+    let guildCalls = 0;
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/users/@me/guilds")) {
+        guildCalls++;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      return baseFetch(input, init);
+    }));
+
+    const [list, profile] = await Promise.all([
+      dashboard("/api/atlas/dashboard/guilds", dashboardHeaders),
+      dashboard("/api/atlas/dashboard/profile", dashboardHeaders),
+    ]);
+
+    expect(list.status).toBe(200);
+    expect(profile.status).toBe(200);
+    expect(guildCalls).toBe(1);
+  });
+
   it("lists safe guild fields including both owner and non-owner guilds", async () => {
     vi.stubGlobal("fetch", dashboardFetch());
     const result = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);

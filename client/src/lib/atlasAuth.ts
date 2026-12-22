@@ -92,7 +92,12 @@ export async function atlasDashboardRequest<T>(path: string, session: DiscordSes
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const code = typeof payload?.code === "string" ? payload.code : "request_failed";
-    const message = code === "discord_reauth_required"
+    const upstreamStatus = Number(payload?.upstream_status || 0);
+    const message = code === "discord_rate_limited"
+      ? `قيّد Discord تحديث قائمة السيرفرات مؤقتاً${upstreamStatus ? ` (HTTP ${upstreamStatus})` : ""}. احتفظنا بآخر قائمة ناجحة؛ انتظر قليلاً ثم أعد المحاولة.`
+      : code === "discord_unavailable" && upstreamStatus >= 500
+        ? `خدمة السيرفرات في Discord لا تستجيب حالياً (HTTP ${upstreamStatus}). احتفظنا بآخر قائمة ناجحة؛ أعد المحاولة بعد قليل.`
+      : code === "discord_reauth_required"
       ? "انتهت صلاحية تفويض Discord. أعد ربط الحساب لعرض سيرفراتك."
       : code === "guild_manage_required" || code === "guild_owner_required"
         ? "تتطلب إدارة السيرفر الملكية أو صلاحية Discord Administrator الفعلية؛ اسم الرتبة لا يؤثر في التحقق."

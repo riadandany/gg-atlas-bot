@@ -1,32 +1,37 @@
 # ATLAS Website — Architecture & Design
 
 ## Overview
-A private Arabic-first Discord bot site that replaces the Kin brand while preserving the existing Vite, React, TypeScript, Express and Three.js foundations. The original point-cloud + GPGPU/liquid interaction remains as a living visual signature. The product uses Nano Banana 3-generated full-resolution 16:9 environment plates and RGBA mid/near cutouts, with a fixed parallax stage over four scroll chapters. User-facing copy stays real HTML for accessibility and RTL.
+ATLAS is an Arabic-first Discord bot site built on Vite, React, TypeScript, Express, Supabase, and the existing Three.js point-cloud/liquid interaction. Its four-scene parallax homepage and original mascot artwork remain the visual signature. User-facing copy is HTML for accessibility and RTL; the assistant does not replace the external bot's Runtime.
 
-## Design direction
-- **Movement**: premium orbital-futurist editorial — deep oceanic blue worlds, glass architecture, restrained cyan signals and cinematic negative space.
-- **Principles**: generous copy pockets; coherent depth/camera language; minimal glass chrome; no unverified feature promises. Soft motion yields to readability, touch and `prefers-reduced-motion`.
-- **Palette**: navy `#061326`, cobalt `#0c376c`, sky-cyan `#58d5ef`, ice white `#eaf9ff`. Cyan is the signal color, not a blanket glow. Supplied brand art is authoritative.
-- **Layout**: full-bleed four-chapter scene stage with independently transformed background/mid/near planes, Arabic copy on clean negative space, corner glass navigation, and a feature bridge.
-- **Signature**: original ATLAS artwork; point-cloud bust remixed in cyan-blue; detached glass orbital geometry; scroll dolly/crossfade depth.
-- **Typography**: Cairo for Arabic UI/body and Readex Pro for display; no tracking on Arabic runs; preserve the original self-hosted font strategy.
-- **Voice**: concise, confident, community-first. Example: “عالمٌ أكثر تنظيمًا.” / “أضف ATLAS إلى سيرفرك”.
+## Visual system
+- **Identity:** premium white, black, and gold, with restrained warm metallic accents and legible contrast. Current colors are the source of truth; older navy/cyan palette notes are superseded.
+- **Motion:** retain the existing layered parallax, point cloud and liquid interaction. Public feature/subscription pages can use CSS perspective, orbital art, and gentle hover depth without new heavyweight dependencies.
+- **Accessibility:** readable Arabic/RTL, keyboard-visible focus, responsive behavior, and reduced-motion alternatives. Motion is decorative, never required to understand plan details or operate controls.
+- **Orbital reference:** local `client/public/media/atlas/subscription-orbit.jpg`, gathered from the image-search result “A golden globe is surrounded by abstract rings — Free Photo on Unsplash” (search CDN URL: https://files.manuscdn.com/search-media/310519664089503831/9zJOmY5pq8Qotq8FudizQn/mFRGYdpRQSNz4goWEjNPGU.jpg). The website serves the local copy, not that CDN.
 
-## Rendering and interaction
-- The layered stage has four authored scenes, each with a 2720x1530 opaque plate and isolated transparent generated cutouts where available. 88%-quality WebP keeps alpha and native pixel dimensions. Each scene crossfades and dollies from normalized scroll progress; pointer parallax is disabled for coarse pointers and reduced motion.
-- Existing PCD WebGL point-cloud, cursor gaze and liquid wake remain above the images and below HTML copy. Mobile uses safe-cropped static layers and editorial copy flow.
-- Header links scroll to chapters; Discord invitation uses the supplied URL. Discord OAuth begins with Supabase Auth when configured. Public dashboard CTA is marked in development.
+## Routes and data flow
+- `/`: homepage parallax, Discord OAuth, navigation and dynamic plan teaser.
+- `/features`: confirmed website/control capabilities with a clear boundary around unverified external bot execution.
+- `/subscriptions`: active plan records from `/api/atlas/public/plans`, showing scope/price/entitlements as stored; checkout remains unavailable. `/redeem` handles eligible guild gift codes. Poster is user-scoped and its event automation requires the external bot developer's runtime integration.
+- `/dashboard`: Discord OAuth session, user's guild list and Poster status. The last successful guild list is cached in `sessionStorage` under a Supabase-user-scoped key (seven-day bound). It is display-only/stale on outage; every server route independently validates Discord membership/role and current bot presence.
+- `/dashboard/servers/:guildId`: requires a fresh owner/Administrator check and an actual bot-presence confirmation; controls remain “قيد التطوير”.
+- `/admin`: protected admin interface, roles, permissions, settings, features, subscriptions, codes, users and site notifications. Desktop uses a sidebar; mobile uses a drawer.
 
-## Backend/security
-- The existing Express server handles ATLAS API routes. Supabase service role is server-only; public config reveals only the URL + anon/publishable key. RLS separates public read from admin actions.
-- Admin passwords are scrypt-hashed, session tokens HMAC signed, HttpOnly cookies use HTTPS/SameSite=None for Preview and secure production. Login is rate-limited; every admin route refetches active status and permission grants. Audit excludes secrets/passwords.
-- `api/atlas.ts` exposes the same API as a Vercel serverless function; `/api/atlas/*` rewrites to it and all other paths serve the Vite SPA. No Vercel secret is present in source.
+## Discord/API resilience and security
+- `server/_core/atlasApi.ts` performs server-side Supabase and Discord checks. Guild-list fetching is coalesced only while the same OAuth-token digest is in-flight, with at most one short retry for selected transient Discord statuses. Persistent failures surface sanitized status/attempt values; neither provider tokens nor raw upstream payloads are logged or returned.
+- Stale guild cards are a continuity affordance only. Server-side endpoints remain the authorization boundary and fail closed if identity, role, bot presence, or required database state cannot be verified.
+- Bot Gateway online/idle/DND status is not inferable from the website's one-shot REST presence checks. The external bot code or authenticated Runtime API is required for actual status/name/avatar controls; no fake controls are exposed.
+- Admin secrets remain server-side. Passwords are scrypt-hashed, cookies are HttpOnly and signed, writes verify permissions, and audit entries exclude credentials.
 
 ## Project layout
-- `client/src/pages/Home.tsx`: marketing scroll scenes, CTA, Supabase Discord OAuth, retained WebGL.
-- `client/src/pages/AtlasAdmin.tsx`: private admin UI.
-- `client/src/styles/atlas.css`, `admin.css`: responsive design.
-- `server/_core/atlasApi.ts`: public config, admin auth, settings/content/role APIs, audit.
-- `api/atlas.ts`, `vercel.json`: Vercel API adapter.
-- `supabase/supabase_schema.sql`: persistent schema/RLS.
-- `assets/`: supplied original brand files; `client/public/media/atlas/`: logo, banner and WebP layers.
+- `client/src/pages/Home.tsx`: homepage parallax and Discord OAuth.
+- `client/src/pages/Features.tsx`, `Subscriptions.tsx`: public capabilities/plans.
+- `client/src/pages/Dashboard.tsx`, `client/src/lib/atlasGuildCache.ts`: guild dashboard and display-only session cache.
+- `client/src/pages/AtlasAdmin.tsx`, `client/src/styles/admin.css`: admin portal and responsive styling.
+- `client/src/lib/atlasAuth.ts`: client session/request helpers and clear upstream error mapping.
+- `server/_core/atlasApi.ts`: API routes, Discord identity/permission checks, bot-presence gate, plans, admin and user operations.
+- `api/atlas.ts`, `vercel.json`: Vercel adapter and SPA/API routing.
+- `supabase/supabase_schema.sql` and migrations: database schema/policies. This change does not require a schema change unless validation discovers otherwise.
+
+## Deployment
+The production repository is `riadandany/gg-atlas-bot`. Authorized changes are pushed to GitHub `main`; Vercel deploys that branch. Each release is checked with local type/test/build gates and the deployed health endpoint. No separate Webdev project is the source of production truth.

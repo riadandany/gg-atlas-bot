@@ -257,6 +257,53 @@ function noStore(res: Response) {
   res.setHeader("Pragma", "no-cache");
 }
 
+type DiscordGuildListResult = { status: number; attempts: number; guilds?: unknown; retryAfterSeconds?: number; networkError?: boolean };
+const discordGuildInflight = new Map<string, Promise<DiscordGuildListResult>>();
+
+async function fetchDiscordGuildList(providerToken: string): Promise<DiscordGuildListResult> {
+  // Coalesce only concurrent guild-list calls for the same short-lived OAuth token.
+  // The key is a one-way digest; neither the token nor user/guild data is logged.
+  const key = createHash("sha256").update(providerToken).digest("hex");
+  const existing = discordGuildInflight.get(key);
+  if (existing) return existing;
+  const request = (async (): Promise<DiscordGuildListResult> => {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const response = await fetch("https://discord.com/api/v10/users/@me/guilds", {
+          headers: { Authorization: `Bearer ${providerToken}` },
+          signal: AbortSignal.timeout(6500),
+        });
+        if (response.ok) {
+          const guilds = await response.json().catch(() => null);
+          return { status: response.status, attempts: attempt, guilds };
+        }
+        const rawRetryAfter = Number(response.headers.get("retry-after") || 0);
+        const retryAfterSeconds = Number.isFinite(rawRetryAfter) && rawRetryAfter > 0 ? rawRetryAfter : undefined;
+        const transient = response.status === 429 || [502, 503, 504].includes(response.status);
+        const waitMs = response.status === 429 ? Math.ceil((retryAfterSeconds ?? 0.35) * 1000) : 300;
+        if (attempt === 1 && transient && waitMs <= 750) {
+          await new Promise((resolve) => setTimeout(resolve, Math.max(150, waitMs)));
+          continue;
+        }
+        return { status: response.status, attempts: attempt, retryAfterSeconds };
+      } catch {
+        if (attempt === 1) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          continue;
+        }
+        return { status: 0, attempts: attempt, networkError: true };
+      }
+    }
+    return { status: 0, attempts: 2, networkError: true };
+  })();
+  discordGuildInflight.set(key, request);
+  try {
+    return await request;
+  } finally {
+    if (discordGuildInflight.get(key) === request) discordGuildInflight.delete(key);
+  }
+}
+
 async function dashboardGuildAuth(req: Request, res: Response): Promise<{ guilds: DiscordGuild[]; userId: string; discordId: string } | null> {
   noStore(res);
   const authorization = req.get("authorization") || "";
@@ -322,22 +369,24 @@ async function dashboardGuildAuth(req: Request, res: Response): Promise<{ guilds
       res.status(503).json({ error: "تعذر حفظ لقطة حساب Discord. شغّل ترحيل مستخدمي ATLAS والإشعارات.", code: "profile_storage_unavailable" });
       return null;
     }
-    const guildResponse = await fetch("https://discord.com/api/v10/users/@me/guilds", {
-      headers: { Authorization: `Bearer ${providerToken}` },
-    });
-    if (guildResponse.status === 401) {
+    const guildResult = await fetchDiscordGuildList(providerToken);
+    if (guildResult.status === 401) {
       res.status(401).json({ error: "Reconnect your Discord account", code: "discord_reauth_required" });
       return null;
     }
-    if (!guildResponse.ok) {
-      res.status(503).json({ error: "Discord guild service unavailable", code: "discord_unavailable" });
+    if (!Array.isArray(guildResult.guilds)) {
+      const code = guildResult.status === 429 ? "discord_rate_limited" : "discord_unavailable";
+      console.warn("ATLAS Discord guild list unavailable", { status: guildResult.status, attempts: guildResult.attempts, code });
+      res.status(503).json({
+        error: "تعذر تحديث قائمة السيرفرات من Discord مؤقتاً.",
+        code,
+        upstream_status: guildResult.status || null,
+        attempts: guildResult.attempts,
+        ...(guildResult.retryAfterSeconds ? { retry_after_seconds: Math.ceil(guildResult.retryAfterSeconds) } : {}),
+      });
       return null;
     }
-    const guilds = await guildResponse.json();
-    if (!Array.isArray(guilds)) {
-      res.status(503).json({ error: "Invalid response from Discord", code: "discord_unavailable" });
-      return null;
-    }
+    const guilds = guildResult.guilds;
     const safeGuilds = guilds.filter((guild) => typeof guild?.id === "string" && typeof guild?.name === "string").map((guild) => {
       const owner = guild.owner === true;
       const isAdministrator = hasGuildAdministratorPermission(guild.permissions);
