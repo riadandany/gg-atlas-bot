@@ -199,6 +199,16 @@ async function audit(admin: Admin, action: string, targetType: string, targetId:
   }
 }
 
+const ATLAS_GUILD_ID = "1581042817529155594";
+const ATLAS_POST_CHANNEL_ID = "1582027050678747239";
+
+function canonical(value: any): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object") return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
+  return JSON.stringify(value);
+}
+function validSnowflake(value: unknown): value is string { return typeof value === "string" && /^[0-9]{17,20}$/.test(value); }
+
 type DiscordGuild = { id: string; name: string; icon: string | null; owner: boolean; is_administrator: boolean; can_manage: boolean; approximate_member_count?: number };
 
 function hasGuildAdministratorPermission(value: unknown): boolean {
@@ -246,7 +256,7 @@ function noStore(res: Response) {
   res.setHeader("Pragma", "no-cache");
 }
 
-async function dashboardGuildAuth(req: Request, res: Response): Promise<{ guilds: DiscordGuild[]; userId: string } | null> {
+async function dashboardGuildAuth(req: Request, res: Response): Promise<{ guilds: DiscordGuild[]; userId: string; discordId: string } | null> {
   noStore(res);
   const authorization = req.get("authorization") || "";
   const match = authorization.match(/^Bearer\s+(\S+)$/i);
@@ -340,7 +350,7 @@ async function dashboardGuildAuth(req: Request, res: Response): Promise<{ guilds
       res.status(401).json({ error: "Invalid Supabase access token", code: "invalid_access_token" });
       return null;
     }
-    return { guilds: safeGuilds, userId: user.id };
+    return { guilds: safeGuilds, userId: user.id, discordId: discordUser.id };
   } catch {
     res.status(503).json({ error: "Unable to reach authentication or Discord services", code: "upstream_unavailable" });
     return null;
@@ -348,6 +358,84 @@ async function dashboardGuildAuth(req: Request, res: Response): Promise<{ guilds
 }
 
 export function registerAtlasApi(app: Express) {
+  app.post("/api/atlas/webhooks/discord-post", async (req, res) => {
+    const secret = process.env.ATLAS_DISCORD_WEBHOOK_SECRET || "";
+    const stamp = req.get("x-atlas-timestamp") || "";
+    const signature = req.get("x-atlas-signature") || "";
+    const timestamp = /^\d{10}$/.test(stamp) ? Number(stamp) : NaN;
+    const body = req.body;
+    if (!secret) return res.status(503).json({ error: "Webhook is not configured" });
+    if (!Number.isFinite(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > 300) return res.status(401).json({ error: "Invalid or expired webhook timestamp", code: "invalid_timestamp" });
+    if (!body || typeof body !== "object" || Array.isArray(body)) return res.status(400).json({ error: "Invalid event" });
+    const expected = createHmac("sha256", secret).update(`${stamp}.${canonical(body)}`, "utf8").digest();
+    const supplied = /^[a-f0-9]{64}$/.test(signature) ? Buffer.from(signature, "hex") : Buffer.alloc(0);
+    if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) return res.status(401).json({ error: "Invalid webhook signature", code: "invalid_signature" });
+    const { event_id: eventId, type, guild_id: guildId, channel_id: channelId } = body;
+    if (typeof eventId !== "string" || eventId.length < 1 || eventId.length > 100 || !["create", "delete", "bulk_delete"].includes(type)) return res.status(400).json({ error: "Invalid event shape" });
+    if (guildId !== ATLAS_GUILD_ID || channelId !== ATLAS_POST_CHANNEL_ID) return res.status(403).json({ error: "Guild or channel is not allowed", code: "guild_channel_mismatch" });
+    const ids = type === "bulk_delete" ? body.message_ids : [body.message_id];
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 || ids.some((id: unknown) => !validSnowflake(id))) return res.status(400).json({ error: "Invalid Discord message ID(s)" });
+    if (type === "create" && (!validSnowflake(body.author_id) || ids.length !== 1)) return res.status(400).json({ error: "Invalid create event" });
+    try {
+      const priorEvent = await db(`atlas_discord_post_events?event_id=eq.${encodeURIComponent(eventId)}&select=event_id`);
+      if (priorEvent?.length) return res.json({ ok: true, duplicate: true });
+      if (type === "create") {
+        const existing = await db(`atlas_discord_posts?message_id=eq.${encodeURIComponent(ids[0])}&select=author_discord_id,deleted_at`);
+        if (existing?.[0] && existing[0].author_discord_id !== body.author_id) return res.status(409).json({ error: "Message owner mismatch" });
+        const owner = await db(`atlas_discord_users?discord_id=eq.${encodeURIComponent(body.author_id)}&select=user_id`);
+        await db("atlas_discord_posts?on_conflict=message_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ message_id: ids[0], guild_id: guildId, channel_id: channelId, author_discord_id: body.author_id, author_user_id: owner?.[0]?.user_id || null, deleted_at: null }) });
+      } else {
+        for (const id of [...new Set(ids)]) {
+          // DELETE event has no author. Only tombstone the stored ledger row; unknown ids are harmless.
+          await db(`atlas_discord_posts?message_id=eq.${encodeURIComponent(id)}&deleted_at=is.null`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ deleted_at: new Date().toISOString() }) });
+        }
+      }
+      // Record the durable replay key only after ledger mutations succeed; the preflight lookup
+      // prevents sequential retries from replaying stale creates after a later delete.
+      try {
+        await db("atlas_discord_post_events", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ event_id: eventId, event_type: type }) });
+      } catch (error) {
+        if (error instanceof SupabaseRestError && (error.status === 409 || error.code === "23505")) return res.json({ ok: true, duplicate: true });
+        throw error;
+      }
+      return res.json({ ok: true, processed: [...new Set(ids)].length });
+    } catch {
+      return res.status(503).json({ error: "Unable to record Discord post event", code: "poster_storage_unavailable" });
+    }
+  });
+
+  const posterStatus = async (req: Request, res: Response) => {
+    const identity = await dashboardGuildAuth(req, res);
+    if (!identity) return;
+    try {
+      const posts = await db(`atlas_discord_posts?author_discord_id=eq.${encodeURIComponent(identity.discordId)}&deleted_at=is.null&select=message_id,created_at&order=created_at.desc`);
+      const plans = await db("atlas_subscription_plans?plan_key=eq.poster&select=plan_key,name,is_active,scope,page_entitlements,feature_entitlements");
+      const candidate = plans?.[0];
+      const active = (posts?.length || 0) > 0 && candidate?.is_active === true && candidate?.scope === "user";
+      const plan = active ? { plan_key: "poster", name: candidate.name, page_entitlements: candidate.page_entitlements || [], feature_entitlements: candidate.feature_entitlements || [] } : null;
+      return res.json({ active, plan, active_post_count: posts?.length || 0, posts: (posts || []).map((post: any) => ({ id: post.message_id, created_at: post.created_at })) });
+    } catch { return res.status(503).json({ error: "Unable to load Poster status", code: "poster_status_unavailable" }); }
+  };
+  app.get("/api/atlas/dashboard/poster", posterStatus);
+  app.get("/api/atlas/dashboard/subscription", posterStatus);
+
+  app.get("/api/atlas/dashboard/guilds/:guildId/entitlements", async (req, res) => {
+    const identity = await dashboardGuildAuth(req, res);
+    if (!identity) return;
+    const guild = identity.guilds.find((item) => item.id === req.params.guildId);
+    if (!guild) return res.status(404).json({ error: "Guild not found", code: "guild_not_found" });
+    if (!guild.can_manage) return res.status(403).json({ error: "Guild owner or Discord Administrator permission required", code: "guild_manage_required" });
+    try {
+      const subs = await db(`atlas_guild_subscriptions?guild_id=eq.${encodeURIComponent(req.params.guildId)}&select=plan_key,status,starts_at,ends_at`);
+      const sub = subs?.[0];
+      const active = !!sub && sub.status === "active" && Date.parse(sub.starts_at) <= Date.now() && Date.parse(sub.ends_at) > Date.now();
+      const key = active ? sub.plan_key : "free";
+      const plans = await db(`atlas_subscription_plans?plan_key=eq.${encodeURIComponent(key)}&select=plan_key,name,page_entitlements,feature_entitlements,scope`);
+      const plan = plans?.[0];
+      return res.json({ plan_key: key, name: plan?.name || key, status: active ? sub.status : "inactive", starts_at: active ? sub.starts_at : null, ends_at: active ? sub.ends_at : null, page_entitlements: plan?.page_entitlements || [], feature_entitlements: plan?.feature_entitlements || [] });
+    } catch { return res.status(503).json({ error: "Unable to load guild entitlements", code: "guild_entitlements_unavailable" }); }
+  });
+
   app.get("/api/atlas/dashboard/profile", async (req, res) => {
     const identity = await dashboardGuildAuth(req, res);
     if (!identity) return;
@@ -373,15 +461,15 @@ export function registerAtlasApi(app: Express) {
   app.get("/api/atlas/public-config", (_req, res) => cfg(res));
   app.get("/api/atlas/public/plans", async (_req, res) => {
     try {
-      const plans = await db("atlas_subscription_plans?is_active=eq.true&select=plan_key,name,price_cents,currency,billing_interval,is_active&order=price_cents");
+      const plans = await db("atlas_subscription_plans?is_active=eq.true&select=plan_key,name,price_cents,currency,billing_interval,is_active,scope,page_entitlements,feature_entitlements&order=price_cents");
       return res.json(plans);
     } catch (error) {
       const schemaUnavailable = error instanceof SupabaseRestError && ["42P01", "PGRST205", "PGRST204", "42703"].includes(error.code);
       if (!schemaUnavailable) return res.status(503).json({ error: "Unable to load plans", code: "plans_unavailable" });
       return res.json([
-        { plan_key: "free", name: "Free", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true },
-        { plan_key: "pro", name: "Pro", price_cents: 500, currency: "USD", billing_interval: "month", is_active: true },
-        { plan_key: "pro_max", name: "Pro Max", price_cents: 1000, currency: "USD", billing_interval: "month", is_active: true },
+        { plan_key: "free", name: "Free", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true, scope: "guild", page_entitlements: [], feature_entitlements: [] },
+        { plan_key: "pro", name: "Pro", price_cents: 500, currency: "USD", billing_interval: "month", is_active: true, scope: "guild", page_entitlements: [], feature_entitlements: [] },
+        { plan_key: "pro_max", name: "Pro Max", price_cents: 1000, currency: "USD", billing_interval: "month", is_active: true, scope: "guild", page_entitlements: [], feature_entitlements: [] },
       ]);
     }
   });
@@ -416,6 +504,12 @@ export function registerAtlasApi(app: Express) {
     const normalized = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (normalized.length < 16 || normalized.length > 64) return res.status(400).json({ error: "Invalid redemption code", code: "invalid_code" });
     try {
+      const codeHash = createHash("sha256").update(normalized).digest("hex");
+      const codeRows = await db(`atlas_subscription_codes?code_hash=eq.${codeHash}&select=plan_key`);
+      if (codeRows?.[0]?.plan_key) {
+        const plans = await db(`atlas_subscription_plans?plan_key=eq.${encodeURIComponent(codeRows[0].plan_key)}&select=scope`);
+        if (plans?.[0]?.scope !== "guild") return res.status(422).json({ error: "Only guild-scoped plans may be redeemed for a guild", code: "plan_scope_not_redeemable" });
+      }
       const result = await db("rpc/atlas_redeem_subscription_code", {
         method: "POST",
         body: JSON.stringify({ p_code: normalized, p_guild_id: guildId, p_redeemed_by: authResult.userId }),
@@ -531,20 +625,22 @@ export function registerAtlasApi(app: Express) {
   });
 
   app.get("/api/atlas/admin/plans", auth, allow("subscriptions:write"), async (_req, res) => {
-    try { return res.json(await db("atlas_subscription_plans?select=plan_key,name,price_cents,currency,billing_interval,is_active&order=price_cents")); }
+    try { return res.json(await db("atlas_subscription_plans?select=plan_key,name,price_cents,currency,billing_interval,is_active,scope,page_entitlements,feature_entitlements&order=price_cents")); }
     catch { return res.status(503).json({ error: "Unable to load plans" }); }
   });
 
   app.patch("/api/atlas/admin/plans/:key", auth, allow("subscriptions:write"), async (req, res) => {
     const admin = (req as Request & { admin?: Admin }).admin!;
-    if (!["free", "pro", "pro_max"].includes(req.params.key)) return res.status(400).json({ error: "Invalid plan key" });
     const body = req.body || {};
-    const keys = Object.keys(body);
-    if (!keys.length || keys.some((key) => !["price_cents", "is_active"].includes(key))) return res.status(400).json({ error: "Only price_cents and is_active may be changed" });
+    const allowedKeys = ["name", "price_cents", "is_active", "scope", "page_entitlements", "feature_entitlements"];
+    if (!/^[a-z][a-z0-9_]{0,63}$/.test(req.params.key) || !Object.keys(body).length || Object.keys(body).some((key) => !allowedKeys.includes(key))) return res.status(400).json({ error: "Invalid plan update" });
+    if ("name" in body && (typeof body.name !== "string" || !body.name.trim() || body.name.length > 100)) return res.status(400).json({ error: "name must be 1-100 characters" });
     if ("price_cents" in body && (!Number.isInteger(body.price_cents) || body.price_cents < 0 || body.price_cents > 999999)) return res.status(400).json({ error: "price_cents must be an integer from 0 to 999999" });
     if ("is_active" in body && typeof body.is_active !== "boolean") return res.status(400).json({ error: "is_active must be boolean" });
+    if ("scope" in body && !["guild", "user"].includes(body.scope)) return res.status(400).json({ error: "scope must be guild or user" });
+    for (const key of ["page_entitlements", "feature_entitlements"]) if (key in body && (!Array.isArray(body[key]) || body[key].length > 100 || body[key].some((v: unknown) => typeof v !== "string" || v.length < 1 || v.length > 100))) return res.status(400).json({ error: `${key} must be an array of at most 100 strings (1-100 chars each)` });
     try {
-      const updated = await db(`atlas_subscription_plans?plan_key=eq.${encodeURIComponent(req.params.key)}&select=plan_key,name,price_cents,currency,billing_interval,is_active`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(body) });
+      const updated = await db(`atlas_subscription_plans?plan_key=eq.${encodeURIComponent(req.params.key)}&select=plan_key,name,price_cents,currency,billing_interval,is_active,scope,page_entitlements,feature_entitlements`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(body) });
       if (!updated?.length) return res.status(404).json({ error: "Plan not found" });
       await audit(admin, "subscription_plan.updated", "subscription_plan", req.params.key);
       return res.json(updated[0]);
@@ -562,7 +658,12 @@ export function registerAtlasApi(app: Express) {
     const { plan_key, duration_days, valid_from, valid_until, max_uses } = req.body || {};
     const from = typeof valid_from === "string" ? Date.parse(valid_from) : Number.NaN;
     const until = typeof valid_until === "string" ? Date.parse(valid_until) : Number.NaN;
-    if (!["free", "pro", "pro_max"].includes(plan_key) || !Number.isInteger(duration_days) || duration_days < 1 || duration_days > 3650 || !Number.isFinite(from) || !Number.isFinite(until) || until <= from || !Number.isInteger(max_uses) || max_uses < 1 || max_uses > 100000) return res.status(400).json({ error: "Invalid subscription code parameters" });
+    if (typeof plan_key !== "string" || !/^[a-z][a-z0-9_]{0,63}$/.test(plan_key) || !Number.isInteger(duration_days) || duration_days < 1 || duration_days > 3650 || !Number.isFinite(from) || !Number.isFinite(until) || until <= from || !Number.isInteger(max_uses) || max_uses < 1 || max_uses > 100000) return res.status(400).json({ error: "Invalid subscription code parameters" });
+    try {
+      const eligiblePlan = await db(`atlas_subscription_plans?plan_key=eq.${encodeURIComponent(plan_key)}&is_active=eq.true&select=plan_key,scope`);
+      if (!eligiblePlan?.length) return res.status(400).json({ error: "Subscription plan unavailable" });
+      if (eligiblePlan[0].scope !== "guild") return res.status(400).json({ error: "Subscription codes require a guild-scoped plan", code: "plan_scope_not_redeemable" });
+    } catch { return res.status(503).json({ error: "Unable to validate subscription plan" }); }
     const raw = randomBytes(16).toString("hex").toUpperCase();
     const plain = `ATLAS-${raw.match(/.{1,8}/g)!.join("-")}`;
     const normalized = plain.replace(/[^A-Z0-9]/g, "");

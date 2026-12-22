@@ -31,3 +31,58 @@ html,body{background:#f8f7f3;color:#171613}.atlas-world{background:#f8f7f3}.atla
 @media(prefers-reduced-motion:reduce){.atlas-brand img{animation:none}}
 /* Stronger contrast for primary actions while preserving ATLAS black-and-gold branding. */
 .atlas-login,.atlas-cta,.atlas-button,.atlas-primary{background:#211f1a!important;color:#fffaf0!important;border-color:#211f1a!important;box-shadow:0 8px 22px rgba(25,22,14,.18)}.atlas-login:hover,.atlas-cta:hover,.atlas-button:hover,.atlas-primary:hover{background:#3a321f!important;color:#fffaf0!important}
+
+/* Theme switch, mascot staging, and alternating editorial layout. Kept last to win over legacy overrides. */
+.atlas-theme-toggle{display:grid;place-items:center;width:42px;height:42px;border:1px solid rgba(142,106,39,.32);border-radius:13px;background:#fffefa;color:#493716;cursor:pointer;transition:background .2s,color .2s,border-color .2s,transform .2s}
+.atlas-theme-toggle:hover{transform:translateY(-1px);background:#f3ead4;border-color:#a77d2d}
+.atlas-theme-toggle:focus-visible{outline:3px solid #9b742d;outline-offset:3px}
+.atlas-chapter{overflow:hidden}
+.atlas-mascot{position:absolute;z-index:1;top:50%;inset-inline-end:1.5%;width:min(47vw,650px);height:auto;max-height:82%;object-fit:contain;opacity:.58;filter:drop-shadow(0 20px 35px rgba(67,47,13,.14));pointer-events:none;user-select:none;will-change:transform}
+@media(min-width:1100px){
+ .atlas-chapter{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:clamp(36px,5vw,92px)}
+ .atlas-chapter--1 .atlas-copy,.atlas-chapter--3 .atlas-copy{grid-column:1;justify-self:start;margin:0}
+ .atlas-chapter--2 .atlas-copy,.atlas-chapter--4 .atlas-copy{grid-column:2;justify-self:end;margin:0}
+ .atlas-chapter--1 .atlas-mascot,.atlas-chapter--3 .atlas-mascot{inset-inline-start:auto;inset-inline-end:1.5%}
+ .atlas-chapter--2 .atlas-mascot,.atlas-chapter--4 .atlas-mascot{inset-inline-end:auto;inset-inline-start:1.5%}
+}
+@media(max-width:1099px){.atlas-mascot{display:none}}
+html[data-atlas-theme="dark"],html[data-atlas-theme="dark"] body{background:#11100e;color:#f5efe1}
+html[data-atlas-theme="dark"] .atlas-world{background:#11100e}
+html[data-atlas-theme="dark"] .atlas-scene .atlas-vignette,html[data-atlas-theme="dark"] .atlas-scene[data-scene="2"] .atlas-vignette{background:linear-gradient(90deg,rgba(13,12,10,.89),rgba(13,12,10,.72) 47%,rgba(13,12,10,.48)),linear-gradient(0deg,rgba(13,12,10,.72),rgba(13,12,10,.12) 58%)}
+html[data-atlas-theme="dark"] .atlas-header{background:rgba(20,18,15,.88);border-color:rgba(216,178,101,.28);box-shadow:0 12px 42px rgba(0,0,0,.32)}
+html[data-atlas-theme="dark"] .atlas-brand,html[data-atlas-theme="dark"] .atlas-nav,html[data-atlas-theme="dark"] .atlas-menu{color:#f4eddd}
+html[data-atlas-theme="dark"] .atlas-brand small,html[data-atlas-theme="dark"] .atlas-kicker,html[data-atlas-theme="dark"] .atlas-feature-band>div:first-child>span{color:#e0bd70}
+html[data-atlas-theme="dark"] .atlas-chapter h1{color:#fffaf0;text-shadow:0 5px 25px rgba(0,0,0,.6)}
+html[data-atlas-theme="dark"] .atlas-wordmark{color:rgba(225,190,112,.52)}
+html[data-atlas-theme="dark"] .atlas-badge{background:rgba(33,29,21,.88);border-color:rgba(214,174,90,.4);color:#f0d58e}
+html[data-atlas-theme="dark"] .atlas-description{color:#e2dac9}
+html[data-atlas-theme="dark"] .atlas-secondary,html[data-atlas-theme="dark"] .atlas-mini-row,html[data-atlas-theme="dark"] .atlas-scroll-cue,html[data-atlas-theme="dark"] .atlas-index{color:#e5dcc9}
+html[data-atlas-theme="dark"] .atlas-index i{color:#b1a58d}
+html[data-atlas-theme="dark"] .atlas-feature-band{background:linear-gradient(145deg,#191714,#211d17);border-color:rgba(205,169,91,.28);color:#f7f0e2}
+html[data-atlas-theme="dark"] .atlas-feature-band p{color:#d4cbb8}
+html[data-atlas-theme="dark"] .atlas-feature-icons>div{background:#211e19;border-color:rgba(205,169,91,.28)}
+html[data-atlas-theme="dark"] .atlas-feature-icons svg,html[data-atlas-theme="dark"] .atlas-footer>a:last-child{color:#e2bd69}
+html[data-atlas-theme="dark"] .atlas-feature-icons small{color:#c9beaa}
+html[data-atlas-theme="dark"] .atlas-footer{background:#0c0b09;color:#e9e1d1;border-color:rgba(205,169,91,.24)}
+html[data-atlas-theme="dark"] .atlas-account-trigger{background:#26221b;border-color:rgba(205,169,91,.35);color:#f7efdf}
+html[data-atlas-theme="dark"] .atlas-account-trigger:hover{background:#342d20}
+html[data-atlas-theme="dark"] .atlas-avatar{background:linear-gradient(145deg,#d9bc70,#71551e);color:#18140b}
+html[data-atlas-theme="dark"] .atlas-account-menu{background:#1b1915;border-color:rgba(205,169,91,.32)}
+html[data-atlas-theme="dark"] .atlas-account-summary{border-color:rgba(205,169,91,.2)}
+html[data-atlas-theme="dark"] .atlas-account-summary small{color:#c1b69f}
+html[data-atlas-theme="dark"] .atlas-account-menu>button,html[data-atlas-theme="dark"] .atlas-account-menu .atlas-dashboard-link{color:#efe6d4}
+html[data-atlas-theme="dark"] .atlas-account-menu .atlas-dashboard-link:hover{background:#302a1e;color:#f0d58e}
+html[data-atlas-theme="dark"] .atlas-account-menu .atlas-account-logout{color:#ffbbb0}
+html[data-atlas-theme="dark"] .atlas-toast{background:rgba(27,24,19,.97);border-color:rgba(205,169,91,.32);color:#f4eddf}
+html[data-atlas-theme="dark"] .atlas-toast--success{color:#c6f2d7}
+html[data-atlas-theme="dark"] .atlas-toast--error{color:#ffd2c9}
+html[data-atlas-theme="dark"] .atlas-webgl-note{background:rgba(25,22,17,.94);color:#eee4d0}
+html[data-atlas-theme="dark"] .stage canvas{mix-blend-mode:screen;opacity:.46}
+html[data-atlas-theme="dark"] .stage__fallback{background:radial-gradient(ellipse 31% 44% at 60% 62%,rgba(175,124,35,.21),rgba(63,44,17,.16) 48%,transparent 76%),radial-gradient(ellipse 22% 28% at 60% 42%,rgba(218,180,96,.17),rgba(73,51,20,.1) 55%,transparent 78%)}
+html[data-atlas-theme="dark"] .stage__fallback::after{background-image:radial-gradient(circle,rgba(205,160,72,.46) 1.25px,transparent 1.6px)}
+html[data-atlas-theme="dark"] .atlas-theme-toggle{background:#28231a;border-color:rgba(220,186,113,.48);color:#f2d587}
+html[data-atlas-theme="dark"] .atlas-theme-toggle:hover{background:#3a301d}
+html[data-atlas-theme="dark"] .atlas-mascot{opacity:.48;filter:drop-shadow(0 22px 36px rgba(0,0,0,.32))}
+@media(max-width:430px){.atlas-theme-toggle{width:38px;height:38px;border-radius:12px}.atlas-header-actions{gap:5px}}
+@media(prefers-reduced-motion:reduce){.atlas-mascot{will-change:auto}}
+@media(max-width:1099px),(pointer:coarse){.atlas-mascot{will-change:auto}}

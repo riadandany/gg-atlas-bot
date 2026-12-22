@@ -1,4 +1,5 @@
 import express from "express";
+import { createHmac } from "node:crypto";
 import { request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -98,6 +99,16 @@ function dashboard(path: string, headers: Record<string, string> = {}): Promise<
 }
 
 const dashboardHeaders = { authorization: "Bearer valid-jwt", "x-discord-provider-token": "discord-token-never-log" };
+function canonicalJson(value: any): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
+  return JSON.stringify(value);
+}
+function webhookHeaders(body: unknown, timestamp = Math.floor(Date.now() / 1000)) {
+  const stamp = String(timestamp);
+  const signature = createHmac("sha256", "webhook-test-secret").update(`${stamp}.${canonicalJson(body)}`).digest("hex");
+  return { "x-atlas-timestamp": stamp, "x-atlas-signature": signature };
+}
 const testGuilds = [
   { id: "owned", name: "Owned", icon: "abc", owner: true, permissions: "8" },
   { id: "role-admin", name: "Role Admin", icon: null, owner: false, permissions: "2147483656" },
@@ -111,6 +122,8 @@ function dashboardFetch(options: { supabaseStatus?: number; discordId?: string; 
     if (url.endsWith("/users/@me")) return new Response(JSON.stringify({ id: "discord-1" }), { status: options.discordStatus || 200 });
     if (url.endsWith("/users/@me/guilds")) return new Response(JSON.stringify(testGuilds), { status: 200 });
     if (url.includes("/rest/v1/atlas_discord_users?on_conflict=user_id")) return new Response(JSON.stringify([{ is_banned: options.isBanned || false, ban_reason: options.isBanned ? "تجريبي" : "" }]), { status: 201 });
+    if (url.includes("/rest/v1/atlas_subscription_codes?code_hash=")) return new Response(JSON.stringify([{ plan_key: "pro" }]), { status: 200 });
+    if (url.includes("/rest/v1/atlas_subscription_plans?plan_key=eq.pro&select=scope")) return new Response(JSON.stringify([{ scope: "guild" }]), { status: 200 });
     throw new Error(`Unexpected upstream request: ${url}`);
   });
 }
@@ -211,6 +224,7 @@ describe("ATLAS subscription routes", () => {
       }
       if (url.includes("/rest/v1/audit_logs")) return new Response(null, { status: 201 });
       if (url.includes("/rest/v1/atlas_subscription_plans") && init?.method === "PATCH") return new Response(JSON.stringify([{ plan_key: "pro", name: "Pro", price_cents: 650, currency: "USD", billing_interval: "month", is_active: true }]), { status: 200 });
+      if (url.includes("/rest/v1/atlas_subscription_plans?plan_key=eq.pro&is_active=eq.true")) return new Response(JSON.stringify([{ plan_key: "pro", scope: "guild" }]), { status: 200 });
       if (url.includes("/rest/v1/atlas_subscription_plans")) return new Response(JSON.stringify([{ plan_key: "free", name: "Free", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true }, { plan_key: "pro", name: "Pro", price_cents: 500, currency: "USD", billing_interval: "month", is_active: true }, { plan_key: "pro_max", name: "Pro Max", price_cents: 1000, currency: "USD", billing_interval: "month", is_active: true }]), { status: 200 });
       if (url.includes("/rest/v1/atlas_subscription_codes") && init?.method === "POST") {
         insertedCode = JSON.parse(String(init.body));
@@ -284,5 +298,71 @@ describe("ATLAS subscription routes", () => {
     expect(result.status).toBe(200);
     expect(rpcBody).toEqual({ p_code: "ATLASAAAABBBBCCCCDDDD", p_guild_id: "owned", p_redeemed_by: "supabase-user-1" });
     expect(result.body).toMatchObject({ plan_key: "pro", guild_id: "owned" });
+  });
+});
+
+describe("ATLAS Discord Poster webhook", () => {
+  beforeEach(() => vi.stubEnv("ATLAS_DISCORD_WEBHOOK_SECRET", "webhook-test-secret"));
+
+  it("rejects bad signatures, stale timestamps, and nonconfigured guild/channel", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>());
+    const payload = { event_id: "ev-1", type: "create", guild_id: "1581042817529155594", channel_id: "1582027050678747239", message_id: "1234567890123456789", author_id: "2234567890123456789" };
+    const bad = await requestJson("/api/atlas/webhooks/discord-post", "POST", payload, { ...webhookHeaders(payload), "x-atlas-signature": "0".repeat(64) });
+    expect(bad.status).toBe(401);
+    const stale = await requestJson("/api/atlas/webhooks/discord-post", "POST", payload, webhookHeaders(payload, Math.floor(Date.now() / 1000) - 301));
+    expect(stale.status).toBe(401);
+    const wrongGuild = { ...payload, event_id: "ev-2", guild_id: "1581042817529155595" };
+    const rejected = await requestJson("/api/atlas/webhooks/discord-post", "POST", wrongGuild, webhookHeaders(wrongGuild));
+    expect(rejected.status).toBe(403);
+    expect((fetch as any).mock.calls).toHaveLength(0);
+  });
+
+  it("records create and delete events idempotently using the stored author ledger", async () => {
+    const eventIds = new Set<string>();
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      const url = String(input); calls.push(url);
+      if (url.includes("atlas_discord_post_events")) {
+        if ((init?.method || "GET") === "GET") {
+          const eventId = new URL(url).searchParams.get("event_id")?.replace("eq.", "");
+          return new Response(JSON.stringify(eventId && eventIds.has(eventId) ? [{ event_id: eventId }] : []), { status: 200 });
+        }
+        const id = JSON.parse(String(init?.body)).event_id;
+        if (eventIds.has(id)) return new Response(JSON.stringify({ code: "23505" }), { status: 409 });
+        eventIds.add(id); return new Response(null, { status: 201 });
+      }
+      if (url.includes("atlas_discord_users?discord_id=")) return new Response(JSON.stringify([{ user_id: "supabase-user-1" }]), { status: 200 });
+      if (url.includes("atlas_discord_posts?message_id=eq.") && (init?.method || "GET") === "GET") return new Response(JSON.stringify([]), { status: 200 });
+      if (url.includes("atlas_discord_posts?on_conflict=message_id")) return new Response(null, { status: 201 });
+      if (url.includes("atlas_discord_posts?message_id=eq.") && init?.method === "PATCH") return new Response(null, { status: 204 });
+      throw new Error(`Unexpected request: ${url}`);
+    }));
+    const create = { event_id: "create-1", type: "create", guild_id: "1581042817529155594", channel_id: "1582027050678747239", message_id: "1234567890123456789", author_id: "2234567890123456789" };
+    expect((await requestJson("/api/atlas/webhooks/discord-post", "POST", create, webhookHeaders(create))).status).toBe(200);
+    expect(calls.some((url) => url.includes("atlas_discord_posts?on_conflict=message_id"))).toBe(true);
+    const deleted = { event_id: "delete-1", type: "delete", guild_id: create.guild_id, channel_id: create.channel_id, message_id: create.message_id };
+    expect((await requestJson("/api/atlas/webhooks/discord-post", "POST", deleted, webhookHeaders(deleted))).status).toBe(200);
+    expect((await requestJson("/api/atlas/webhooks/discord-post", "POST", deleted, webhookHeaders(deleted))).body).toMatchObject({ ok: true, duplicate: true });
+    const mutationsBeforeOldRetry = calls.filter((url) => url.includes("atlas_discord_posts?on_conflict=message_id")).length;
+    expect((await requestJson("/api/atlas/webhooks/discord-post", "POST", create, webhookHeaders(create))).body).toMatchObject({ ok: true, duplicate: true });
+    expect(calls.filter((url) => url.includes("atlas_discord_posts?on_conflict=message_id"))).toHaveLength(mutationsBeforeOldRetry);
+    expect(calls.some((url) => url.includes("deleted_at=is.null"))).toBe(true);
+  });
+});
+
+describe("ATLAS Poster status", () => {
+  beforeEach(() => vi.stubEnv("SUPABASE_ANON_KEY", "test-anon-key"));
+  it("returns plan-derived state, active count, and entitlements", async () => {
+    const baseFetch = dashboardFetch();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("atlas_user_subscriptions?")) return new Response(JSON.stringify([{ plan_key: "poster", status: "active", starts_at: "2026-12-01T00:00:00Z", ends_at: "2027-12-01T00:00:00Z" }]), { status: 200 });
+      if (url.includes("atlas_subscription_plans?plan_key=eq.poster")) return new Response(JSON.stringify([{ plan_key: "poster", name: "Poster", is_active: true, scope: "user", page_entitlements: ["poster"], feature_entitlements: ["discord_poster"] }]), { status: 200 });
+      if (url.includes("atlas_discord_posts?author_discord_id=eq.discord-1")) return new Response(JSON.stringify([{ message_id: "1234567890123456789", created_at: "2026-12-20T00:00:00Z" }]), { status: 200 });
+      return baseFetch(input, init);
+    }));
+    const result = await dashboard("/api/atlas/dashboard/subscription", dashboardHeaders);
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ active: true, active_post_count: 1, plan: { plan_key: "poster", name: "Poster", page_entitlements: ["poster"], feature_entitlements: ["discord_poster"] }, posts: [{ id: "1234567890123456789" }] });
   });
 });

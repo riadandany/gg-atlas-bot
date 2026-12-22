@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient, type Session, type User } from "@supabase/supabase-js";
 import { atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
-import { ArrowDown, ArrowUpLeft, Bot, ChevronDown, ChevronLeft, Command, Gauge, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { ArrowDown, ArrowUpLeft, Bot, ChevronDown, ChevronLeft, Command, Gauge, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, Moon, ShieldCheck, Sparkles, Sun, UserRound } from "lucide-react";
 import { themeConfig } from "@/config/themeConfig";
 import type { CloudController } from "@/lib/kin/cloud";
 import type { CursorController } from "@/lib/kin/cursor";
@@ -67,6 +67,12 @@ function AtlasLayers() {
           const pointer = layer.dataset.pointer === "near" && !coarse && !reduced ? (window.__atlasPointer ?? 0) * 14 : 0;
           layer.style.transform = `translate3d(0,${move + pointer}px,0) scale(${scale + depth * 0.035})`;
         });
+        const mascot = document.querySelector<HTMLElement>(`.atlas-chapter--${i + 1} [data-mascot]`);
+        if (mascot) {
+          const move = reduced ? 0 : (local - 0.5) * -18;
+          const pointer = !coarse && !reduced ? (window.__atlasPointer ?? 0) * 5 : 0;
+          mascot.style.transform = `translate3d(0,calc(-50% + ${move + pointer}px),0)`;
+        }
       });
     };
     const schedule = () => { if (!raf) raf = requestAnimationFrame(update); };
@@ -88,6 +94,7 @@ function AtlasLayers() {
 declare global { interface Window { __atlasPointer?: number; __site?: { cloud: CloudController }; } }
 
 export default function Home() {
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -97,6 +104,20 @@ export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [discordSession, setDiscordSession] = useState<DiscordSession | null>(null);
   const accountRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const stored = localStorage.getItem("atlas-theme");
+    const preferred = stored === "dark" || stored === "light" ? stored : "light";
+    setTheme(preferred);
+    document.documentElement.dataset.atlasTheme = preferred;
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "light" ? "dark" : "light";
+    setTheme(next);
+    document.documentElement.dataset.atlasTheme = next;
+    localStorage.setItem("atlas-theme", next);
+  };
 
   useEffect(() => {
     let live = true;
@@ -223,6 +244,7 @@ export default function Home() {
         <a href="#features" onClick={() => setMenuOpen(false)}>المزايا</a><a href="#community" onClick={() => setMenuOpen(false)}>المجتمع</a><a href="#invite" onClick={() => setMenuOpen(false)}>ابدأ الآن</a>
       </nav>
       <div className="atlas-header-actions">
+        <button className="atlas-theme-toggle" type="button" onClick={toggleTheme} aria-label={theme === "light" ? "تفعيل الوضع الليلي" : "تفعيل الوضع النهاري"} aria-pressed={theme === "dark"} title={theme === "light" ? "الوضع الليلي" : "الوضع النهاري"}>{theme === "light" ? <Moon size={17} /> : <Sun size={17} />}</button>
         <button className="atlas-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "إغلاق القائمة" : "فتح القائمة"}>{menuOpen ? "×" : "☰"}</button>
         {!user ? <button className="atlas-login" onClick={() => void login()}><MessageCircle size={17} /> دخول Discord</button> : <div className="atlas-account" ref={accountRef}>
           <button className="atlas-account-trigger" aria-haspopup="menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>
@@ -240,6 +262,7 @@ export default function Home() {
     {notice && <div className={`atlas-toast atlas-toast--${notice.kind}`} role="status"><span>{notice.text}</span><button aria-label="إغلاق" onClick={() => setNotice(null)}>×</button></div>}
     <main className="atlas-main" id="top">
       {chapters.map((s, i) => <section className={`atlas-chapter atlas-chapter--${i + 1}`} key={s.id} id={s.id} data-screen={s.screen}>
+        <img className="atlas-mascot" data-mascot src="/media/atlas/atlas-mascot.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" />
         <div className="atlas-copy" data-reveal>
           <div className="atlas-kicker"><span />{s.tag}</div>
           <div className="atlas-wordmark" aria-hidden="true">ATLAS</div>

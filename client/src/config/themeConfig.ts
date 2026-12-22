@@ -71,9 +71,10 @@ export const themeConfig: {
     radius: 0.4,
     saturation: 0.6,
     goldenStops: [
-      { pos: 0, hex: "#FFFFFF" },
-      { pos: 32, hex: "#56CDEB" },
-      { pos: 100, hex: "#DFF8FF" },
+      { pos: 0, hex: "#17130D" },
+      { pos: 32, hex: "#76531E" },
+      { pos: 68, hex: "#C49A4A" },
+      { pos: 100, hex: "#E7D29A" },
     ],
     faceYaw: 0.05,
     facePitch: 0.19,
@@ -93,7 +94,7 @@ export const themeConfig: {
     dustSize: -0.45,
   },
   ground: {
-    darkRgb: [4, 17, 34],
-    lightRgb: [220, 241, 250],
+    darkRgb: [12, 10, 8],
+    lightRgb: [231, 217, 180],
   },
 };

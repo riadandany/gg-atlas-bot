@@ -12,7 +12,8 @@ type AuthState = {
   error: string;
 };
 
-type SubscriptionPlan = { plan_key: string; name: string; price_cents: number; currency: string; billing_interval: string; is_active: boolean };
+type SubscriptionPlan = { plan_key: string; name: string; price_cents: number; currency: string; billing_interval: string; is_active: boolean; scope?:string };
+type EntitlementPlan={plan_key:string;name:string;page_entitlements:string[];feature_entitlements:string[]};type PosterSubscription={active:boolean;plan:EntitlementPlan|null;active_post_count:number;posts?:Array<{id?:string;title?:string;url?:string;created_at?:string}>};
 type RedemptionResult = { plan_key: string; guild_id: string; starts_at: string; ends_at: string };
 
 function useAtlasSession(): AuthState {
@@ -88,6 +89,8 @@ function ReconnectNotice({ onReconnect, error }: { onReconnect: () => void; erro
   return <div className="dashboard-alert" role="alert"><CircleAlert size={19}/><div><b>يلزم إعادة ربط Discord</b><p>{error || "انتهت صلاحية تفويض Discord. أعد الربط لقراءة قائمة السيرفرات."}</p><button onClick={onReconnect}><RefreshCw size={15}/> إعادة ربط الحساب</button></div></div>;
 }
 
+function EntitlementList({values}:{values:string[]}){return values?.length?<ul>{values.map(value=><li key={value}><code dir="ltr">{value}</code></li>)}</ul>:<p>لا توجد صلاحيات مدرجة.</p>}
+
 function GuildCard({ guild }: { guild: GuildSummary }) {
   const icon = guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128` : "";
   const roleLabel = guild.owner ? "مالك" : guild.is_administrator ? "إداري · Administrator" : "عضو";
@@ -109,12 +112,14 @@ export function Dashboard() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [reloadKey, setReloadKey] = useState(0);
+  const [poster,setPoster]=useState<PosterSubscription|null>(null);const [posterError,setPosterError]=useState("");
 
   useEffect(() => {
     if (!auth.session) { setLoading(false); return; }
     let alive = true;
     setLoading(true);
     setError("");
+    void atlasDashboardRequest<PosterSubscription>("/api/atlas/dashboard/subscription",auth.session).then(x=>{if(alive)setPoster(x)}).catch(e=>{if(alive)setPosterError(e instanceof Error?e.message:"تعذر تحميل حالة Poster")});
     void atlasDashboardRequest<GuildSummary[]>("/api/atlas/dashboard/guilds", auth.session)
       .then((result) => { if (alive) setGuilds(result); })
       .catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : "تعذر تحميل سيرفراتك."); })
@@ -132,6 +137,7 @@ export function Dashboard() {
     <div className="dashboard-heading"><div><small>مساحة حسابك</small><h1>لوحة التحكم</h1><p>تظهر هنا السيرفرات التي تنتمي إليها. تفتح لوحة السيرفر للمالك أو لمن يملك صلاحية Discord Administrator، أيّاً كان اسم الرتبة.</p></div><button className="dashboard-refresh" disabled={loading} onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> تحديث القائمة</button></div>
     {reconnect && <ReconnectNotice error={error} onReconnect={login}/>}
     {error && !reconnect && <div className="dashboard-alert" role="alert"><CircleAlert size={19}/><div><b>تعذر تحميل سيرفرات Discord</b><p>{error}</p><button onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> إعادة المحاولة</button></div></div>}
+    <section className="poster-status-card"><div><small>Poster · حساب Discord</small><h2>{poster?.active?"Active":"لا يوجد منشور نشط"}</h2><p>هذا الاستحقاق user-scoped (مرتبط بحساب Discord)، وليس بخطة سيرفر.</p>{poster?.plan&&<p>الخطة: {poster.plan.name} · المنشورات النشطة: {poster.active_post_count}</p>}</div>{posterError&&<p role="status">حالة Poster غير متاحة: {posterError} — قد تكون الهجرة المطلوبة لم تُشغّل بعد.</p>}{poster?.posts?.map((post,i)=><p key={post.id||i}>{post.title||"منشور Poster"} {post.url&&<a href={post.url} target="_blank" rel="noreferrer">فتح المنشور</a>}</p>)}</section>
     <section className="guild-overview">
       <div className="guild-overview-item"><span><Bot size={17}/></span><div><b>{guilds.length}</b><small>كل السيرفرات</small></div></div>
       <div className="guild-overview-item"><span><Crown size={17}/></span><div><b>{guilds.filter((guild) => guild.can_manage).length}</b><small>يمكنك إدارتها</small></div></div>
@@ -150,7 +156,7 @@ export function GuildDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
-  const [purchaseNotice, setPurchaseNotice] = useState("");
+  const [purchaseNotice, setPurchaseNotice] = useState("");const [entitlement,setEntitlement]=useState<EntitlementPlan|null>(null);const [entitlementError,setEntitlementError]=useState("");
 
   useEffect(() => {
     if (!auth.session || !guildId) { setLoading(false); return; }
@@ -164,12 +170,14 @@ export function GuildDashboard() {
     return () => { alive = false; };
   }, [guildId, auth.session?.access_token, auth.session?.provider_token]);
 
+  useEffect(()=>{if(!auth.session||!guildId)return;let alive=true;void atlasDashboardRequest<EntitlementPlan|null>(`/api/atlas/dashboard/guilds/${encodeURIComponent(guildId)}/entitlements`,auth.session).then(x=>{if(alive)setEntitlement(x)}).catch(e=>{if(alive)setEntitlementError(e instanceof Error?e.message:"تعذر تحميل استحقاقات السيرفر")});return()=>{alive=false}},[guildId,auth.session?.access_token,auth.session?.provider_token]);
+
   useEffect(() => {
     let alive = true;
     void fetch("/api/atlas/public/plans", { cache: "no-store" })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error("plans unavailable")))
       .then((result: SubscriptionPlan[]) => { if (alive && Array.isArray(result)) setPlans(result); })
-      .catch(() => { if (alive) setPlans([{ plan_key: "free", name: "Free", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true }, { plan_key: "pro", name: "Pro", price_cents: 500, currency: "USD", billing_interval: "month", is_active: true }, { plan_key: "pro_max", name: "Pro Max", price_cents: 1000, currency: "USD", billing_interval: "month", is_active: true }]); });
+      .catch(() => { if (alive) setPlans([]); });
     return () => { alive = false; };
   }, []);
 
@@ -181,10 +189,10 @@ export function GuildDashboard() {
     <a className="dashboard-back" href="/dashboard"><ArrowRight size={16}/> الرجوع إلى سيرفراتي</a>
     {error ? <section className="guild-access-denied"><span><Shield size={25}/></span><small>وصول محدود</small><h1>لا يمكن فتح لوحة هذا السيرفر</h1><p>{error}</p>{error.includes("إعادة ربط") && <button className="dashboard-button" onClick={login}><RefreshCw size={16}/> إعادة ربط Discord</button>}<a className="dashboard-button secondary" href="/dashboard">العودة إلى القائمة</a></section> : guild && <>
       <div className="dashboard-heading"><div><small>مساحة السيرفر</small><h1>{guild.name}</h1><p>تم التحقق من صلاحيتك مباشرة من Discord.</p></div><span className="guild-tag guild-tag-owner">{guild.owner ? <><Crown size={13}/> مالك السيرفر</> : <><Shield size={13}/> Administrator</>}</span></div>
-      <section className="guild-dev-card"><span className="guild-dev-icon"><Bot size={28}/></span><small>لوحة إعدادات ATLAS</small><h2>لوحة السيرفر قيد التطوير</h2><p>تم تجهيز التحقق من صلاحية الوصول من Discord. إعدادات البوت وأدوات السيرفر ستظهر هنا عند اكتمال ربطها بالخلفية.</p><div><BadgeCheck size={16}/> الوصول للمالك أو لحامل صلاحية Administrator في Discord فقط.</div></section>
-      <section className="server-plans"><div className="server-plans-heading"><div><small>خطط ATLAS</small><h2>اختر الخطة المناسبة</h2><p>السعر المعروض لكل سيرفر. لا يتم تحصيل أي مبلغ قبل إعداد بوابة الدفع.</p></div><a href="/redeem">لديّ كود هدية <BadgeCheck size={15}/></a></div>
+      <section className="guild-entitlements"><small>استحقاقات هذا السيرفر</small><h2>{entitlement?.name||"لا توجد خطة نشطة"}</h2>{entitlementError&&<p role="alert">تعذر جلب الاستحقاقات: {entitlementError} — قد تكون الهجرة المطلوبة لم تُشغّل بعد.</p>}{entitlement&&<><h3>صلاحيات الصفحات</h3><EntitlementList values={entitlement.page_entitlements}/><h3>الميزات المتاحة</h3><EntitlementList values={entitlement.feature_entitlements}/></>}<p>تعرض هذه البيانات استحقاقات السيرفر فقط؛ لا تُدمج معها مزايا Poster الخاصة بحساب المستخدم.</p></section><section className="guild-dev-card"><span className="guild-dev-icon"><Bot size={28}/></span><small>لوحة إعدادات ATLAS</small><h2>لوحة السيرفر قيد التطوير</h2><p>تم تجهيز التحقق من صلاحية الوصول من Discord. إعدادات البوت وأدوات السيرفر ستظهر هنا عند اكتمال ربطها بالخلفية.</p><div><BadgeCheck size={16}/> الوصول للمالك أو لحامل صلاحية Administrator في Discord فقط.</div></section>
+      <section className="server-plans"><div className="server-plans-heading"><div><small>خطط ATLAS</small><h2>خطط السيرفر</h2><p>استحقاقات هذا السيرفر مستقلة عن Poster المرتبط بحساب Discord.</p></div><a href="/redeem">لديّ كود هدية <BadgeCheck size={15}/></a></div>
         {purchaseNotice && <div className="purchase-notice" role="status"><CircleAlert size={17}/><span>{purchaseNotice}</span><button aria-label="إغلاق" onClick={() => setPurchaseNotice("")}>×</button></div>}
-        <div className="server-plan-grid">{plans.filter((plan) => plan.is_active).map((plan) => <article className={`server-plan-card ${plan.plan_key === "pro_max" ? "featured" : ""}`} key={plan.plan_key}><small>{plan.plan_key === "pro_max" ? "الأعلى" : plan.plan_key === "pro" ? "للمجتمعات النامية" : "الأساس"}</small><h3>{plan.name}</h3><strong>{plan.price_cents === 0 ? "مجاني" : `${(plan.price_cents / 100).toFixed(2)} ${plan.currency}`}<span>{plan.price_cents > 0 ? ` / ${plan.billing_interval === "month" ? "شهرياً" : plan.billing_interval}` : ""}</span></strong><p>{plan.plan_key === "free" ? "الخطة المجانية الأساسية." : "يمكن للإدارة تفعيل الخطة بعد تجهيز الدفع."}</p>{plan.plan_key === "free" ? <span className="plan-free-label">متاح للجميع</span> : <button onClick={() => setPurchaseNotice("عملية الدفع لم تكتمل بعد. يرجى التواصل مع فريق الإدارة. لن يتم خصم أي مبلغ من هذا الزر حالياً.")}>الاشتراك في {plan.name}</button>}</article>)}</div>
+        <div className="server-plan-grid">{plans.filter((plan) => plan.is_active && (!plan.scope || plan.scope === "guild")).map((plan) => <article className="server-plan-card" key={plan.plan_key}><h3>{plan.name}</h3><strong>{plan.price_cents === 0 ? "مجاني" : `${(plan.price_cents / 100).toFixed(2)} ${plan.currency}`}</strong><p>تواصل مع الإدارة بشأن هذه الخطة.</p></article>)}</div>
         <p className="server-plans-footnote">مزايا Pro وPro Max لم تُفعّل في البوت بعد؛ لن نعرض أو نطبق مزايا غير مؤكدة.</p>
       </section>
     </>}
