@@ -52,13 +52,13 @@ function AtlasLayers() {
     const update = () => {
       raf = 0;
       const vh = innerHeight || 1;
-      const max = Math.max(1, document.documentElement.scrollHeight - vh);
-      const p = Math.min(1, Math.max(0, scrollY / max));
+      const chapterSections = chapters.map((chapter) => document.getElementById(chapter.id)).filter((el): el is HTMLElement => Boolean(el));
       scenes.forEach((scene, i) => {
-        const start = i / scenes.length;
-        const local = Math.min(1, Math.max(0, (p - start) * scenes.length));
-        const prev = i ? Math.min(1, Math.max(0, (p - (i - 1) / scenes.length) * scenes.length)) : 0;
-        const opacity = i === 0 ? 1 - Math.max(0, local - 0.82) * 5 : Math.max(0, Math.min(1, local * 4, (1 - prev) * 4));
+        const section = chapterSections[i];
+        const rect = section?.getBoundingClientRect();
+        const progress = rect ? (vh - rect.top) / (vh + rect.height) : 0;
+        const local = Math.min(1, Math.max(0, progress));
+        const opacity = rect ? Math.max(0, Math.min(1, progress * 5, (1 - progress) * 5)) : (i === 0 ? 1 : 0);
         scene.style.opacity = String(Math.max(0, Math.min(1, opacity)));
         scene.style.visibility = opacity > 0.005 ? "visible" : "hidden";
         const scale = reduced ? 1.04 : 1.06 + local * 0.09;
@@ -283,6 +283,7 @@ export default function Home() {
         <span className="atlas-index">0{i + 1}<i> / 04</i></span>
       </section>)}
       <section className="atlas-feature-band" id="features-band"><div><img className="atlas-banner-asset" src="/media/atlas/atlas-banner-ar.gif" alt="ATLAS Bot — الشعار والهوية العربية" loading="lazy" decoding="async"/><span>01 — مجتمع ديسكورد</span><h2>بوابة أوضح لإدارة مجتمعك.</h2><p>راجع خطط ATLAS واستحقاقاتها، وتعرّف على صلاحيات الوصول قبل فتح لوحة السيرفر. الإعداد الظاهر هنا لا يثبت وحده تنفيذ البوت للميزة.</p></div><div className="atlas-feature-icons"><div><Bot /><b>مصمم لـ Discord</b><small>إضافة مباشرة للسيرفر</small></div><div><Gauge /><b>صلاحيات مؤكدة</b><small>المالك أو Administrator</small></div><div><Command /><b>خطط واستحقاقات</b><small>وفق بيانات الخطط الحالية</small></div></div></section>
+      <section className="atlas-video-section" aria-labelledby="atlas-video-title"><div><p className="atlas-kicker">داخل عالم ATLAS</p><h2 id="atlas-video-title">أدواتٌ عملية، ومجتمعٌ أكثر تنظيماً.</h2><p>شاهد لمحة عن الإشراف والتفاعل والحماية التي يقدمها ATLAS لمجتمعك.</p></div><video controls playsInline preload="metadata" poster="/media/atlas/atlas-ad-poster.jpg" aria-label="فيديو تعريفي عن ATLAS"><source src="/media/atlas/atlas-ad.mp4" type="video/mp4"/>متصفحك لا يدعم تشغيل الفيديو.</video></section>
       <AtlasPublicPlanTeaser />
       <footer className="atlas-footer"><a href="#top" className="atlas-brand"><img src="/media/atlas/atlas-orbit.webp" alt=""/><span>ATLAS</span><small>BOT</small></a><span>أدوات عملية لإدارة مجتمعات Discord.</span><nav aria-label="روابط الموقع"><a href="/features">المزايا</a><a href="/subscriptions">الاشتراكات</a></nav><a href={botInvite} target="_blank" rel="noreferrer">إضافة البوت <ChevronLeft size={16} /></a></footer>
     </main>

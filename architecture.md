@@ -35,3 +35,10 @@ ATLAS is an Arabic-first Discord bot site built on Vite, React, TypeScript, Expr
 
 ## Deployment
 The production repository is `riadandany/gg-atlas-bot`. Authorized changes are pushed to GitHub `main`; Vercel deploys that branch. Each release is checked with local type/test/build gates and the deployed health endpoint. No separate Webdev project is the source of production truth.
+
+## Release notes — 2026-12-22
+- Home parallax scene opacity is based on the corresponding chapter element's viewport position, so later sections do not prematurely hide scenes.
+- `/` includes `client/public/media/atlas/atlas-ad.mp4` and a poster, rendered with controls, `playsInline`, and metadata-only preload; no autoplay.
+- Admin ban mutation requires a reason and persists it in the existing `ban_reason` column. `/dashboard` checks the protected profile route and shows an account-ban state with reason/logout on denial.
+- Admin local reset restores last-loaded snapshots only; no database writes occur. Dirty logout requires an explicit discard confirmation. Partial successful plan writes are still represented in per-plan API calls and should be followed by refresh after any reported failure.
+- Rate-limit buckets renew their start time after the ten-minute window; the limiter remains process-local, not distributed across serverless instances.

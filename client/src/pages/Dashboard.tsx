@@ -125,7 +125,7 @@ export function Dashboard() {
   const [reconnectRequired, setReconnectRequired] = useState(false);
   const [filter, setFilter] = useState("all");
   const [reloadKey, setReloadKey] = useState(0);
-  const [poster,setPoster]=useState<PosterSubscription|null>(null);const [posterError,setPosterError]=useState("");
+  const [poster,setPoster]=useState<PosterSubscription|null>(null);const [posterError,setPosterError]=useState("");const [banReason,setBanReason]=useState<string|null>(null);
   const [guildsOwner, setGuildsOwner] = useState("");
   const [usingCachedList, setUsingCachedList] = useState(false);
   const [lastGuildSyncAt, setLastGuildSyncAt] = useState<number | null>(null);
@@ -167,6 +167,7 @@ export function Dashboard() {
     setReconnectRequired(false);
     setPosterError("");
     setPoster(null);
+    void atlasDashboardRequest("/api/atlas/dashboard/profile",auth.session).catch((cause:any)=>{if(alive&&(cause?.code==="account_banned"||/حظر|إيقاف هذا الحساب/.test(String(cause?.message||""))))setBanReason(String(cause?.message||"تم إيقاف هذا الحساب عن استخدام ATLAS."))});
     void atlasDashboardRequest<PosterSubscription>("/api/atlas/dashboard/subscription",auth.session).then(x=>{if(alive)setPoster(x)}).catch(e=>{if(alive)setPosterError(e instanceof Error?e.message:"تعذر تحميل حالة Poster")});
     void atlasDashboardRequest<GuildSummary[]>("/api/atlas/dashboard/guilds", auth.session)
       .then((result) => {
@@ -190,6 +191,7 @@ export function Dashboard() {
   const visible = accountGuilds.filter((guild) => filter === "all" || (filter === "manage" ? guild.can_manage : !guild.can_manage));
   const sorted = [...visible].sort((a, b) => Number(b.can_manage) - Number(a.can_manage) || a.name.localeCompare(b.name));
 
+  if (banReason !== null) return <main className="dashboard-state" dir="rtl"><span className="dashboard-state-icon"><Shield size={25}/></span><h1>حسابك محظور</h1><p>{banReason}</p><button className="dashboard-button" onClick={()=>void auth.client?.auth.signOut().then(()=>location.assign("/"))}><LogOut size={17}/> تسجيل الخروج</button></main>;
   return <DashboardFrame session={auth.session} client={auth.client} active="servers">
     <div className="dashboard-heading"><div><small>مساحة حسابك</small><h1>لوحة التحكم</h1><p>تظهر هنا السيرفرات التي تنتمي إليها. تفتح لوحة السيرفر للمالك أو لمن يملك صلاحية Discord Administrator، أيّاً كان اسم الرتبة.</p></div><button className="dashboard-refresh" disabled={loading} onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> تحديث القائمة</button></div>
     {reconnect && <ReconnectNotice error={error} onReconnect={login}/>}

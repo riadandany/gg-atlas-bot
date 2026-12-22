@@ -577,7 +577,7 @@ export function registerAtlasApi(app: Express) {
   app.get("/api/atlas/dashboard/profile", async (req, res) => {
     const identity = await dashboardGuildAuth(req, res);
     if (!identity) return;
-    return res.json({ ok: true });
+    return res.json({ ok: true, user: { id: identity.userId } });
   });
 
   app.get("/api/atlas/dashboard/guilds", async (req, res) => {
@@ -706,14 +706,15 @@ export function registerAtlasApi(app: Express) {
   app.post("/api/atlas/admin/login", async (req, res) => {
     const ip = req.ip || "unknown";
     const now = Date.now();
-    const bucket = loginBuckets.get(ip);
-    if (bucket && now - bucket.startedAt < 10 * 60_000 && bucket.count >= 8) {
+    const previousBucket = loginBuckets.get(ip);
+    const bucket = previousBucket && now - previousBucket.startedAt < 10 * 60_000 ? previousBucket : undefined;
+    if (bucket && bucket.count >= 8) {
       return res.status(429).json({ error: "محاولات كثيرة؛ انتظر عشر دقائق." });
     }
     const username = String(req.body?.username || "");
     const password = String(req.body?.password || "");
     if (username.length > 100 || password.length > 128) {
-      loginBuckets.set(ip, { count: (bucket?.count || 0) + 1, startedAt: bucket?.startedAt || now });
+      loginBuckets.set(ip, { count: (bucket?.count || 0) + 1, startedAt: bucket?.startedAt ?? now });
       return res.status(401).json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" });
     }
     try {
@@ -738,7 +739,7 @@ export function registerAtlasApi(app: Express) {
       }
       const admin = (users || []).find((user: Admin) => user.username === username) as Admin | undefined;
       if (!admin?.is_active || !await verifyPassword(password, admin.password_hash)) {
-        loginBuckets.set(ip, { count: (bucket?.count || 0) + 1, startedAt: bucket?.startedAt || now });
+        loginBuckets.set(ip, { count: (bucket?.count || 0) + 1, startedAt: bucket?.startedAt ?? now });
         return res.status(401).json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة. تنشئ متغيرات ADMIN_BOOTSTRAP_* أول حساب مالك فقط؛ تغييرها لا يغيّر كلمة مرور حساب موجود." });
       }
       loginBuckets.delete(ip);
@@ -1017,6 +1018,7 @@ export function registerAtlasApi(app: Express) {
     const admin = (req as Request & { admin?: Admin }).admin!;
     if (typeof req.body?.is_banned !== "boolean") return res.status(400).json({ error: "حدد حالة الحظر." });
     const ban_reason = typeof req.body?.ban_reason === "string" ? req.body.ban_reason.trim().slice(0, 500) : "";
+    if (req.body.is_banned && !ban_reason) return res.status(400).json({ error: "اكتب سبب الحظر قبل المتابعة." });
     try {
       const updated = await db(`atlas_discord_users?user_id=eq.${encodeURIComponent(req.params.id)}&select=user_id,discord_id,username,display_name,avatar_url,is_banned,ban_reason,created_at,last_login_at`, {
         method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ is_banned: req.body.is_banned, ban_reason: req.body.is_banned ? ban_reason : "" }),

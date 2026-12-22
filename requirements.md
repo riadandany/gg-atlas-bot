@@ -26,3 +26,10 @@
 - Preserve the Vite + React + TypeScript + Express/Three.js stack and Vercel API routing. Run `pnpm check`, the impacted Vitest suites, and production build before release.
 - The owner has authorized code updates to the specified GitHub repository's `main`; Vercel deploys automatically from that branch. Verify the resulting deployment and health endpoint; report any outside integration still required.
 - Do not claim Supabase write behavior, payment, bot runtime, or Discord OAuth success unless independently verified against the owner's configured services.
+
+## Change set — 2026-12-22
+- Homepage scene opacity is now computed from each scene section's own viewport progress rather than total document height.
+- The supplied ATLAS promo is served as an accessible, user-controlled MP4 video (no autoplay) with a poster image.
+- The dashboard presents a dedicated banned-account message with the recorded reason and a logout action; ban writes require a non-empty reason, capped by the existing server validation.
+- The admin unsaved-changes bar offers a confirmed local reset to last-loaded/saved values. Logout with dirty settings/plans asks before discarding; cancelling leaves the editor open.
+- Admin login throttle windows reset after ten minutes. Subscription cards clarify scope and that listed prices do not imply online checkout.

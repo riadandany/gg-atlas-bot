@@ -31,10 +31,11 @@ export function AtlasConfirmDialog({ open, title, description, confirmLabel = "�
   </div>;
 }
 
-type UnsavedChangesBarProps = { visible: boolean; saving: boolean; onSave: () => void };
-export function UnsavedChangesBar({ visible, saving, onSave }: UnsavedChangesBarProps) {
+type UnsavedChangesBarProps = { visible: boolean; saving: boolean; onSave: () => void; onReset?: () => void };
+export function UnsavedChangesBar({ visible, saving, onSave, onReset }: UnsavedChangesBarProps) {
   return <div className={`atlas-unsaved-bar${visible ? " is-visible" : ""}`} aria-hidden={!visible} role="region" aria-label="التغييرات غير المحفوظة">
     <div className="atlas-unsaved-copy"><span className="atlas-unsaved-icon"><AlertTriangle size={17}/></span><div><b>لديك تغييرات غير محفوظة</b><small>احفظها قبل مغادرة الصفحة كي لا تفقدها.</small></div></div>
+    {onReset && <button className="atlas-unsaved-reset" type="button" onClick={onReset} disabled={saving || !visible}>إعادة تعيين</button>}
     <button className="atlas-unsaved-save" type="button" onClick={onSave} disabled={saving || !visible}>{saving ? <><LoaderCircle size={16} className="atlas-spin"/> جارٍ الحفظ…</> : <><Save size={16}/> حفظ التغييرات</>}</button>
     {!saving && <Check className="atlas-unsaved-check" size={18} aria-hidden="true"/>}
   </div>;
