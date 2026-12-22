@@ -25,7 +25,7 @@ export async function getAtlasAuthClient() {
       if (!response.ok) throw new Error("تعذر تحميل إعدادات تسجيل الدخول. تحقق من SUPABASE_URL وSUPABASE_ANON_KEY في Vercel.");
       const config = await response.json();
       if (!config?.url || !config?.anonKey) throw new Error("إعدادات Supabase العامة غير مكتملة.");
-      return createClient(config.url, config.anonKey, { auth: { detectSessionInUrl: false } });
+      return createClient(config.url, config.anonKey, { auth: { flowType: "pkce", detectSessionInUrl: false } });
     })().catch((error) => {
       clientPromise = null;
       throw error;

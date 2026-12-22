@@ -105,9 +105,10 @@ export default function Home() {
       const hashParams = new URLSearchParams(url.hash.replace(/^#/, ""));
       const callbackError = url.searchParams.get("error_description") || url.searchParams.get("error") || hashParams.get("error_description") || hashParams.get("error");
       const code = url.searchParams.get("code");
+      const hasLegacyImplicitSession = hashParams.has("access_token") && hashParams.has("refresh_token");
       const requestedNext = url.searchParams.get("next") || "/";
       const nextPath = requestedNext.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/";
-      const hadCallback = Boolean(callbackError || code);
+      const hadCallback = Boolean(callbackError || code || hasLegacyImplicitSession);
       let callbackUrl = "";
       try {
         const response = await fetch("/api/atlas/public-config", { cache: "no-store" });
@@ -122,7 +123,7 @@ export default function Home() {
           history.replaceState(null, "", `${url.pathname}${url.hash.startsWith("#") && !hashParams.has("error") ? url.hash : ""}`);
           if (live) setNotice({ kind: "error", text: authMessage(callbackError, callbackUrl) });
         }
-        const client = createClient(config.url, config.anonKey, { auth: { detectSessionInUrl: false } });
+        const client = createClient(config.url, config.anonKey, { auth: { flowType: "pkce", detectSessionInUrl: false } });
         if (!live) return;
         setSupabase(client);
         setSupabaseUrl(String(config.url));
@@ -139,6 +140,9 @@ export default function Home() {
             return;
           }
           if (live) setNotice({ kind: "success", text: "تم ربط حساب Discord بنجاح. يمكنك الآن استخدام قائمة حسابك." });
+        } else if (hasLegacyImplicitSession) {
+          history.replaceState(null, "", `${url.pathname}${url.search}`);
+          if (live) setNotice({ kind: "error", text: "وصل رد Discord بصيغة جلسة قديمة غير متوافقة. حدّث الصفحة ثم أعد تسجيل الدخول بعد اكتمال تحديث الموقع." });
         }
         const { data, error } = await client.auth.getSession();
         if (error) throw error;
