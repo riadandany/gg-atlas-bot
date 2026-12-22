@@ -199,7 +199,13 @@ async function audit(admin: Admin, action: string, targetType: string, targetId:
   }
 }
 
-type DiscordGuild = { id: string; name: string; icon: string | null; owner: boolean; approximate_member_count?: number };
+type DiscordGuild = { id: string; name: string; icon: string | null; owner: boolean; is_administrator: boolean; can_manage: boolean; approximate_member_count?: number };
+
+function hasGuildAdministratorPermission(value: unknown): boolean {
+  if (typeof value !== "string" && typeof value !== "number" && typeof value !== "bigint") return false;
+  if (typeof value === "number" && (!Number.isSafeInteger(value) || value < 0)) return false;
+  try { const bits = BigInt(String(value)); return bits >= 0n && (bits & 8n) === 8n; } catch { return false; }
+}
 
 function identityDiscordId(user: any): string | null {
   const identity = Array.isArray(user?.identities)
@@ -273,11 +279,15 @@ async function dashboardGuildAuth(req: Request, res: Response): Promise<{ guilds
       res.status(503).json({ error: "Invalid response from Discord", code: "discord_unavailable" });
       return null;
     }
-    const safeGuilds = guilds.filter((guild) => typeof guild?.id === "string" && typeof guild?.name === "string").map((guild) => ({
-      id: guild.id, name: guild.name, icon: typeof guild.icon === "string" ? guild.icon : null,
-      owner: guild.owner === true,
-      ...(Number.isFinite(guild.approximate_member_count) ? { approximate_member_count: guild.approximate_member_count } : {}),
-    }));
+    const safeGuilds = guilds.filter((guild) => typeof guild?.id === "string" && typeof guild?.name === "string").map((guild) => {
+      const owner = guild.owner === true;
+      const isAdministrator = hasGuildAdministratorPermission(guild.permissions);
+      return {
+        id: guild.id, name: guild.name, icon: typeof guild.icon === "string" ? guild.icon : null,
+        owner, is_administrator: isAdministrator, can_manage: owner || isAdministrator,
+        ...(Number.isFinite(guild.approximate_member_count) ? { approximate_member_count: guild.approximate_member_count } : {}),
+      };
+    });
     if (typeof user?.id !== "string") {
       res.status(401).json({ error: "Invalid Supabase access token", code: "invalid_access_token" });
       return null;
@@ -301,7 +311,7 @@ export function registerAtlasApi(app: Express) {
     if (!guilds) return;
     const guild = guilds.guilds.find((item) => item.id === req.params.guildId);
     if (!guild) return res.status(404).json({ error: "Guild not found", code: "guild_not_found" });
-    if (!guild.owner) return res.status(403).json({ error: "Guild owner permission required", code: "guild_owner_required" });
+    if (!guild.can_manage) return res.status(403).json({ error: "Guild owner or Discord Administrator permission required", code: "guild_manage_required" });
     return res.json(guild);
   });
 
@@ -348,7 +358,7 @@ export function registerAtlasApi(app: Express) {
     if (!code || code.length > 100 || !/^[A-Za-z0-9_-]{1,25}$/.test(guildId)) return res.status(400).json({ error: "Invalid redemption request", code: "invalid_request" });
     const guild = authResult.guilds.find((item) => item.id === guildId);
     if (!guild) return res.status(404).json({ error: "Guild not found", code: "guild_not_found" });
-    if (!guild.owner) return res.status(403).json({ error: "Guild owner permission required", code: "guild_owner_required" });
+    if (!guild.can_manage) return res.status(403).json({ error: "Guild owner or Discord Administrator permission required", code: "guild_manage_required" });
     const normalized = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (normalized.length < 16 || normalized.length > 64) return res.status(400).json({ error: "Invalid redemption code", code: "invalid_code" });
     try {

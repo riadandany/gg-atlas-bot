@@ -1,17 +1,27 @@
+import { lazy, Suspense } from "react";
 import { Route, Switch } from "wouter";
-import Home from "@/pages/Home";
-import AtlasAdmin from "@/pages/AtlasAdmin";
-import { Dashboard, GuildDashboard, RedeemCode } from "@/pages/Dashboard";
 import NotFound from "@/pages/NotFound";
 
+const Home = lazy(() => import("@/pages/Home"));
+const AtlasAdmin = lazy(() => import("@/pages/AtlasAdmin"));
+const Dashboard = lazy(() => import("@/pages/Dashboard").then((module) => ({ default: module.Dashboard })));
+const GuildDashboard = lazy(() => import("@/pages/Dashboard").then((module) => ({ default: module.GuildDashboard })));
+const RedeemCode = lazy(() => import("@/pages/Dashboard").then((module) => ({ default: module.RedeemCode })));
+
+function PageLoading() {
+  return <main aria-live="polite" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#f8f7f3", color: "#514c40", fontFamily: "Cairo, sans-serif" }}>جارٍ فتح صفحة ATLAS…</main>;
+}
+
 export default function App() {
-  return <Switch>
-    <Route path="/" component={Home} />
-    <Route path="/admin" component={AtlasAdmin} />
-    <Route path="/dashboard/servers/:guildId" component={GuildDashboard} />
-    <Route path="/dashboard" component={Dashboard} />
-    <Route path="/redeem" component={RedeemCode} />
-    <Route path="/404" component={NotFound} />
-    <Route component={NotFound} />
-  </Switch>;
+  return <Suspense fallback={<PageLoading />}>
+    <Switch>
+      <Route path="/" component={Home} />
+      <Route path="/admin" component={AtlasAdmin} />
+      <Route path="/dashboard/servers/:guildId" component={GuildDashboard} />
+      <Route path="/dashboard" component={Dashboard} />
+      <Route path="/redeem" component={RedeemCode} />
+      <Route path="/404" component={NotFound} />
+      <Route component={NotFound} />
+    </Switch>
+  </Suspense>;
 }

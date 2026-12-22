@@ -100,6 +100,8 @@ function dashboard(path: string, headers: Record<string, string> = {}): Promise<
 const dashboardHeaders = { authorization: "Bearer valid-jwt", "x-discord-provider-token": "discord-token-never-log" };
 const testGuilds = [
   { id: "owned", name: "Owned", icon: "abc", owner: true, permissions: "8" },
+  { id: "role-admin", name: "Role Admin", icon: null, owner: false, permissions: "2147483656" },
+  { id: "precision-edge", name: "Precision Edge", icon: null, owner: false, permissions: "9007199254740999" },
   { id: "member", name: "Member", icon: null, owner: false, permissions: "0" },
 ];
 function dashboardFetch(options: { supabaseStatus?: number; discordId?: string; discordStatus?: number } = {}) {
@@ -144,18 +146,24 @@ describe("ATLAS dashboard guild access", () => {
     const result = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);
     expect(result.status).toBe(200);
     expect(result.body).toEqual([
-      { id: "owned", name: "Owned", icon: "abc", owner: true },
-      { id: "member", name: "Member", icon: null, owner: false },
+      { id: "owned", name: "Owned", icon: "abc", owner: true, is_administrator: true, can_manage: true },
+      { id: "role-admin", name: "Role Admin", icon: null, owner: false, is_administrator: true, can_manage: true },
+      { id: "precision-edge", name: "Precision Edge", icon: null, owner: false, is_administrator: false, can_manage: false },
+      { id: "member", name: "Member", icon: null, owner: false, is_administrator: false, can_manage: false },
     ]);
   });
 
-  it("only allows guild owners to access details and rechecks membership server-side", async () => {
+  it("allows owners and Discord Administrators to access details, but rejects ordinary members server-side", async () => {
     vi.stubGlobal("fetch", dashboardFetch());
     const member = await dashboard("/api/atlas/dashboard/guilds/member", dashboardHeaders);
     expect(member.status).toBe(403);
+    expect(member.body.code).toBe("guild_manage_required");
     const owner = await dashboard("/api/atlas/dashboard/guilds/owned", dashboardHeaders);
     expect(owner.status).toBe(200);
-    expect(owner.body).toMatchObject({ id: "owned", owner: true });
+    expect(owner.body).toMatchObject({ id: "owned", owner: true, can_manage: true });
+    const administrator = await dashboard("/api/atlas/dashboard/guilds/role-admin", dashboardHeaders);
+    expect(administrator.status).toBe(200);
+    expect(administrator.body).toMatchObject({ id: "role-admin", owner: false, is_administrator: true, can_manage: true });
     const absent = await dashboard("/api/atlas/dashboard/guilds/not-a-member", dashboardHeaders);
     expect(absent.status).toBe(404);
   });
@@ -226,8 +234,23 @@ describe("ATLAS subscription routes", () => {
     }));
     const result = await requestJson("/api/atlas/dashboard/codes/redeem", "POST", { code: "ATLAS-AAAA-BBBB-CCCC-DDDD", guild_id: "member" }, dashboardHeaders);
     expect(result.status).toBe(403);
-    expect(result.body.code).toBe("guild_owner_required");
+    expect(result.body.code).toBe("guild_manage_required");
     expect(rpcCalls).toBe(0);
+  });
+
+  it("allows an Administrator-bit holder to redeem without being the guild owner", async () => {
+    let rpcBody: any;
+    const baseFetch = dashboardFetch();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/rpc/atlas_redeem_subscription_code")) {
+        rpcBody = JSON.parse(String(init?.body));
+        return new Response(JSON.stringify({ plan_key: "pro", guild_id: "role-admin", starts_at: "2026-12-22T00:00:00Z", ends_at: "2027-01-21T00:00:00Z" }), { status: 200 });
+      }
+      return baseFetch(input, init);
+    }));
+    const result = await requestJson("/api/atlas/dashboard/codes/redeem", "POST", { code: "ATLAS-AAAA-BBBB-CCCC-DDDD", guild_id: "role-admin" }, dashboardHeaders);
+    expect(result.status).toBe(200);
+    expect(rpcBody).toMatchObject({ p_guild_id: "role-admin", p_redeemed_by: "supabase-user-1" });
   });
 
   it("sends normalized code, guild, and authenticated user to the RPC for an owner", async () => {

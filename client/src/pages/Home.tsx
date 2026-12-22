@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { createClient, type User } from "@supabase/supabase-js";
 import { ArrowDown, ArrowUpLeft, Bot, ChevronDown, ChevronLeft, Command, Gauge, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { themeConfig } from "@/config/themeConfig";
-import { initCloud, type CloudController } from "@/lib/kin/cloud";
-import { initCursor, type CursorController } from "@/lib/kin/cursor";
-import { initScroll } from "@/lib/kin/scroll";
+import type { CloudController } from "@/lib/kin/cloud";
+import type { CursorController } from "@/lib/kin/cursor";
 import "@/styles/atlas.css";
 
 const botInvite = "https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot";
@@ -78,9 +77,9 @@ function AtlasLayers() {
     return () => { cancelAnimationFrame(raf); removeEventListener("scroll", schedule); removeEventListener("resize", schedule); removeEventListener("pointermove", onPointer); };
   }, []);
   return <div className="atlas-world" aria-hidden="true">{chapters.map((s, i) => <div className="atlas-scene" key={s.id} data-scene={i}>
-    <img className="atlas-plane atlas-plane--far" data-depth="0.2" src={s.bg} alt="" fetchPriority={i === 0 ? "high" : "auto"} />
-    {s.mid && <img className="atlas-plane atlas-plane--mid" data-depth="1.15" src={s.mid} alt="" />}
-    {s.near && <img className="atlas-plane atlas-plane--near" data-depth="1.8" data-pointer="near" src={s.near} alt="" />}
+    <img className="atlas-plane atlas-plane--far" data-depth="0.2" src={s.bg} alt="" fetchPriority={i === 0 ? "high" : "auto"} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
+    {s.mid && <img className="atlas-plane atlas-plane--mid" data-depth="1.15" src={s.mid} alt="" loading={i === 0 ? "eager" : "lazy"} decoding="async" />}
+    {s.near && <img className="atlas-plane atlas-plane--near" data-depth="1.8" data-pointer="near" src={s.near} alt="" loading={i === 0 ? "eager" : "lazy"} decoding="async" />}
     <div className="atlas-vignette" />
   </div>)}</div>;
 }
@@ -168,12 +167,18 @@ export default function Home() {
     const stage = document.querySelector<HTMLElement>("[data-stage]");
     const sections = ["os", "memory", "agents"].map((key) => document.querySelector<HTMLElement>(`[data-screen=${key}]`)).filter(Boolean) as HTMLElement[];
     if (!stage || sections.length < 3) return;
-    const scroll = initScroll({ os: sections[0], memory: sections[1], agents: sections[2] });
-    const cloud = initCloud(stage, themeConfig.cloud, () => setWebglFallback(true));
-    let cursor: CursorController | null = null; let mounted = true;
-    cloud.ready.then((ready) => { if (!mounted || ready.fallback) { if (ready.fallback) setWebglFallback(true); return; } cursor = initCursor(ready, scroll); if (cursor) { ready.state = cursor.state; Object.defineProperty(ready, "liquid", { configurable: true, get: () => cursor?.liquid }); } });
-    window.__site = { cloud };
-    return () => { mounted = false; cursor?.destroy(); scroll.destroy(); cloud.dispose(); delete window.__site; };
+    let mounted = true;
+    let disposeScene: (() => void) | undefined;
+    void Promise.all([import("@/lib/kin/cloud"), import("@/lib/kin/cursor"), import("@/lib/kin/scroll")]).then(([cloudModule, cursorModule, scrollModule]) => {
+      if (!mounted) return;
+      const scroll = scrollModule.initScroll({ os: sections[0], memory: sections[1], agents: sections[2] });
+      const cloud = cloudModule.initCloud(stage, themeConfig.cloud, () => setWebglFallback(true));
+      let cursor: CursorController | null = null;
+      cloud.ready.then((ready) => { if (!mounted || ready.fallback) { if (ready.fallback) setWebglFallback(true); return; } cursor = cursorModule.initCursor(ready, scroll); if (cursor) { ready.state = cursor.state; Object.defineProperty(ready, "liquid", { configurable: true, get: () => cursor?.liquid }); } });
+      window.__site = { cloud };
+      disposeScene = () => { cursor?.destroy(); scroll.destroy(); cloud.dispose(); delete window.__site; };
+    }).catch(() => { if (mounted) setWebglFallback(true); });
+    return () => { mounted = false; disposeScene?.(); };
   }, []);
 
   const login = async (returnTo = "/") => {
@@ -206,7 +211,7 @@ export default function Home() {
   return <>
     <AtlasLayers />
     <header className="atlas-header" data-header>
-      <a href="#top" className="atlas-brand" aria-label="ATLAS — الصفحة الرئيسية"><img src="/media/atlas/logo.png" alt="" /><span>ATLAS</span><small>BOT</small></a>
+      <a href="#top" className="atlas-brand" aria-label="ATLAS — الصفحة الرئيسية"><img src="/media/atlas/atlas-orbit.webp" alt="" /><span>ATLAS</span><small>BOT</small></a>
       <nav className={menuOpen ? "atlas-nav is-open" : "atlas-nav"} aria-label="التنقل الرئيسي">
         <a href="#features" onClick={() => setMenuOpen(false)}>المزايا</a><a href="#community" onClick={() => setMenuOpen(false)}>المجتمع</a><a href="#invite" onClick={() => setMenuOpen(false)}>ابدأ الآن</a>
       </nav>
@@ -243,8 +248,8 @@ export default function Home() {
         <div className="atlas-scroll-cue">اسحب للاستكشاف <ArrowDown size={15} /></div>
         <span className="atlas-index">0{i + 1}<i> / 04</i></span>
       </section>)}
-      <section className="atlas-feature-band" id="features-band"><div><img className="atlas-banner-asset" src="/media/atlas/banner.png" alt="ATLAS Bot — شعار وهوية العلامة"/><span>01 — مجتمع ديسكورد</span><h2>أدوات يومية، من الإشراف إلى التفاعل.</h2><p>من الإشراف والتذاكر إلى المستويات والاقتصاد الاختياري؛ اختر ما يلائم سيرفرك.</p></div><div className="atlas-feature-icons"><div><Bot /><b>مصمم لـ Discord</b><small>إضافة مباشرة للسيرفر</small></div><div><Gauge /><b>حماية وإشراف</b><small>إعدادات وتنبيهات للسيرفر</small></div><div><Command /><b>تفاعل مستمر</b><small>اقتراحات وسحوبات ومستويات</small></div></div></section>
-      <footer className="atlas-footer"><a href="#top" className="atlas-brand"><img src="/media/atlas/logo.png" alt=""/><span>ATLAS</span><small>BOT</small></a><span>أدوات عملية لإدارة مجتمعات Discord.</span><a href={botInvite} target="_blank" rel="noreferrer">إضافة البوت <ChevronLeft size={16} /></a></footer>
+      <section className="atlas-feature-band" id="features-band"><div><img className="atlas-banner-asset" src="/media/atlas/atlas-banner-ar.gif" alt="ATLAS Bot — الشعار والهوية العربية" loading="lazy" decoding="async"/><span>01 — مجتمع ديسكورد</span><h2>أدوات يومية، من الإشراف إلى التفاعل.</h2><p>من الإشراف والتذاكر إلى المستويات والاقتصاد الاختياري؛ اختر ما يلائم سيرفرك.</p></div><div className="atlas-feature-icons"><div><Bot /><b>مصمم لـ Discord</b><small>إضافة مباشرة للسيرفر</small></div><div><Gauge /><b>حماية وإشراف</b><small>إعدادات وتنبيهات للسيرفر</small></div><div><Command /><b>تفاعل مستمر</b><small>اقتراحات وسحوبات ومستويات</small></div></div></section>
+      <footer className="atlas-footer"><a href="#top" className="atlas-brand"><img src="/media/atlas/atlas-orbit.webp" alt=""/><span>ATLAS</span><small>BOT</small></a><span>أدوات عملية لإدارة مجتمعات Discord.</span><a href={botInvite} target="_blank" rel="noreferrer">إضافة البوت <ChevronLeft size={16} /></a></footer>
     </main>
     <div className="stage" data-stage aria-hidden="true"><div className="stage__fallback" /></div>
     {webglFallback && <div className="atlas-webgl-note" aria-live="polite">المشهد التفاعلي غير متاح على هذا الجهاز؛ تبقى الصفحة كاملة قابلة للاستخدام.</div>}

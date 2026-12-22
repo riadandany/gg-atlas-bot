@@ -6,6 +6,8 @@ export type GuildSummary = {
   name: string;
   icon: string | null;
   owner: boolean;
+  is_administrator: boolean;
+  can_manage: boolean;
   approximate_member_count?: number;
 };
 
@@ -68,8 +70,8 @@ export async function atlasDashboardRequest<T>(path: string, session: DiscordSes
     const code = typeof payload?.code === "string" ? payload.code : "request_failed";
     const message = code === "discord_reauth_required"
       ? "انتهت صلاحية تفويض Discord. أعد ربط الحساب لعرض سيرفراتك."
-      : code === "guild_owner_required"
-        ? "إدارة السيرفر متاحة لمالكه فقط. يمكنك مشاهدة معلومات السيرفر من القائمة دون فتح لوحة الإدارة."
+      : code === "guild_manage_required" || code === "guild_owner_required"
+        ? "تتطلب إدارة السيرفر الملكية أو صلاحية Discord Administrator الفعلية؛ اسم الرتبة لا يؤثر في التحقق."
         : code === "guild_not_found"
           ? "لم يعد هذا السيرفر ضمن قائمة حسابك. حدّث القائمة وحاول مجدداً."
           : typeof payload?.error === "string"
@@ -103,8 +105,8 @@ export async function atlasDashboardMutation<T>(path: string, body: unknown, ses
     const code = typeof payload?.code === "string" ? payload.code : "request_failed";
     const message = code === "discord_reauth_required"
       ? "انتهت صلاحية تفويض Discord. أعد ربط الحساب لمتابعة العملية."
-      : code === "guild_owner_required"
-        ? "استرداد الاشتراك متاح لمالك السيرفر فقط."
+      : code === "guild_manage_required" || code === "guild_owner_required"
+        ? "يتطلب الاسترداد ملكية السيرفر أو صلاحية Discord Administrator الفعلية."
         : code === "invalid_code"
           ? "هذا الرمز غير صحيح. راجع أحرفه وحاول مجدداً."
           : code === "code_unavailable"
