@@ -547,6 +547,35 @@ export function registerAtlasApi(app: Express) {
     return res.json(guild);
   });
 
+  app.get("/api/atlas/dashboard/guilds/:guildId/overview", async (req, res) => {
+    const identity = await dashboardGuildAuth(req, res);
+    if (!identity) return;
+    const guild = identity.guilds.find((item) => item.id === req.params.guildId);
+    if (!guild) return res.status(404).json({ error: "Guild not found", code: "guild_not_found" });
+    if (!guild.can_manage) return res.status(403).json({ error: "Guild owner or Discord Administrator permission required", code: "guild_manage_required" });
+    if (!await requireAtlasBotInGuild(guild.id, res)) return;
+
+    let entitlement: { plan_key: string; name: string; page_entitlements: string[]; feature_entitlements: string[] } | null = null;
+    let entitlementError = "";
+    try {
+      const subs = await db(`atlas_guild_subscriptions?guild_id=eq.${encodeURIComponent(guild.id)}&select=plan_key,status,starts_at,ends_at`);
+      const sub = subs?.[0];
+      const active = !!sub && sub.status === "active" && Date.parse(sub.starts_at) <= Date.now() && Date.parse(sub.ends_at) > Date.now();
+      const key = active ? sub.plan_key : "free";
+      const plans = await db(`atlas_subscription_plans?plan_key=eq.${encodeURIComponent(key)}&select=plan_key,name,page_entitlements,feature_entitlements,scope`);
+      const plan = plans?.[0];
+      entitlement = {
+        plan_key: key,
+        name: plan?.name || key,
+        page_entitlements: plan?.page_entitlements || [],
+        feature_entitlements: plan?.feature_entitlements || [],
+      };
+    } catch {
+      entitlementError = "تعذر تحميل استحقاقات السيرفر حالياً؛ بقي التحقق من الوصول صالحاً. أعد المحاولة بعد قليل.";
+    }
+    return res.json({ guild, entitlement, entitlementError });
+  });
+
   app.get("/api/atlas/health", (_req, res) => res.json({ ok: true }));
   app.get("/api/atlas/public-config", (_req, res) => cfg(res));
   app.get("/api/atlas/public/plans", async (_req, res) => {

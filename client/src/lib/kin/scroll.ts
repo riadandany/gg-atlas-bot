@@ -17,6 +17,7 @@ const RIGHT: CloudPose = {
 };
 const KEYS = Object.keys(LEFT) as (keyof CloudPose)[];
 const CENTER_DROP = 0.08;
+const DESKTOP_HERO_DROP = 0.30;
 const OS_IN: readonly [number, number] = [0.12, 0.8];
 const OS_OUT: readonly [number, number] = [2.2, 3.2];
 const TO_LEFT: readonly [number, number] = [-1, -0.2];
@@ -90,7 +91,7 @@ export function initScroll(targets: {
         // On desktop the hero copy occupies the left column; offset the initial bust
         // to the right, then let the existing chapter choreography move it across.
         x: window.matchMedia("(min-width: 1100px)").matches ? 0.3 * MIRROR : 0,
-        y: heroY - CENTER_DROP * inOS * (1 - outOS),
+        y: heroY - (CENTER_DROP + (window.matchMedia("(min-width: 1100px)").matches ? DESKTOP_HERO_DROP : 0)) * inOS * (1 - outOS),
         scale: 1,
         yaw: 0,
         pitch: 0,

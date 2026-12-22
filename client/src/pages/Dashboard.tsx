@@ -109,7 +109,7 @@ function GuildCard({ guild }: { guild: GuildSummary }) {
     <span className={guild.can_manage ? "guild-tag guild-tag-owner" : "guild-tag"}>{guild.owner ? <><Crown size={13}/> {roleLabel}</> : guild.is_administrator ? <><Shield size={13}/> {roleLabel}</> : roleLabel}</span>
     {canOpen && <ChevronLeft className="guild-arrow" size={18}/>}
   </>;
-  if (canOpen) return <a className="guild-card guild-card-owner" href={`/dashboard/servers/${encodeURIComponent(guild.id)}`} aria-label={`فتح لوحة ${guild.name}`}>{content}</a>;
+  if (canOpen) return <a className="guild-card guild-card-owner" href={`/dashboard/servers/${encodeURIComponent(guild.id)}`} aria-label={`لوحة ${guild.name} — قيد التطوير`}>{content}</a>;
   if (guild.can_manage && presence === "absent") return <article className="guild-card guild-card-missing" aria-label={`${guild.name}، البوت غير موجود واللوحة مقفلة`}>{content}<a className="guild-invite" href={atlasGuildInviteUrl(guild.id)} target="_blank" rel="noopener noreferrer"><Bot size={15}/> إضافة ATLAS إلى هذا السيرفر <ExternalLink size={14}/></a></article>;
   return guild.can_manage
     ? <article className="guild-card guild-card-readonly" aria-label={`${guild.name}، تعذر التحقق من البوت، اللوحة مقفلة`}>{content}</article>
@@ -125,6 +125,14 @@ export function Dashboard() {
   const [filter, setFilter] = useState("all");
   const [reloadKey, setReloadKey] = useState(0);
   const [poster,setPoster]=useState<PosterSubscription|null>(null);const [posterError,setPosterError]=useState("");
+
+  useEffect(() => {
+    const refreshWhenAvailable = () => { if (document.visibilityState === "visible") setReloadKey((value) => value + 1); };
+    window.addEventListener("online", refreshWhenAvailable);
+    window.addEventListener("focus", refreshWhenAvailable);
+    document.addEventListener("visibilitychange", refreshWhenAvailable);
+    return () => { window.removeEventListener("online", refreshWhenAvailable); window.removeEventListener("focus", refreshWhenAvailable); document.removeEventListener("visibilitychange", refreshWhenAvailable); };
+  }, []);
 
   useEffect(() => {
     if (!auth.session) { setLoading(false); return; }
@@ -170,20 +178,27 @@ export function GuildDashboard() {
   const [error, setError] = useState("");
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [purchaseNotice, setPurchaseNotice] = useState("");const [entitlement,setEntitlement]=useState<EntitlementPlan|null>(null);const [entitlementError,setEntitlementError]=useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const refreshWhenAvailable = () => { if (document.visibilityState === "visible") setReloadKey((value) => value + 1); };
+    window.addEventListener("online", refreshWhenAvailable);
+    window.addEventListener("focus", refreshWhenAvailable);
+    document.addEventListener("visibilitychange", refreshWhenAvailable);
+    return () => { window.removeEventListener("online", refreshWhenAvailable); window.removeEventListener("focus", refreshWhenAvailable); document.removeEventListener("visibilitychange", refreshWhenAvailable); };
+  }, []);
 
   useEffect(() => {
     if (!auth.session || !guildId) { setLoading(false); return; }
     let alive = true;
     setLoading(true);
     setError("");
-    void atlasDashboardRequest<GuildSummary>(`/api/atlas/dashboard/guilds/${encodeURIComponent(guildId)}`, auth.session)
-      .then((result) => { if (alive) setGuild(result); })
+    void atlasDashboardRequest<{guild:GuildSummary;entitlement:EntitlementPlan|null;entitlementError?:string}>(`/api/atlas/dashboard/guilds/${encodeURIComponent(guildId)}/overview`, auth.session)
+      .then((result) => { if (alive) { setGuild(result.guild); setEntitlement(result.entitlement); setEntitlementError(result.entitlementError||""); } })
       .catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : "تعذر التحقق من ملكية السيرفر."); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [guildId, auth.session?.access_token, auth.session?.provider_token]);
-
-  useEffect(()=>{if(!auth.session||!guildId)return;let alive=true;void atlasDashboardRequest<EntitlementPlan|null>(`/api/atlas/dashboard/guilds/${encodeURIComponent(guildId)}/entitlements`,auth.session).then(x=>{if(alive){setEntitlement(x);setEntitlementError("")}}).catch(e=>{if(alive){const message=e instanceof Error?e.message:"تعذر تحميل استحقاقات السيرفر";setEntitlement(null);setEntitlementError(message);setGuild(null);setError(message)}});return()=>{alive=false}},[guildId,auth.session?.access_token,auth.session?.provider_token]);
+  }, [guildId, auth.session?.access_token, auth.session?.provider_token, reloadKey]);
 
   useEffect(() => {
     let alive = true;
@@ -202,7 +217,7 @@ export function GuildDashboard() {
     <a className="dashboard-back" href="/dashboard"><ArrowRight size={16}/> الرجوع إلى سيرفراتي</a>
     {error ? <section className="guild-access-denied"><span><Shield size={25}/></span><small>وصول محدود</small><h1>لا يمكن فتح لوحة هذا السيرفر</h1><p>{error}</p>{error.includes("إعادة ربط") && <button className="dashboard-button" onClick={login}><RefreshCw size={16}/> إعادة ربط Discord</button>}<a className="dashboard-button secondary" href="/dashboard">العودة إلى القائمة</a></section> : guild && <>
       <div className="dashboard-heading"><div><small>مساحة السيرفر</small><h1>{guild.name}</h1><p>تم التحقق من صلاحيتك مباشرة من Discord.</p></div><span className="guild-tag guild-tag-owner">{guild.owner ? <><Crown size={13}/> مالك السيرفر</> : <><Shield size={13}/> Administrator</>}</span></div>
-      <section className="guild-entitlements"><small>استحقاقات هذا السيرفر</small><h2>{entitlement?.name||"لا توجد خطة نشطة"}</h2>{entitlementError&&<p role="alert">تعذر جلب الاستحقاقات: {entitlementError} — قد تكون الهجرة المطلوبة لم تُشغّل بعد.</p>}{entitlement&&<><h3>صلاحيات الصفحات</h3><EntitlementList values={entitlement.page_entitlements}/><h3>الميزات المتاحة</h3><EntitlementList values={entitlement.feature_entitlements}/></>}<p>تعرض هذه البيانات استحقاقات السيرفر فقط؛ لا تُدمج معها مزايا Poster الخاصة بحساب المستخدم.</p></section><section className="guild-dev-card"><span className="guild-dev-icon"><Bot size={28}/></span><small>لوحة إعدادات ATLAS</small><h2>لوحة السيرفر قيد التطوير</h2><p>تم تجهيز التحقق من صلاحية الوصول من Discord. إعدادات البوت وأدوات السيرفر ستظهر هنا عند اكتمال ربطها بالخلفية.</p><div><BadgeCheck size={16}/> الوصول للمالك أو لحامل صلاحية Administrator في Discord فقط.</div></section>
+      <section className="guild-entitlements"><small>استحقاقات هذا السيرفر</small><h2>{entitlement?.name||"لا توجد خطة نشطة"}</h2>{entitlementError&&<p role="status">{entitlementError}</p>}{entitlement&&<><h3>صلاحيات الصفحات</h3><EntitlementList values={entitlement.page_entitlements}/><h3>الميزات المتاحة</h3><EntitlementList values={entitlement.feature_entitlements}/></>}<p>تعرض هذه البيانات استحقاقات السيرفر فقط؛ لا تُدمج معها مزايا Poster الخاصة بحساب المستخدم.</p></section><section className="guild-dev-card"><span className="guild-dev-icon"><Bot size={28}/></span><small>لوحة إعدادات ATLAS</small><h2>لوحة قيد التطوير</h2><p>تم تجهيز التحقق من صلاحية الوصول من Discord. إعدادات البوت وأدوات السيرفر ستظهر هنا عند اكتمال ربطها بالخلفية.</p><div><BadgeCheck size={16}/> الوصول للمالك أو لحامل صلاحية Administrator في Discord فقط.</div></section>
       <section className="server-plans"><div className="server-plans-heading"><div><small>خطط ATLAS</small><h2>خطط السيرفر</h2><p>استحقاقات هذا السيرفر مستقلة عن Poster المرتبط بحساب Discord.</p></div><a href="/redeem">لديّ كود هدية <BadgeCheck size={15}/></a></div>
         {purchaseNotice && <div className="purchase-notice" role="status"><CircleAlert size={17}/><span>{purchaseNotice}</span><button aria-label="إغلاق" onClick={() => setPurchaseNotice("")}>×</button></div>}
         <div className="server-plan-grid">{plans.filter((plan) => plan.is_active && (!plan.scope || plan.scope === "guild")).map((plan) => <article className="server-plan-card" key={plan.plan_key}><h3>{plan.name}</h3><strong>{plan.price_cents === 0 ? "مجاني" : `${(plan.price_cents / 100).toFixed(2)} ${plan.currency}`}</strong><p>تواصل مع الإدارة بشأن هذه الخطة.</p></article>)}</div>

@@ -125,6 +125,8 @@ function dashboardFetch(options: { supabaseStatus?: number; discordId?: string; 
     const botGuild = url.match(/discord\.com\/api\/v10\/guilds\/([^/?]+)$/);
     if (botGuild) return new Response(JSON.stringify({ id: decodeURIComponent(botGuild[1]) }), { status: options.botGuildStatus || 200 });
     if (url.includes("/rest/v1/atlas_discord_users?on_conflict=user_id")) return new Response(JSON.stringify([{ is_banned: options.isBanned || false, ban_reason: options.isBanned ? "تجريبي" : "" }]), { status: 201 });
+    if (url.includes("/rest/v1/atlas_guild_subscriptions?guild_id=eq.")) return new Response("[]", { status: 200 });
+    if (url.includes("/rest/v1/atlas_subscription_plans?plan_key=eq.free")) return new Response("[]", { status: 200 });
     if (url.includes("/rest/v1/atlas_subscription_codes?code_hash=")) return new Response(JSON.stringify([{ plan_key: "pro" }]), { status: 200 });
     if (url.includes("/rest/v1/atlas_subscription_plans?plan_key=eq.pro&select=scope")) return new Response(JSON.stringify([{ scope: "guild" }]), { status: 200 });
     throw new Error(`Unexpected upstream request: ${url}`);
@@ -242,6 +244,26 @@ describe("ATLAS dashboard guild access", () => {
     expect(result.status).toBe(200);
     expect(result.body).toMatchObject({ id: "owned" });
     expect(upstream.mock.calls.some(([url]) => String(url).includes("/guilds/owned") && !String(url).includes("/users/@me/"))).toBe(true);
+  });
+
+  it("loads guild details and entitlements through one authenticated overview request", async () => {
+    const upstream = dashboardFetch();
+    vi.stubGlobal("fetch", upstream);
+    const result = await dashboard("/api/atlas/dashboard/guilds/owned/overview", dashboardHeaders);
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ guild: { id: "owned", owner: true }, entitlement: { plan_key: "free" }, entitlementError: "" });
+    const userChecks = upstream.mock.calls.filter(([url, init]) => String(url).endsWith("/users/@me") && new Headers(init?.headers).get("authorization") === "Bearer discord-token-never-log");
+    expect(userChecks).toHaveLength(1);
+    expect(upstream.mock.calls.filter(([url]) => String(url).includes("/guilds/owned") && !String(url).includes("/users/@me/")).length).toBe(1);
+  });
+
+  it("does not load entitlements or expose server data when the bot is absent", async () => {
+    const upstream = dashboardFetch({ botGuildStatus: 404 });
+    vi.stubGlobal("fetch", upstream);
+    const result = await dashboard("/api/atlas/dashboard/guilds/owned/overview", dashboardHeaders);
+    expect(result.status).toBe(403);
+    expect(result.body.code).toBe("bot_not_in_guild");
+    expect(upstream.mock.calls.some(([url]) => String(url).includes("atlas_guild_subscriptions"))).toBe(false);
   });
 
   it("denies guild details when Discord confirms the bot is absent", async () => {
