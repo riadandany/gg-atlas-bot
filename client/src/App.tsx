@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Route, Switch } from "wouter";
 import NotFound from "@/pages/NotFound";
+import { AtlasClickSoundService } from "@/components/AtlasClickSound";
 
 const Home = lazy(() => import("@/pages/Home"));
 const AtlasAdmin = lazy(() => import("@/pages/AtlasAdmin"));
@@ -13,7 +14,7 @@ function PageLoading() {
 }
 
 export default function App() {
-  return <Suspense fallback={<PageLoading />}>
+  return <><AtlasClickSoundService/><Suspense fallback={<PageLoading />}>
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/admin" component={AtlasAdmin} />
@@ -23,5 +24,5 @@ export default function App() {
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
-  </Suspense>;
+  </Suspense></>;
 }

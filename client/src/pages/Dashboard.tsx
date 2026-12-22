@@ -59,7 +59,12 @@ function DashboardFrame({ session, client, active, children }: { session: Discor
   const user = session.user;
   const avatar = discordAvatarUrl(user);
   const name = discordDisplayName(user);
-  const logout = async () => { await client?.auth.signOut(); location.assign("/"); };
+  const logout = async () => {
+    const { error } = await client?.auth.signOut() || { error: null };
+    if (error) { location.assign("/?logout=failed"); return; }
+    try { sessionStorage.setItem("atlas-exit-notice", "تم تسجيل الخروج من حسابك بأمان."); } catch { /* Storage is optional. */ }
+    location.assign("/");
+  };
   return <main className="atlas-dashboard" dir="rtl">
     <header className="dashboard-topbar">
       <a href="/" className="dashboard-brand"><img src="/media/atlas/atlas-orbit.webp" alt=""/><span>ATLAS</span><small>CONTROL</small></a>
@@ -110,6 +115,7 @@ export function Dashboard() {
   const [guilds, setGuilds] = useState<GuildSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reconnectRequired, setReconnectRequired] = useState(false);
   const [filter, setFilter] = useState("all");
   const [reloadKey, setReloadKey] = useState(0);
   const [poster,setPoster]=useState<PosterSubscription|null>(null);const [posterError,setPosterError]=useState("");
@@ -119,17 +125,18 @@ export function Dashboard() {
     let alive = true;
     setLoading(true);
     setError("");
+    setReconnectRequired(false);
     void atlasDashboardRequest<PosterSubscription>("/api/atlas/dashboard/subscription",auth.session).then(x=>{if(alive)setPoster(x)}).catch(e=>{if(alive)setPosterError(e instanceof Error?e.message:"تعذر تحميل حالة Poster")});
     void atlasDashboardRequest<GuildSummary[]>("/api/atlas/dashboard/guilds", auth.session)
       .then((result) => { if (alive) setGuilds(result); })
-      .catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : "تعذر تحميل سيرفراتك."); })
+      .catch((cause) => { if (alive) { setError(cause instanceof Error ? cause.message : "تعذر تحميل سيرفراتك."); setReconnectRequired((cause as { code?: string })?.code === "discord_reauth_required"); } })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [auth.session?.access_token, auth.session?.provider_token, reloadKey]);
 
   const login = () => { void beginDiscordLogin("/dashboard").catch((cause) => setError(cause instanceof Error ? cause.message : "تعذر بدء تسجيل الدخول.")); };
   if (auth.loading || !auth.session) return <AuthRequired loading={auth.loading} error={auth.error} onLogin={login}/>;
-  const reconnect = error && /إعادة ربط|انتهت صلاحية تفويض/.test(error);
+  const reconnect = Boolean(error && (reconnectRequired || /إعادة ربط|انتهت صلاحية (?:تفويض|ربط) Discord/i.test(error)));
   const visible = guilds.filter((guild) => filter === "all" || (filter === "manage" ? guild.can_manage : !guild.can_manage));
   const sorted = [...visible].sort((a, b) => Number(b.can_manage) - Number(a.can_manage) || a.name.localeCompare(b.name));
 
@@ -170,7 +177,7 @@ export function GuildDashboard() {
     return () => { alive = false; };
   }, [guildId, auth.session?.access_token, auth.session?.provider_token]);
 
-  useEffect(()=>{if(!auth.session||!guildId)return;let alive=true;void atlasDashboardRequest<EntitlementPlan|null>(`/api/atlas/dashboard/guilds/${encodeURIComponent(guildId)}/entitlements`,auth.session).then(x=>{if(alive)setEntitlement(x)}).catch(e=>{if(alive)setEntitlementError(e instanceof Error?e.message:"تعذر تحميل استحقاقات السيرفر")});return()=>{alive=false}},[guildId,auth.session?.access_token,auth.session?.provider_token]);
+  useEffect(()=>{if(!auth.session||!guildId)return;let alive=true;void atlasDashboardRequest<EntitlementPlan|null>(`/api/atlas/dashboard/guilds/${encodeURIComponent(guildId)}/entitlements`,auth.session).then(x=>{if(alive){setEntitlement(x);setEntitlementError("")}}).catch(e=>{if(alive){const message=e instanceof Error?e.message:"تعذر تحميل استحقاقات السيرفر";setEntitlement(null);setEntitlementError(message);setGuild(null);setError(message)}});return()=>{alive=false}},[guildId,auth.session?.access_token,auth.session?.provider_token]);
 
   useEffect(() => {
     let alive = true;

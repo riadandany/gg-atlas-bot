@@ -43,6 +43,7 @@ export async function beginDiscordLogin(returnTo: string) {
     provider: "discord",
     options: {
       scopes: "identify guilds",
+      queryParams: { prompt: "consent" },
       redirectTo: `${location.origin}/?next=${encodeURIComponent(target)}`,
     },
   });
@@ -72,8 +73,16 @@ export async function atlasDashboardRequest<T>(path: string, session: DiscordSes
       ? "انتهت صلاحية تفويض Discord. أعد ربط الحساب لعرض سيرفراتك."
       : code === "guild_manage_required" || code === "guild_owner_required"
         ? "تتطلب إدارة السيرفر الملكية أو صلاحية Discord Administrator الفعلية؛ اسم الرتبة لا يؤثر في التحقق."
-        : code === "guild_not_found"
+      : code === "guild_not_found"
           ? "لم يعد هذا السيرفر ضمن قائمة حسابك. حدّث القائمة وحاول مجدداً."
+          : code === "bot_not_in_guild"
+            ? "بوت ATLAS غير موجود في هذا السيرفر؛ أضفه أولاً قبل فتح لوحة التحكم."
+            : code === "bot_presence_unconfigured"
+              ? "التحقق من وجود البوت غير مهيأ على الخادم؛ لا يمكن فتح لوحة السيرفر حتى يضيف المالك DISCORD_BOT_TOKEN إلى Vercel ويعيد النشر."
+              : code === "bot_presence_rate_limited"
+                ? "قيّد Discord طلبات التحقق مؤقتاً. انتظر قليلاً ثم أعد المحاولة؛ لن تُفتح اللوحة قبل نجاح التحقق."
+                : code === "bot_presence_unavailable"
+                  ? "تعذر التحقق من وجود ATLAS في السيرفر. أُغلق الوصول احتياطياً؛ تحقق من إعدادات البوت وحاول لاحقاً."
           : typeof payload?.error === "string"
             ? payload.error
             : `تعذر تحميل البيانات (HTTP ${response.status}).`;
@@ -111,8 +120,12 @@ export async function atlasDashboardMutation<T>(path: string, body: unknown, ses
           ? "هذا الرمز غير صحيح. راجع أحرفه وحاول مجدداً."
           : code === "code_unavailable"
             ? "انتهت صلاحية هذا الرمز أو لم يبدأ وقت استخدامه بعد."
-            : code === "already_redeemed"
+      : code === "already_redeemed"
               ? "تم استخدام الرمز من قبل أو استُنفد الحد الأقصى للاستخدامات."
+              : code === "bot_not_in_guild"
+                ? "لا يمكن استرداد الرمز لهذا السيرفر لأن بوت ATLAS غير موجود فيه."
+                : code === "bot_presence_unconfigured"
+                  ? "التحقق من وجود البوت غير مهيأ؛ أُغلق استرداد الرمز احتياطياً حتى يضبط مالك الموقع DISCORD_BOT_TOKEN في Vercel."
               : typeof payload?.error === "string"
                 ? payload.error
                 : `تعذر إكمال العملية (HTTP ${response.status}).`;

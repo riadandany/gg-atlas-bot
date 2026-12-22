@@ -357,6 +357,48 @@ async function dashboardGuildAuth(req: Request, res: Response): Promise<{ guilds
   }
 }
 
+async function requireAtlasBotInGuild(guildId: string, res: Response): Promise<boolean> {
+  const botToken = process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN;
+  if (!botToken) {
+    res.status(503).json({ error: "تعذر التحقق من وجود بوت ATLAS؛ أضف DISCORD_BOT_TOKEN في إعدادات Vercel ثم أعد النشر. الوصول إلى لوحة السيرفر معطّل حتى ينجح التحقق.", code: "bot_presence_unconfigured" });
+    return false;
+  }
+  try {
+    const identityResponse = await fetch("https://discord.com/api/v10/users/@me", {
+      headers: { Authorization: `Bot ${botToken}` },
+    });
+    if (!identityResponse.ok) {
+      res.status(503).json({ error: "تعذر التحقق من هوية بوت ATLAS. تحقّق من سر البوت في Vercel؛ أُغلق الوصول احتياطياً.", code: "bot_presence_unavailable" });
+      return false;
+    }
+    const botIdentity = await identityResponse.json().catch(() => null);
+    if (botIdentity?.id !== "1584606026991403131") {
+      res.status(503).json({ error: "سر Discord المضبوط لا يعود إلى بوت ATLAS المتوقع؛ أُغلق الوصول احتياطياً.", code: "bot_presence_unavailable" });
+      return false;
+    }
+    const response = await fetch(`https://discord.com/api/v10/guilds/${encodeURIComponent(guildId)}`, {
+      headers: { Authorization: `Bot ${botToken}` },
+    });
+    if (response.status === 404) {
+      res.status(403).json({ error: "بوت ATLAS غير موجود في هذا السيرفر. أضفه إلى السيرفر ثم أعد المحاولة.", code: "bot_not_in_guild" });
+      return false;
+    }
+    if (!response.ok) {
+      res.status(503).json({ error: "تعذر التحقق من عضوية بوت ATLAS في Discord. تحقّق من صلاحية سر البوت ثم أعد المحاولة.", code: response.status === 429 ? "bot_presence_rate_limited" : "bot_presence_unavailable" });
+      return false;
+    }
+    const guild = await response.json().catch(() => null);
+    if (guild?.id !== guildId) {
+      res.status(503).json({ error: "لم يُرجع Discord هوية السيرفر المتوقعة؛ أُغلق الوصول احتياطياً.", code: "bot_presence_unavailable" });
+      return false;
+    }
+    return true;
+  } catch {
+    res.status(503).json({ error: "تعذر الاتصال بـ Discord للتحقق من وجود بوت ATLAS؛ أُغلق الوصول احتياطياً.", code: "bot_presence_unavailable" });
+    return false;
+  }
+}
+
 export function registerAtlasApi(app: Express) {
   app.post("/api/atlas/webhooks/discord-post", async (req, res) => {
     const secret = process.env.ATLAS_DISCORD_WEBHOOK_SECRET || "";
@@ -425,6 +467,7 @@ export function registerAtlasApi(app: Express) {
     const guild = identity.guilds.find((item) => item.id === req.params.guildId);
     if (!guild) return res.status(404).json({ error: "Guild not found", code: "guild_not_found" });
     if (!guild.can_manage) return res.status(403).json({ error: "Guild owner or Discord Administrator permission required", code: "guild_manage_required" });
+    if (!await requireAtlasBotInGuild(guild.id, res)) return;
     try {
       const subs = await db(`atlas_guild_subscriptions?guild_id=eq.${encodeURIComponent(req.params.guildId)}&select=plan_key,status,starts_at,ends_at`);
       const sub = subs?.[0];
@@ -454,6 +497,7 @@ export function registerAtlasApi(app: Express) {
     const guild = guilds.guilds.find((item) => item.id === req.params.guildId);
     if (!guild) return res.status(404).json({ error: "Guild not found", code: "guild_not_found" });
     if (!guild.can_manage) return res.status(403).json({ error: "Guild owner or Discord Administrator permission required", code: "guild_manage_required" });
+    if (!await requireAtlasBotInGuild(guild.id, res)) return;
     return res.json(guild);
   });
 
@@ -501,6 +545,7 @@ export function registerAtlasApi(app: Express) {
     const guild = authResult.guilds.find((item) => item.id === guildId);
     if (!guild) return res.status(404).json({ error: "Guild not found", code: "guild_not_found" });
     if (!guild.can_manage) return res.status(403).json({ error: "Guild owner or Discord Administrator permission required", code: "guild_manage_required" });
+    if (!await requireAtlasBotInGuild(guild.id, res)) return;
     const normalized = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (normalized.length < 16 || normalized.length > 64) return res.status(400).json({ error: "Invalid redemption code", code: "invalid_code" });
     try {

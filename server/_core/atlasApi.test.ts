@@ -115,12 +115,15 @@ const testGuilds = [
   { id: "precision-edge", name: "Precision Edge", icon: null, owner: false, permissions: "9007199254740999" },
   { id: "member", name: "Member", icon: null, owner: false, permissions: "0" },
 ];
-function dashboardFetch(options: { supabaseStatus?: number; discordId?: string; discordStatus?: number; isBanned?: boolean } = {}) {
-  return vi.fn<typeof fetch>().mockImplementation(async (input) => {
+function dashboardFetch(options: { supabaseStatus?: number; discordId?: string; discordStatus?: number; isBanned?: boolean; botGuildStatus?: number } = {}) {
+  return vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
     const url = String(input);
     if (url.endsWith("/auth/v1/user")) return new Response(JSON.stringify({ id: "supabase-user-1", identities: [{ provider: "discord", identity_data: { sub: options.discordId || "discord-1" } }] }), { status: options.supabaseStatus || 200 });
+    if (url.endsWith("/users/@me") && new Headers(init?.headers).get("authorization") === "Bot test-bot-token") return new Response(JSON.stringify({ id: "1584606026991403131" }), { status: 200 });
     if (url.endsWith("/users/@me")) return new Response(JSON.stringify({ id: "discord-1" }), { status: options.discordStatus || 200 });
     if (url.endsWith("/users/@me/guilds")) return new Response(JSON.stringify(testGuilds), { status: 200 });
+    const botGuild = url.match(/discord\.com\/api\/v10\/guilds\/([^/?]+)$/);
+    if (botGuild) return new Response(JSON.stringify({ id: decodeURIComponent(botGuild[1]) }), { status: options.botGuildStatus || 200 });
     if (url.includes("/rest/v1/atlas_discord_users?on_conflict=user_id")) return new Response(JSON.stringify([{ is_banned: options.isBanned || false, ban_reason: options.isBanned ? "تجريبي" : "" }]), { status: 201 });
     if (url.includes("/rest/v1/atlas_subscription_codes?code_hash=")) return new Response(JSON.stringify([{ plan_key: "pro" }]), { status: 200 });
     if (url.includes("/rest/v1/atlas_subscription_plans?plan_key=eq.pro&select=scope")) return new Response(JSON.stringify([{ scope: "guild" }]), { status: 200 });
@@ -129,7 +132,7 @@ function dashboardFetch(options: { supabaseStatus?: number; discordId?: string; 
 }
 
 describe("ATLAS dashboard guild access", () => {
-  beforeEach(() => vi.stubEnv("SUPABASE_ANON_KEY", "test-anon-key"));
+  beforeEach(() => { vi.stubEnv("SUPABASE_ANON_KEY", "test-anon-key"); vi.stubEnv("DISCORD_BOT_TOKEN", "test-bot-token"); });
 
   it("requires both bearer access and Discord provider tokens", async () => {
     vi.stubGlobal("fetch", dashboardFetch());
@@ -197,11 +200,43 @@ describe("ATLAS dashboard guild access", () => {
     const absent = await dashboard("/api/atlas/dashboard/guilds/not-a-member", dashboardHeaders);
     expect(absent.status).toBe(404);
   });
+
+  it("returns guild details only after Discord confirms the bot is present", async () => {
+    const upstream = dashboardFetch();
+    vi.stubGlobal("fetch", upstream);
+    const result = await dashboard("/api/atlas/dashboard/guilds/owned", dashboardHeaders);
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ id: "owned" });
+    expect(upstream.mock.calls.some(([url]) => String(url).includes("/guilds/owned") && !String(url).includes("/users/@me/"))).toBe(true);
+  });
+
+  it("denies guild details when Discord confirms the bot is absent", async () => {
+    vi.stubGlobal("fetch", dashboardFetch({ botGuildStatus: 404 }));
+    const result = await dashboard("/api/atlas/dashboard/guilds/owned", dashboardHeaders);
+    expect(result.status).toBe(403);
+    expect(result.body.code).toBe("bot_not_in_guild");
+  });
+
+  it("fails closed when the bot token is not configured", async () => {
+    vi.stubEnv("DISCORD_BOT_TOKEN", "");
+    vi.stubGlobal("fetch", dashboardFetch());
+    const result = await dashboard("/api/atlas/dashboard/guilds/owned", dashboardHeaders);
+    expect(result.status).toBe(503);
+    expect(result.body.code).toBe("bot_presence_unconfigured");
+  });
+
+  it("fails closed and does not return guild data when Discord verification fails", async () => {
+    vi.stubGlobal("fetch", dashboardFetch({ botGuildStatus: 500 }));
+    const result = await dashboard("/api/atlas/dashboard/guilds/owned", dashboardHeaders);
+    expect(result.status).toBe(503);
+    expect(result.body.code).toBe("bot_presence_unavailable");
+    expect(result.body).not.toHaveProperty("name");
+  });
 });
 
 
 describe("ATLAS subscription routes", () => {
-  beforeEach(() => vi.stubEnv("SUPABASE_ANON_KEY", "test-anon-key"));
+  beforeEach(() => { vi.stubEnv("SUPABASE_ANON_KEY", "test-anon-key"); vi.stubEnv("DISCORD_BOT_TOKEN", "test-bot-token"); });
   it("returns active public plans from the database", async () => {
     const plans = [{ plan_key: "free", name: "Free", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true }];
     vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(plans), { status: 200 })));
