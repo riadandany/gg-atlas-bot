@@ -29,3 +29,5 @@ html,body{background:#f8f7f3;color:#171613}.atlas-world{background:#f8f7f3}.atla
 .atlas-nav{background:rgba(255,254,250,.97)}.atlas-nav a:hover{background:rgba(183,143,57,.1)}
 @keyframes atlas-orbit-float{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-2px) rotate(4deg)}}
 @media(prefers-reduced-motion:reduce){.atlas-brand img{animation:none}}
+/* Stronger contrast for primary actions while preserving ATLAS black-and-gold branding. */
+.atlas-login,.atlas-cta,.atlas-button,.atlas-primary{background:#211f1a!important;color:#fffaf0!important;border-color:#211f1a!important;box-shadow:0 8px 22px rgba(25,22,14,.18)}.atlas-login:hover,.atlas-cta:hover,.atlas-button:hover,.atlas-primary:hover{background:#3a321f!important;color:#fffaf0!important}

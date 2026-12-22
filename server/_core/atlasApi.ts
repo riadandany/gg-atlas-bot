@@ -215,6 +215,32 @@ function identityDiscordId(user: any): string | null {
   return candidates.find((value) => typeof value === "string" && value.length > 0) || null;
 }
 
+function sanitizeNotificationHtml(value: unknown): string {
+  if (typeof value !== "string" || value.length > 12000) return "";
+  return value
+    .replace(/<(script|style|iframe|object|svg|math)[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
+    .replace(/<!--([\s\S]*?)-->/g, "")
+    .replace(/<(?!\/?(?:p|br|strong|b|em|i|u|ul|ol|li|a|span)\b)[^>]*>/gi, "")
+    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/\s+href\s*=\s*(?:(["'])(.*?)\1|([^\s>]+))/gi, (_m, quote, quotedUrl, bareUrl) => {
+      const url = String(quotedUrl ?? bareUrl ?? "").trim();
+      const safe = /^(https:\/\/|http:\/\/|\/)(?!\/)/i.test(url) ? url.replace(/[<>"']/g, "") : "";
+      return safe ? ` href="${safe}" rel="noopener noreferrer" target="_blank"` : "";
+    })
+    .replace(/\s+style\s*=\s*(["'])(.*?)\1/gi, (_m, quote, style) => {
+      const allowed = String(style).split(";").map((rule: string) => rule.trim()).filter((rule: string) => /^(font-family|font-size):\s*(?:Arial|Georgia|Tahoma|Verdana|Inter|Cairo|serif|sans-serif|1[0-9]|2[0-8])(?:px)?$/i.test(rule)).join(";");
+      return allowed ? ` style=${quote}${allowed}${quote}` : "";
+    })
+    .replace(/<(\/?)(a|span)\b([^>]*)>/gi, (_match, closing, tag, attributes) => {
+      if (closing) return `</${String(tag).toLowerCase()}>`;
+      const href = String(attributes || "").match(/\bhref="(https?:\/\/[^" ]+|\/(?!\/)[^" ]*)"/i)?.[1];
+      const style = String(attributes || "").match(/\bstyle="([^"]*)"/i)?.[1];
+      const safeStyle = style ? ` style="${style}"` : "";
+      return String(tag).toLowerCase() === "a" && href ? `<a href="${href}" rel="noopener noreferrer" target="_blank"${safeStyle}>` : `<${String(tag).toLowerCase()}${safeStyle}>`;
+    })
+    .slice(0, 12000);
+}
+
 function noStore(res: Response) {
   res.setHeader("Cache-Control", "no-store, private");
   res.setHeader("Pragma", "no-cache");
@@ -263,6 +289,28 @@ async function dashboardGuildAuth(req: Request, res: Response): Promise<{ guilds
       res.status(403).json({ error: "Discord account does not match the signed-in user", code: "discord_identity_mismatch" });
       return null;
     }
+    if (typeof user?.id !== "string") {
+      res.status(401).json({ error: "Invalid Supabase access token", code: "invalid_access_token" });
+      return null;
+    }
+    const avatarUrl = typeof discordUser.avatar === "string"
+      ? `https://cdn.discordapp.com/avatars/${encodeURIComponent(discordUser.id)}/${encodeURIComponent(discordUser.avatar)}.${discordUser.avatar.startsWith("a_") ? "gif" : "png"}?size=256`
+      : `https://cdn.discordapp.com/embed/avatars/${/^\d+$/.test(discordUser.id) ? Number((BigInt(discordUser.id) >> 22n) % 6n) : 0}.png`;
+    const username = String(discordUser.username || "Discord user").slice(0, 100);
+    const displayName = String(discordUser.global_name || discordUser.username || "Discord user").slice(0, 100);
+    try {
+      const profile = await db("atlas_discord_users?on_conflict=user_id", {
+        method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+        body: JSON.stringify({ user_id: user.id, discord_id: discordUser.id, username, display_name: displayName, avatar_url: avatarUrl, last_login_at: new Date().toISOString() }),
+      });
+      if (profile?.[0]?.is_banned) {
+        res.status(403).json({ error: profile[0].ban_reason || "تم إيقاف هذا الحساب عن استخدام ATLAS.", code: "account_banned" });
+        return null;
+      }
+    } catch {
+      res.status(503).json({ error: "تعذر حفظ لقطة حساب Discord. شغّل ترحيل مستخدمي ATLAS والإشعارات.", code: "profile_storage_unavailable" });
+      return null;
+    }
     const guildResponse = await fetch("https://discord.com/api/v10/users/@me/guilds", {
       headers: { Authorization: `Bearer ${providerToken}` },
     });
@@ -300,6 +348,12 @@ async function dashboardGuildAuth(req: Request, res: Response): Promise<{ guilds
 }
 
 export function registerAtlasApi(app: Express) {
+  app.get("/api/atlas/dashboard/profile", async (req, res) => {
+    const identity = await dashboardGuildAuth(req, res);
+    if (!identity) return;
+    return res.json({ ok: true });
+  });
+
   app.get("/api/atlas/dashboard/guilds", async (req, res) => {
     const guilds = await dashboardGuildAuth(req, res);
     if (!guilds) return;
@@ -682,6 +736,57 @@ export function registerAtlasApi(app: Express) {
     } catch {
       return res.status(503).json({ error: "تعذر تعديل الحساب" });
     }
+  });
+
+  app.get("/api/atlas/admin/discord-users", auth, allow("admins:read"), async (_req, res) => {
+    try { return res.json(await db("atlas_discord_users?select=user_id,discord_id,username,display_name,avatar_url,is_banned,ban_reason,created_at,last_login_at&order=last_login_at.desc&limit=500")); }
+    catch { return res.status(503).json({ error: "تعذر تحميل مستخدمي Discord. تحقق من تشغيل ترحيل المستخدمين والإشعارات." }); }
+  });
+
+  app.patch("/api/atlas/admin/discord-users/:id", auth, allow("admins:write"), async (req, res) => {
+    const admin = (req as Request & { admin?: Admin }).admin!;
+    if (typeof req.body?.is_banned !== "boolean") return res.status(400).json({ error: "حدد حالة الحظر." });
+    const ban_reason = typeof req.body?.ban_reason === "string" ? req.body.ban_reason.trim().slice(0, 500) : "";
+    try {
+      const updated = await db(`atlas_discord_users?user_id=eq.${encodeURIComponent(req.params.id)}&select=user_id,discord_id,username,display_name,avatar_url,is_banned,ban_reason,created_at,last_login_at`, {
+        method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ is_banned: req.body.is_banned, ban_reason: req.body.is_banned ? ban_reason : "" }),
+      });
+      if (!updated?.length) return res.status(404).json({ error: "المستخدم غير موجود." });
+      await audit(admin, req.body.is_banned ? "discord_user.banned" : "discord_user.unbanned", "discord_user", req.params.id);
+      return res.json(updated[0]);
+    } catch { return res.status(503).json({ error: "تعذر تحديث حظر المستخدم." }); }
+  });
+
+  app.post("/api/atlas/admin/notifications", auth, allow("admins:write"), async (req, res) => {
+    const admin = (req as Request & { admin?: Admin }).admin!;
+    const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
+    const userId = typeof req.body?.user_id === "string" ? req.body.user_id : "";
+    const body_html = sanitizeNotificationHtml(req.body?.body_html);
+    if (!userId || title.length < 1 || title.length > 160 || !body_html.replace(/<[^>]*>/g, "").trim()) return res.status(400).json({ error: "اختر مستخدماً واكتب عنواناً ومحتوى صالحين للإشعار." });
+    try {
+      const rows = await db("atlas_notifications?select=id,user_id,title,body_html,created_at", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ user_id: userId, title, body_html, created_by: admin.id }) });
+      await audit(admin, "notification.sent", "discord_user", userId);
+      return res.status(201).json(rows?.[0]);
+    } catch { return res.status(503).json({ error: "تعذر إرسال الإشعار. تحقق من تشغيل ترحيل المستخدمين والإشعارات." }); }
+  });
+
+  app.get("/api/atlas/dashboard/notifications", async (req, res) => {
+    const identity = await dashboardGuildAuth(req, res);
+    if (!identity) return;
+    try {
+      return res.json(await db(`atlas_notifications?user_id=eq.${encodeURIComponent(identity.userId)}&select=id,title,body_html,created_at,read_at&order=created_at.desc&limit=100`));
+    } catch { return res.status(503).json({ error: "تعذر تحميل إشعاراتك." }); }
+  });
+
+  app.post("/api/atlas/dashboard/notifications/:id/read", async (req, res) => {
+    if (!sameOrigin(req)) return res.status(403).json({ error: "Request origin mismatch" });
+    const identity = await dashboardGuildAuth(req, res);
+    if (!identity) return;
+    try {
+      const rows = await db(`atlas_notifications?id=eq.${encodeURIComponent(req.params.id)}&user_id=eq.${encodeURIComponent(identity.userId)}&select=id`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ read_at: new Date().toISOString() }) });
+      if (!rows?.length) return res.status(404).json({ error: "الإشعار غير موجود." });
+      return res.json({ ok: true });
+    } catch { return res.status(503).json({ error: "تعذر تحديث حالة الإشعار." }); }
   });
 
   app.get("/api/atlas/admin/audit", auth, allow("audit:read"), async (_req, res) => {

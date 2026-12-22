@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ArrowRight, BadgeCheck, Bot, ChevronLeft, CircleAlert, Crown, ExternalLink, LayoutDashboard, LoaderCircle, LogOut, MessageCircle, RefreshCw, Shield, Users } from "lucide-react";
+import { ArrowRight, BadgeCheck, Bell, Bot, ChevronLeft, CircleAlert, Crown, ExternalLink, LayoutDashboard, LoaderCircle, LogOut, MessageCircle, RefreshCw, Shield, Users } from "lucide-react";
 import { useParams } from "wouter";
 import { atlasDashboardMutation, atlasDashboardRequest, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
 import "@/styles/dashboard.css";
@@ -50,6 +50,11 @@ function useAtlasSession(): AuthState {
 
 function DashboardFrame({ session, client, active, children }: { session: DiscordSession; client: SupabaseClient | null; active: "servers" | "redeem"; children: ReactNode }) {
   const [accountOpen, setAccountOpen] = useState(false);
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const [notices, setNotices] = useState<Array<{id:string;title:string;body_html:string;created_at:string;read_at:string|null}>>([]);
+  useEffect(() => { let alive=true; void atlasDashboardRequest<typeof notices>("/api/atlas/dashboard/notifications",session).then((items)=>{if(alive)setNotices(items)}).catch(()=>{}); return()=>{alive=false}; },[session.access_token,session.provider_token]);
+  const markNoticeRead=async(id:string)=>{try{await atlasDashboardMutation(`/api/atlas/dashboard/notifications/${encodeURIComponent(id)}/read`,{},session);setNotices(items=>items.map(item=>item.id===id?{...item,read_at:new Date().toISOString()}:item))}catch{}}
+
   const user = session.user;
   const avatar = discordAvatarUrl(user);
   const name = discordDisplayName(user);
@@ -61,6 +66,7 @@ function DashboardFrame({ session, client, active, children }: { session: Discor
         <a className={active === "servers" ? "active" : ""} href="/dashboard"><LayoutDashboard size={16}/> سيرفراتي</a>
         <a className={active === "redeem" ? "active" : ""} href="/redeem"><BadgeCheck size={16}/> استرداد كود</a>
       </nav>
+      <div className="dashboard-notification-area"><button className="dashboard-notification-trigger" aria-label={`الإشعارات${notices.filter(item=>!item.read_at).length?`, ${notices.filter(item=>!item.read_at).length} غير مقروء`:""}`} aria-expanded={noticeOpen} onClick={()=>setNoticeOpen(!noticeOpen)}><Bell size={18}/>{notices.some(item=>!item.read_at)&&<i/>}</button>{noticeOpen&&<section className="dashboard-notification-popover" aria-label="إشعارات ATLAS"><h2>إشعاراتك</h2>{notices.length?notices.map(item=><article key={item.id} className={item.read_at?"":"unread"} onClick={()=>{if(!item.read_at)void markNoticeRead(item.id)}}><b>{item.title}</b><small>{new Date(item.created_at).toLocaleString("ar")}</small><div dangerouslySetInnerHTML={{__html:item.body_html}}/></article>):<p>لا توجد إشعارات حالياً.</p>}</section>}</div>
       <div className="dashboard-account">
         <button className="dashboard-account-trigger" aria-haspopup="menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>
           <span className="dashboard-avatar">{avatar ? <img src={avatar} alt=""/> : name.slice(0, 1)}</span><span>{name}</span><ChevronLeft size={15}/>

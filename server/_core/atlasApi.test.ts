@@ -104,13 +104,14 @@ const testGuilds = [
   { id: "precision-edge", name: "Precision Edge", icon: null, owner: false, permissions: "9007199254740999" },
   { id: "member", name: "Member", icon: null, owner: false, permissions: "0" },
 ];
-function dashboardFetch(options: { supabaseStatus?: number; discordId?: string; discordStatus?: number } = {}) {
+function dashboardFetch(options: { supabaseStatus?: number; discordId?: string; discordStatus?: number; isBanned?: boolean } = {}) {
   return vi.fn<typeof fetch>().mockImplementation(async (input) => {
     const url = String(input);
     if (url.endsWith("/auth/v1/user")) return new Response(JSON.stringify({ id: "supabase-user-1", identities: [{ provider: "discord", identity_data: { sub: options.discordId || "discord-1" } }] }), { status: options.supabaseStatus || 200 });
     if (url.endsWith("/users/@me")) return new Response(JSON.stringify({ id: "discord-1" }), { status: options.discordStatus || 200 });
     if (url.endsWith("/users/@me/guilds")) return new Response(JSON.stringify(testGuilds), { status: 200 });
-    throw new Error("Unexpected upstream request");
+    if (url.includes("/rest/v1/atlas_discord_users?on_conflict=user_id")) return new Response(JSON.stringify([{ is_banned: options.isBanned || false, ban_reason: options.isBanned ? "تجريبي" : "" }]), { status: 201 });
+    throw new Error(`Unexpected upstream request: ${url}`);
   });
 }
 
@@ -139,6 +140,22 @@ describe("ATLAS dashboard guild access", () => {
     const result = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);
     expect(result.status).toBe(403);
     expect(result.body.code).toBe("discord_identity_mismatch");
+  });
+
+  it("stores a Discord snapshot for a successfully authenticated account", async () => {
+    const upstream = dashboardFetch();
+    vi.stubGlobal("fetch", upstream);
+    const result = await dashboard("/api/atlas/dashboard/profile", dashboardHeaders);
+    expect(result.status).toBe(200);
+    const profileCall = upstream.mock.calls.find(([input]) => String(input).includes("/rest/v1/atlas_discord_users?on_conflict=user_id"));
+    expect(JSON.parse(String(profileCall?.[1]?.body))).toMatchObject({ user_id: "supabase-user-1", discord_id: "discord-1", username: "Discord user", display_name: "Discord user", avatar_url: expect.stringContaining("cdn.discordapp.com") });
+  });
+
+  it("blocks Discord dashboard access when the saved profile is banned", async () => {
+    vi.stubGlobal("fetch", dashboardFetch({ isBanned: true }));
+    const result = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);
+    expect(result.status).toBe(403);
+    expect(result.body.code).toBe("account_banned");
   });
 
   it("lists safe guild fields including both owner and non-owner guilds", async () => {

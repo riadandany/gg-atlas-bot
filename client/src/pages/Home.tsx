@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { createClient, type User } from "@supabase/supabase-js";
+import { createClient, type Session, type User } from "@supabase/supabase-js";
+import { atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
 import { ArrowDown, ArrowUpLeft, Bot, ChevronDown, ChevronLeft, Command, Gauge, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { themeConfig } from "@/config/themeConfig";
 import type { CloudController } from "@/lib/kin/cloud";
@@ -94,6 +95,7 @@ export default function Home() {
   const [supabase, setSupabase] = useState<any>(null);
   const [supabaseUrl, setSupabaseUrl] = useState("");
   const [user, setUser] = useState<User | null>(null);
+  const [discordSession, setDiscordSession] = useState<DiscordSession | null>(null);
   const accountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -127,7 +129,7 @@ export default function Home() {
         setSupabase(client);
         setSupabaseUrl(String(config.url));
         const { data: authListener } = client.auth.onAuthStateChange((_event, session) => {
-          if (live) setUser(session?.user ?? null);
+          if (live) { setUser(session?.user ?? null); setDiscordSession((session as DiscordSession | null) ?? null); }
         });
         unsubscribe = () => authListener.subscription.unsubscribe();
         if (code) {
@@ -145,13 +147,18 @@ export default function Home() {
         }
         const { data, error } = await client.auth.getSession();
         if (error) throw error;
-        if (live) setUser(data.session?.user ?? null);
+        if (live) { setUser(data.session?.user ?? null); setDiscordSession((data.session as DiscordSession | null) ?? null); }
       } catch (error) {
         if (live && hadCallback) setNotice({ kind: "error", text: authMessage(callbackError || error, callbackUrl) });
       }
     })();
     return () => { live = false; unsubscribe?.(); };
   }, []);
+
+  useEffect(() => {
+    if (!discordSession?.access_token || !discordSession.provider_token) return;
+    void atlasDashboardRequest("/api/atlas/dashboard/profile", discordSession).catch(() => {});
+  }, [discordSession?.access_token, discordSession?.provider_token]);
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -201,7 +208,7 @@ export default function Home() {
     const { error } = await supabase.auth.signOut();
     setAccountOpen(false);
     if (error) setNotice({ kind: "error", text: "تعذر إنهاء جلسة Discord من Supabase. أعد المحاولة، أو سجّل الخروج من إعدادات حساب Discord." });
-    else { setUser(null); setNotice({ kind: "success", text: "تم تسجيل الخروج من جلسة ATLAS المرتبطة بحساب Discord على هذا المتصفح." }); }
+    else { setUser(null); setDiscordSession(null); setNotice({ kind: "success", text: "تم تسجيل الخروج من جلسة ATLAS المرتبطة بحساب Discord على هذا المتصفح." }); }
   };
 
   const metadata = user?.user_metadata || {};
