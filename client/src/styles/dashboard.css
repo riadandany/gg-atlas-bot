@@ -78,3 +78,27 @@ html[data-atlas-theme="dark"] .guild-dev-card,html[data-atlas-theme="dark"] .pos
 html[data-atlas-theme="dark"] .redeem-form>label{color:#e2d8c5}html[data-atlas-theme="dark"] .redeem-form input,html[data-atlas-theme="dark"] .redeem-form select{border-color:#4b3c22;background:#11100e;color:#f4eddf}html[data-atlas-theme="dark"] .redeem-form>small,html[data-atlas-theme="dark"] .server-plans-footnote,html[data-atlas-theme="dark"] .dashboard-footer{color:#a99f8b}html[data-atlas-theme="dark"] .redeem-inline-note{border-color:#4b3c22;background:#242018;color:#d4c9b4}html[data-atlas-theme="dark"] .purchase-notice{border-color:#5b4826;background:#302817;color:#f1d99d}html[data-atlas-theme="dark"] .redeem-success{border-color:#436c50;background:#1b2a20;color:#c9efd5}html[data-atlas-theme="dark"] .redeem-success h2{color:#e7faec}html[data-atlas-theme="dark"] .redeem-success p{color:#c2ddc9}
 html[data-atlas-theme="dark"] .dashboard-state{background:radial-gradient(ellipse at 50% 20%,rgba(157,119,43,.14),transparent 50%),#11100e;color:#f4eddf}html[data-atlas-theme="dark"] .dashboard-state-icon{background:#28231a;color:#e0bd70}html[data-atlas-theme="dark"] .dashboard-loading{color:#d1c7b3}html[data-atlas-theme="dark"] .guild-access-denied{border-color:#69423a;background:#261b18}html[data-atlas-theme="dark"] .guild-access-denied h1{color:#f4eddf}html[data-atlas-theme="dark"] .guild-access-denied p{color:#d7bdb6}
 @media(max-width:560px){.guild-card-missing{grid-template-columns:42px minmax(0,1fr) auto}.guild-invite{font-size:11px}}
+@media(max-width:560px){
+ .atlas-dashboard{padding:calc(12px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom))}
+ .dashboard-topbar{display:flex;flex-wrap:wrap;gap:8px;min-height:0;padding:9px 10px;border-radius:16px}
+ .dashboard-brand{order:0;flex:1;min-width:0}
+ .dashboard-notification-area{order:1}.dashboard-account{order:2}
+ .dashboard-nav{order:3;display:flex!important;flex:1 0 100%;gap:6px;padding-top:7px;border-top:1px solid rgba(142,106,39,.16)}
+ .dashboard-nav a{flex:1;justify-content:center;min-height:40px;padding:8px 6px;font-size:12px}
+ .dashboard-notification-popover,.dashboard-account-menu{position:fixed;top:calc(76px + env(safe-area-inset-top));inset-inline-start:12px;inset-inline-end:12px;width:auto;max-width:none;max-height:calc(100dvh - 92px - env(safe-area-inset-top));overflow-y:auto;overscroll-behavior:contain;z-index:100}
+ .dashboard-account-menu{top:calc(76px + env(safe-area-inset-top));}
+ .dashboard-account-menu strong{font-size:14px}.dashboard-account-menu button{min-height:46px}
+ .dashboard-heading{gap:14px;margin-bottom:18px}.dashboard-heading h1{font-size:clamp(27px,8vw,36px)}.dashboard-heading p{font-size:13px;line-height:1.7}
+ .dashboard-refresh{min-height:44px;width:100%}
+ .guild-list-heading{gap:12px}.guild-filters{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .guild-filters button{min-width:0;padding:6px 4px;min-height:40px;white-space:normal;line-height:1.3;font-size:11px}
+ .guild-overview{grid-template-columns:repeat(2,minmax(0,1fr));margin:20px 0 25px}
+ .guild-overview-item{min-width:0;padding:11px 9px}.guild-overview-item small{font-size:10px;line-height:1.35}
+ .guild-overview-item:last-child{grid-column:1/-1}
+ .guild-grid{gap:10px}.guild-card{gap:9px;padding:12px;min-height:80px}.guild-avatar{width:42px;height:42px}.guild-card-copy b{font-size:13px}.guild-tag{padding:5px 7px;font-size:9px}
+ .guild-card-missing{grid-template-columns:42px minmax(0,1fr)}.guild-card-missing .guild-tag{grid-column:2;justify-self:start}.guild-invite{grid-column:1/-1;min-height:44px;white-space:normal;text-align:center;line-height:1.4}
+ .poster-status-card,.guild-entitlements{margin:13px 0;padding:15px}
+ .dashboard-footer{padding-inline:6px}
+}
+@media(max-width:360px){.atlas-dashboard{padding-inline:9px}.dashboard-topbar{gap:6px}.dashboard-brand{font-size:14px}.dashboard-brand img{width:26px;height:26px}.dashboard-nav a{font-size:11px}.dashboard-notification-trigger{width:36px;height:36px}.dashboard-avatar{width:28px;height:28px}.guild-tag{font-size:8px}.guild-overview-item{gap:6px}.guild-overview-item>span{width:28px;height:28px}}
+@media(prefers-reduced-motion:reduce){.dashboard-notification-popover,.dashboard-account-menu{scroll-behavior:auto}}

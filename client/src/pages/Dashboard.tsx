@@ -55,8 +55,22 @@ function useAtlasSession(): AuthState {
 function DashboardFrame({ session, client, active, children }: { session: DiscordSession; client: SupabaseClient | null; active: "servers" | "redeem"; children: ReactNode }) {
   const [accountOpen, setAccountOpen] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
   const [notices, setNotices] = useState<Array<{id:string;title:string;body_html:string;created_at:string;read_at:string|null}>>([]);
   useEffect(() => { let alive=true; void atlasDashboardRequest<typeof notices>("/api/atlas/dashboard/notifications",session).then((items)=>{if(alive)setNotices(items)}).catch(()=>{}); return()=>{alive=false}; },[session.access_token,session.provider_token]);
+  useEffect(() => {
+    if (!accountOpen && !noticeOpen) return;
+    const closeOutside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!accountRef.current?.contains(target)) setAccountOpen(false);
+      if (!noticeRef.current?.contains(target)) setNoticeOpen(false);
+    };
+    const closeEscape = (event: KeyboardEvent) => { if (event.key === "Escape") { setAccountOpen(false); setNoticeOpen(false); } };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeEscape);
+    return () => { document.removeEventListener("pointerdown", closeOutside); document.removeEventListener("keydown", closeEscape); };
+  }, [accountOpen, noticeOpen]);
   const markNoticeRead=async(id:string)=>{try{await atlasDashboardMutation(`/api/atlas/dashboard/notifications/${encodeURIComponent(id)}/read`,{},session);setNotices(items=>items.map(item=>item.id===id?{...item,read_at:new Date().toISOString()}:item))}catch{}}
 
   const user = session.user;
@@ -75,9 +89,9 @@ function DashboardFrame({ session, client, active, children }: { session: Discor
         <Link className={active === "servers" ? "active" : ""} href="/dashboard"><LayoutDashboard size={16}/> سيرفراتي</Link>
         <Link className={active === "redeem" ? "active" : ""} href="/redeem"><BadgeCheck size={16}/> استرداد كود</Link>
       </nav>
-      <div className="dashboard-notification-area"><button className="dashboard-notification-trigger" aria-label={`الإشعارات${notices.filter(item=>!item.read_at).length?`, ${notices.filter(item=>!item.read_at).length} غير مقروء`:""}`} aria-expanded={noticeOpen} onClick={()=>setNoticeOpen(!noticeOpen)}><Bell size={18}/>{notices.some(item=>!item.read_at)&&<i/>}</button>{noticeOpen&&<section className="dashboard-notification-popover" aria-label="إشعارات ATLAS"><h2>إشعاراتك</h2>{notices.length?notices.map(item=><article key={item.id} className={item.read_at?"":"unread"} onClick={()=>{if(!item.read_at)void markNoticeRead(item.id)}}><b>{item.title}</b><small>{new Date(item.created_at).toLocaleString("ar")}</small><div dangerouslySetInnerHTML={{__html:item.body_html}}/></article>):<p>لا توجد إشعارات حالياً.</p>}</section>}</div>
-      <div className="dashboard-account">
-        <button className="dashboard-account-trigger" aria-haspopup="menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>
+      <div className="dashboard-notification-area" ref={noticeRef}><button className="dashboard-notification-trigger" aria-label={`الإشعارات${notices.filter(item=>!item.read_at).length?`, ${notices.filter(item=>!item.read_at).length} غير مقروء`:""}`} aria-expanded={noticeOpen} onClick={()=>{setNoticeOpen(!noticeOpen);setAccountOpen(false)}}><Bell size={18}/>{notices.some(item=>!item.read_at)&&<i/>}</button>{noticeOpen&&<section className="dashboard-notification-popover" aria-label="إشعارات ATLAS"><h2>إشعاراتك</h2>{notices.length?notices.map(item=><article key={item.id} className={item.read_at?"":"unread"} onClick={()=>{if(!item.read_at)void markNoticeRead(item.id)}}><b>{item.title}</b><small>{new Date(item.created_at).toLocaleString("ar")}</small><div dangerouslySetInnerHTML={{__html:item.body_html}}/></article>):<p>لا توجد إشعارات حالياً.</p>}</section>}</div>
+      <div className="dashboard-account" ref={accountRef}>
+        <button className="dashboard-account-trigger" aria-haspopup="menu" aria-expanded={accountOpen} onClick={() => {setAccountOpen(!accountOpen);setNoticeOpen(false)}}>
           <span className="dashboard-avatar">{avatar ? <img src={avatar} alt=""/> : name.slice(0, 1)}</span><span>{name}</span><ChevronLeft size={15}/>
         </button>
         {accountOpen && <div className="dashboard-account-menu" role="menu"><strong>{name}</strong><small>{user.email || "حساب Discord متصل"}</small><button role="menuitem" onClick={() => void logout()}><LogOut size={15}/> تسجيل الخروج من ATLAS</button></div>}
@@ -198,8 +212,6 @@ export function Dashboard() {
     {reconnect && <ReconnectNotice error={error} onReconnect={login}/>}
     {error && !reconnect && <div className="dashboard-alert" role="alert"><CircleAlert size={19}/><div><b>{accountGuilds.length ? "تعذر تحديث قائمة Discord" : "تعذر تحميل سيرفرات Discord"}</b><p>{error}{accountGuilds.length && lastGuildSyncAt ? ` — بقيت آخر قائمة ناجحة ظاهرة (آخر تحديث ${new Date(lastGuildSyncAt).toLocaleString("ar")}).` : ""}</p><button onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> إعادة المحاولة</button></div></div>}
     {usingCachedList && !error && lastGuildSyncAt && <div className="dashboard-alert dashboard-cache-note" role="status"><Shield size={18}/><div><b>قائمة محفوظة لهذا الحساب</b><p>نعرض آخر قائمة ناجحة من {new Date(lastGuildSyncAt).toLocaleString("ar")}. يتم التحقق مجدداً من Discord قبل فتح لوحة أي سيرفر.</p></div></div>}
-    <section className="poster-status-card"><div><small>اشتراك الحساب · يطبّق على جميع سيرفراتك</small><h2>{accountPlan?.name || "Free"}</h2><p>{accountPlan?.status === "active" && accountPlan.ends_at ? `نشط حتى ${new Date(accountPlan.ends_at).toLocaleDateString("ar")}` : "الخطة المجانية الافتراضية لحسابك."}</p>{planError&&<p role="status">تعذر التحقق من الخطة الآن: {planError}</p>}<Link href="/subscriptions">عرض الخطط</Link> · <Link href="/redeem">استرداد كود</Link></div></section>
-    <section className="poster-status-card"><div><small>Poster · حساب Discord</small><h2>{poster?.active?"Active":"لا يوجد منشور نشط"}</h2><p>هذا الاستحقاق user-scoped (مرتبط بحساب Discord)، وليس بخطة سيرفر.</p>{poster?.plan&&<p>الخطة: {poster.plan.name} · المنشورات النشطة: {poster.active_post_count}</p>}</div>{posterError&&<p role="status">حالة Poster غير متاحة: {posterError}{/(ترحيل|هجرة|migration|schema)/i.test(posterError) && " — قد يلزم مراجعة ترحيل قاعدة البيانات إذا كان إعداد Poster غير موجود."}</p>}{poster?.posts?.map((post,i)=><p key={post.id||i}>{post.title||"منشور Poster"} {post.url&&<a href={post.url} target="_blank" rel="noreferrer">فتح المنشور</a>}</p>)}</section>
     <section className="guild-overview">
       <div className="guild-overview-item"><span><Bot size={17}/></span><div><b>{accountGuilds.length}</b><small>كل السيرفرات</small></div></div>
       <div className="guild-overview-item"><span><Crown size={17}/></span><div><b>{accountGuilds.filter((guild) => guild.can_manage).length}</b><small>لديك صلاحية إدارتها</small></div></div>
@@ -207,6 +219,8 @@ export function Dashboard() {
     </section>
     <div className="guild-list-heading"><div><h2>سيرفراتك</h2><p>لوحة السيرفر لا تُفتح إلا بعد تأكيد Discord وجود ATLAS، وبصلاحية المالك أو Administrator.</p></div><div className="guild-filters" role="group" aria-label="تصفية السيرفرات"><button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>الكل</button><button className={filter === "manage" ? "active" : ""} onClick={() => setFilter("manage")}>صلاحية إدارة</button><button className={filter === "member" ? "active" : ""} onClick={() => setFilter("member")}>عضو فقط</button></div></div>
     {loading && sorted.length === 0 ? <div className="dashboard-loading"><LoaderCircle className="spin" size={22}/> جارٍ جلب السيرفرات والتحقق من ATLAS…</div> : sorted.length ? <div className="guild-grid">{sorted.map((guild) => <GuildCard key={guild.id} guild={guild}/>)}</div> : error ? <div className="dashboard-empty" role="status"><Bot size={28}/><b>تعذّر تأكيد قائمة السيرفرات الآن</b><p>لم نتمكن من الوصول إلى Discord. لن نعتبر القائمة فارغة؛ أعد المحاولة بعد قليل.</p><button className="dashboard-button" onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> إعادة المحاولة</button></div> : <div className="dashboard-empty"><Bot size={28}/><b>لم نعثر على سيرفرات ضمن هذا الاختيار</b><p>تأكد من أنك منضم إلى سيرفرات Discord أو جرّب مرشحاً آخر.</p><a href="https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot" target="_blank" rel="noreferrer">إضافة ATLAS إلى سيرفر <ExternalLink size={14}/></a></div>}
+    <section className="poster-status-card"><div><small>اشتراك الحساب · يطبّق على جميع سيرفراتك</small><h2>{accountPlan?.name || "Free"}</h2><p>{accountPlan?.status === "active" && accountPlan.ends_at ? `نشط حتى ${new Date(accountPlan.ends_at).toLocaleDateString("ar")}` : "الخطة المجانية الافتراضية لحسابك."}</p>{planError&&<p role="status">تعذر التحقق من الخطة الآن: {planError}</p>}<Link href="/subscriptions">عرض الخطط</Link> · <Link href="/redeem">استرداد كود</Link></div></section>
+    <section className="poster-status-card"><div><small>Poster · حساب Discord</small><h2>{poster?.active?"Active":"لا يوجد منشور نشط"}</h2><p>هذا الاستحقاق user-scoped (مرتبط بحساب Discord)، وليس بخطة سيرفر.</p>{poster?.plan&&<p>الخطة: {poster.plan.name} · المنشورات النشطة: {poster.active_post_count}</p>}</div>{posterError&&<p role="status">حالة Poster غير متاحة: {posterError}{/(ترحيل|هجرة|migration|schema)/i.test(posterError) && " — قد يلزم مراجعة ترحيل قاعدة البيانات إذا كان إعداد Poster غير موجود."}</p>}{poster?.posts?.map((post,i)=><p key={post.id||i}>{post.title||"منشور Poster"} {post.url&&<a href={post.url} target="_blank" rel="noreferrer">فتح المنشور</a>}</p>)}</section>
   </DashboardFrame>;
 }
 

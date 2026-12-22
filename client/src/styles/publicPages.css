@@ -6,3 +6,4 @@ html[data-atlas-theme=dark] .atlas-public-page{--pub-bg:#11100e;--pub-card:#1b19
 @media(prefers-reduced-motion:reduce){.public-orbit-scene>img,.public-orbit-ring,.public-spinner{animation:none!important}.public-orbit-frame,.public-plan-card,.public-button{transition:none!important}.public-orbit-frame:hover,.public-plan-card:hover,.public-button:hover{transform:none}}
 
 .public-plan-meta{display:grid;gap:7px;margin-top:12px}.public-plan-meta span{display:block;padding:8px 10px;border:1px solid var(--pub-line);border-radius:10px;color:var(--pub-muted);font-size:12px}
+@media(max-width:420px){.public-topbar{height:auto;min-height:66px;flex-wrap:wrap;gap:7px 10px;padding:10px 0}.public-topbar nav{width:100%;justify-content:space-between;gap:6px;padding-bottom:2px}.public-topbar nav a{font-size:12px;padding:5px 2px;white-space:nowrap}.public-brand{font-size:16px}.public-footer{gap:10px}.public-footer a{padding:5px}}

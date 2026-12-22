@@ -102,3 +102,4 @@ html[data-atlas-theme="dark"] .admin-card{box-shadow:0 10px 28px #0003}
 html[data-atlas-theme="dark"] .admin-subhead{border-color:#40351f}
 html[data-atlas-theme="dark"] .admin-content :where(button,a,input,select,textarea,[contenteditable="true"],summary):focus-visible,html[data-atlas-theme="dark"] .admin-sidebar>button:focus-visible,html[data-atlas-theme="dark"] .admin-sidebar a:focus-visible{outline-color:#dfbd70}
 html[data-atlas-theme="dark"] .admin-sidebar>button.active{box-shadow:inset 3px 0 0 #dfbd70}
+@media(max-width:560px){.admin-sidebar{overflow-x:hidden;overflow-y:auto;justify-content:flex-start;gap:0}.admin-sidebar>button{flex:none}.admin-sidebar-brand strong{display:block}.admin-side-bottom{flex:none;margin-top:auto;margin-inline-start:0}}
