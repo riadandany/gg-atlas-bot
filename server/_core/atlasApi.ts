@@ -54,9 +54,9 @@ function adminLoginFailure(error: unknown) {
   return { status: 503, code: "admin_login_unavailable", error: "تعذر إكمال تسجيل الدخول إلى لوحة الإدارة. راجع سجل Vercel Functions للطلب الأخير، وتأكد من إعداد متغيرات Supabase الخادمية." };
 }
 
-function scrypt(password: string, salt: Buffer, length: number, options: { N: number; r: number; p: number }) {
+function scrypt(password: string, salt: Buffer, length: number, options: { N: number; r: number; p: number; maxmem?: number }) {
   return new Promise<Buffer>((resolve, reject) => {
-    scryptCallback(password, salt, length, options, (error, key) => {
+    scryptCallback(password, salt, length, { ...options, maxmem: options.maxmem ?? 64 * 1024 * 1024 }, (error, key) => {
       if (error) reject(error);
       else resolve(key as Buffer);
     });
