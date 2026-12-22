@@ -4,27 +4,36 @@ import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerAtlasApi } from "./atlasApi";
 
-type Reply = { status: number; body: Record<string, unknown> };
+type Reply = { status: number; body: any; cookie?: string };
 let listener: Server;
 let origin = "";
 
-function postLogin(): Promise<Reply> {
-  const url = new URL("/api/atlas/admin/login", origin);
+function requestJson(path: string, method = "GET", body?: unknown, headers: Record<string, string> = {}): Promise<Reply> {
+  const url = new URL(path, origin);
   return new Promise((resolve, reject) => {
     const req = httpRequest({
       hostname: url.hostname,
       port: Number(url.port),
-      path: url.pathname,
-      method: "POST",
-      headers: { "content-type": "application/json", origin },
+      path: url.pathname + url.search,
+      method,
+      headers: { "content-type": "application/json", origin, ...headers },
     }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (chunk: Buffer) => chunks.push(chunk));
-      res.on("end", () => resolve({ status: res.statusCode || 0, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) }));
+      res.on("end", () => resolve({
+        status: res.statusCode || 0,
+        body: Buffer.concat(chunks).length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {},
+        cookie: Array.isArray(res.headers["set-cookie"]) ? res.headers["set-cookie"][0] : undefined,
+      }));
     });
     req.on("error", reject);
-    req.end(JSON.stringify({ username: "owner", password: "test-password-only" }));
+    if (body !== undefined) req.write(JSON.stringify(body));
+    req.end();
   });
+}
+
+function postLogin(): Promise<Reply> {
+  return requestJson("/api/atlas/admin/login", "POST", { username: "owner", password: "test-password-only" });
 }
 
 beforeEach(async () => {
@@ -71,5 +80,169 @@ describe("ATLAS admin login diagnostics", () => {
     expect(response.status).toBe(503);
     expect(response.body).toMatchObject({ code: "database_schema_missing" });
     expect(response.body.error).toContain("supabase_schema.sql");
+  });
+});
+
+type DashboardReply = { status: number; body: any; cacheControl?: string };
+function dashboard(path: string, headers: Record<string, string> = {}): Promise<DashboardReply> {
+  const url = new URL(path, origin);
+  return new Promise((resolve, reject) => {
+    const req = httpRequest({ hostname: url.hostname, port: Number(url.port), path: url.pathname, method: "GET", headers }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (chunk: Buffer) => chunks.push(chunk));
+      res.on("end", () => resolve({ status: res.statusCode || 0, body: JSON.parse(Buffer.concat(chunks).toString("utf8")), cacheControl: res.headers["cache-control"] }));
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+const dashboardHeaders = { authorization: "Bearer valid-jwt", "x-discord-provider-token": "discord-token-never-log" };
+const testGuilds = [
+  { id: "owned", name: "Owned", icon: "abc", owner: true, permissions: "8" },
+  { id: "member", name: "Member", icon: null, owner: false, permissions: "0" },
+];
+function dashboardFetch(options: { supabaseStatus?: number; discordId?: string; discordStatus?: number } = {}) {
+  return vi.fn<typeof fetch>().mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.endsWith("/auth/v1/user")) return new Response(JSON.stringify({ id: "supabase-user-1", identities: [{ provider: "discord", identity_data: { sub: options.discordId || "discord-1" } }] }), { status: options.supabaseStatus || 200 });
+    if (url.endsWith("/users/@me")) return new Response(JSON.stringify({ id: "discord-1" }), { status: options.discordStatus || 200 });
+    if (url.endsWith("/users/@me/guilds")) return new Response(JSON.stringify(testGuilds), { status: 200 });
+    throw new Error("Unexpected upstream request");
+  });
+}
+
+describe("ATLAS dashboard guild access", () => {
+  beforeEach(() => vi.stubEnv("SUPABASE_ANON_KEY", "test-anon-key"));
+
+  it("requires both bearer access and Discord provider tokens", async () => {
+    vi.stubGlobal("fetch", dashboardFetch());
+    const result = await dashboard("/api/atlas/dashboard/guilds");
+    expect(result.status).toBe(401);
+    expect(result.body.code).toBe("auth_required");
+    expect(result.cacheControl).toContain("no-store");
+  });
+
+  it("rejects invalid Supabase JWTs", async () => {
+    const upstream = dashboardFetch({ supabaseStatus: 401 });
+    vi.stubGlobal("fetch", upstream);
+    const result = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);
+    expect(result.status).toBe(401);
+    expect(result.body.code).toBe("invalid_access_token");
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a Discord identity that does not match Supabase", async () => {
+    vi.stubGlobal("fetch", dashboardFetch({ discordId: "another-user" }));
+    const result = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);
+    expect(result.status).toBe(403);
+    expect(result.body.code).toBe("discord_identity_mismatch");
+  });
+
+  it("lists safe guild fields including both owner and non-owner guilds", async () => {
+    vi.stubGlobal("fetch", dashboardFetch());
+    const result = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);
+    expect(result.status).toBe(200);
+    expect(result.body).toEqual([
+      { id: "owned", name: "Owned", icon: "abc", owner: true },
+      { id: "member", name: "Member", icon: null, owner: false },
+    ]);
+  });
+
+  it("only allows guild owners to access details and rechecks membership server-side", async () => {
+    vi.stubGlobal("fetch", dashboardFetch());
+    const member = await dashboard("/api/atlas/dashboard/guilds/member", dashboardHeaders);
+    expect(member.status).toBe(403);
+    const owner = await dashboard("/api/atlas/dashboard/guilds/owned", dashboardHeaders);
+    expect(owner.status).toBe(200);
+    expect(owner.body).toMatchObject({ id: "owned", owner: true });
+    const absent = await dashboard("/api/atlas/dashboard/guilds/not-a-member", dashboardHeaders);
+    expect(absent.status).toBe(404);
+  });
+});
+
+
+describe("ATLAS subscription routes", () => {
+  beforeEach(() => vi.stubEnv("SUPABASE_ANON_KEY", "test-anon-key"));
+  it("returns active public plans from the database", async () => {
+    const plans = [{ plan_key: "free", name: "Free", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true }];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(plans), { status: 200 })));
+    const result = await requestJson("/api/atlas/public/plans");
+    expect(result.status).toBe(200);
+    expect(result.body).toEqual(plans);
+  });
+
+  it("creates a high-entropy code once and stores only its hash and hint", async () => {
+    let ownerRow: any;
+    let insertedCode: any;
+    const upstream = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/rest/v1/admin_users?id=eq.owner-id")) return init?.method === "PATCH" ? new Response(null, { status: 204 }) : new Response(JSON.stringify([ownerRow]), { status: 200 });
+      if (url.includes("/rest/v1/admin_users?") && (init?.method || "GET") === "GET") return new Response("[]", { status: 200 });
+      if (url.endsWith("/rest/v1/admin_users") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        ownerRow = { id: "owner-id", username: body.username, password_hash: body.password_hash, role: "owner", permissions: [], is_active: true, must_change_password: false };
+        return new Response(JSON.stringify([ownerRow]), { status: 201 });
+      }
+      if (url.includes("/rest/v1/audit_logs")) return new Response(null, { status: 201 });
+      if (url.includes("/rest/v1/atlas_subscription_plans") && init?.method === "PATCH") return new Response(JSON.stringify([{ plan_key: "pro", name: "Pro", price_cents: 650, currency: "USD", billing_interval: "month", is_active: true }]), { status: 200 });
+      if (url.includes("/rest/v1/atlas_subscription_plans")) return new Response(JSON.stringify([{ plan_key: "free", name: "Free", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true }, { plan_key: "pro", name: "Pro", price_cents: 500, currency: "USD", billing_interval: "month", is_active: true }, { plan_key: "pro_max", name: "Pro Max", price_cents: 1000, currency: "USD", billing_interval: "month", is_active: true }]), { status: 200 });
+      if (url.includes("/rest/v1/atlas_subscription_codes") && init?.method === "POST") {
+        insertedCode = JSON.parse(String(init.body));
+        const safeRow = { id: "code-row", code_hint: insertedCode.code_hint, plan_key: insertedCode.plan_key, duration_days: insertedCode.duration_days, valid_from: insertedCode.valid_from, valid_until: insertedCode.valid_until, max_uses: insertedCode.max_uses, redeemed_count: 0, is_active: true, created_by: "owner-id", created_at: new Date().toISOString() };
+        return new Response(JSON.stringify([safeRow]), { status: 201 });
+      }
+      throw new Error(`Unexpected mocked request: ${url}`);
+    });
+    vi.stubGlobal("fetch", upstream);
+
+    const login = await requestJson("/api/atlas/admin/login", "POST", { username: "owner", password: "test-bootstrap-password" });
+    expect(login.status).toBe(200);
+    expect(login.cookie).toBeTruthy();
+    const cookie = login.cookie!.split(";")[0];
+    const priceUpdate = await requestJson("/api/atlas/admin/plans/pro", "PATCH", { price_cents: 650, is_active: true }, { cookie });
+    expect(priceUpdate.status).toBe(200);
+    expect(priceUpdate.body).toMatchObject({ plan_key: "pro", price_cents: 650 });
+    const now = Date.now();
+    const result = await requestJson("/api/atlas/admin/subscription-codes", "POST", {
+      plan_key: "pro", duration_days: 30, valid_from: new Date(now - 60_000).toISOString(), valid_until: new Date(now + 86_400_000).toISOString(), max_uses: 2,
+    }, { cookie });
+
+    expect(result.status).toBe(201);
+    expect(result.body.code).toMatch(/^ATLAS-[A-F0-9]{8}(-[A-F0-9]{8}){3}$/);
+    expect(result.body.code.replace(/[^A-Z0-9]/g, "")).toHaveLength(37);
+    expect(insertedCode.code_hash).toMatch(/^[a-f0-9]{64}$/);
+    expect(insertedCode).not.toHaveProperty("code");
+    expect(JSON.stringify(insertedCode)).not.toContain(result.body.code);
+    expect(upstream).toHaveBeenCalled();
+  });
+
+  it("rejects redemption by a non-owner before any RPC call", async () => {
+    let rpcCalls = 0;
+    const baseFetch = dashboardFetch();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/rpc/atlas_redeem_subscription_code")) { rpcCalls++; return new Response("{}", { status: 200 }); }
+      return baseFetch(input, init);
+    }));
+    const result = await requestJson("/api/atlas/dashboard/codes/redeem", "POST", { code: "ATLAS-AAAA-BBBB-CCCC-DDDD", guild_id: "member" }, dashboardHeaders);
+    expect(result.status).toBe(403);
+    expect(result.body.code).toBe("guild_owner_required");
+    expect(rpcCalls).toBe(0);
+  });
+
+  it("sends normalized code, guild, and authenticated user to the RPC for an owner", async () => {
+    let rpcBody: any;
+    const baseFetch = dashboardFetch();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/rpc/atlas_redeem_subscription_code")) {
+        rpcBody = JSON.parse(String(init?.body));
+        return new Response(JSON.stringify({ plan_key: "pro", guild_id: "owned", starts_at: "2026-12-22T00:00:00Z", ends_at: "2027-01-21T00:00:00Z" }), { status: 200 });
+      }
+      return baseFetch(input, init);
+    }));
+    const result = await requestJson("/api/atlas/dashboard/codes/redeem", "POST", { code: "atlas-aaaa-bbbb-cccc-dddd", guild_id: "owned" }, dashboardHeaders);
+    expect(result.status).toBe(200);
+    expect(rpcBody).toEqual({ p_code: "ATLASAAAABBBBCCCCDDDD", p_guild_id: "owned", p_redeemed_by: "supabase-user-1" });
+    expect(result.body).toMatchObject({ plan_key: "pro", guild_id: "owned" });
   });
 });

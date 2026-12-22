@@ -1,0 +1,227 @@
+import { useEffect, useState, type ReactNode, type FormEvent } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { ArrowRight, BadgeCheck, Bot, ChevronLeft, CircleAlert, Crown, ExternalLink, LayoutDashboard, LoaderCircle, LogOut, MessageCircle, RefreshCw, Shield, Users } from "lucide-react";
+import { useParams } from "wouter";
+import { atlasDashboardMutation, atlasDashboardRequest, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
+import "@/styles/dashboard.css";
+
+type AuthState = {
+  client: SupabaseClient | null;
+  session: DiscordSession | null;
+  loading: boolean;
+  error: string;
+};
+
+type SubscriptionPlan = { plan_key: string; name: string; price_cents: number; currency: string; billing_interval: string; is_active: boolean };
+type RedemptionResult = { plan_key: string; guild_id: string; starts_at: string; ends_at: string };
+
+function useAtlasSession(): AuthState {
+  const [client, setClient] = useState<SupabaseClient | null>(null);
+  const [session, setSession] = useState<DiscordSession | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    let unsubscribe: (() => void) | undefined;
+    void (async () => {
+      try {
+        const authClient = await getAtlasAuthClient();
+        const { data, error: sessionError } = await authClient.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!alive) return;
+        setClient(authClient);
+        setSession((data.session as DiscordSession | null) || null);
+        const { data: listener } = authClient.auth.onAuthStateChange((_event, nextSession) => {
+          if (alive) setSession((nextSession as DiscordSession | null) || null);
+        });
+        unsubscribe = () => listener.subscription.unsubscribe();
+      } catch (cause) {
+        if (alive) setError(cause instanceof Error ? cause.message : "تعذر التحقق من جلسة ATLAS.");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => { alive = false; unsubscribe?.(); };
+  }, []);
+
+  return { client, session, loading, error };
+}
+
+function DashboardFrame({ session, client, active, children }: { session: DiscordSession; client: SupabaseClient | null; active: "servers" | "redeem"; children: ReactNode }) {
+  const [accountOpen, setAccountOpen] = useState(false);
+  const user = session.user;
+  const avatar = discordAvatarUrl(user);
+  const name = discordDisplayName(user);
+  const logout = async () => { await client?.auth.signOut(); location.assign("/"); };
+  return <main className="atlas-dashboard" dir="rtl">
+    <header className="dashboard-topbar">
+      <a href="/" className="dashboard-brand"><img src="/media/atlas/logo.png" alt=""/><span>ATLAS</span><small>CONTROL</small></a>
+      <nav className="dashboard-nav" aria-label="قائمة لوحة المستخدم">
+        <a className={active === "servers" ? "active" : ""} href="/dashboard"><LayoutDashboard size={16}/> سيرفراتي</a>
+        <a className={active === "redeem" ? "active" : ""} href="/redeem"><BadgeCheck size={16}/> استرداد كود</a>
+      </nav>
+      <div className="dashboard-account">
+        <button className="dashboard-account-trigger" aria-haspopup="menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>
+          <span className="dashboard-avatar">{avatar ? <img src={avatar} alt=""/> : name.slice(0, 1)}</span><span>{name}</span><ChevronLeft size={15}/>
+        </button>
+        {accountOpen && <div className="dashboard-account-menu" role="menu"><strong>{name}</strong><small>{user.email || "حساب Discord متصل"}</small><button role="menuitem" onClick={() => void logout()}><LogOut size={15}/> تسجيل الخروج من ATLAS</button></div>}
+      </div>
+    </header>
+    <section className="dashboard-content">{children}</section>
+    <footer className="dashboard-footer"><Shield size={14}/> يتم التحقق من عضوية السيرفر وملكيته من Discord عند كل طلب.</footer>
+  </main>;
+}
+
+function AuthRequired({ loading, error, onLogin }: { loading: boolean; error: string; onLogin: () => void }) {
+  if (loading) return <main className="dashboard-state"><LoaderCircle className="spin" size={28}/><p>جارٍ التحقق من جلسة Discord…</p></main>;
+  return <main className="dashboard-state"><span className="dashboard-state-icon"><MessageCircle size={25}/></span><h1>سجّل الدخول إلى ATLAS</h1><p>{error || "اربط حساب Discord لعرض السيرفرات التي تنتمي إليها."}</p><button className="dashboard-button" onClick={onLogin}><MessageCircle size={17}/> تسجيل الدخول عبر Discord</button><a href="/">العودة إلى الصفحة الرئيسية</a></main>;
+}
+
+function ReconnectNotice({ onReconnect, error }: { onReconnect: () => void; error: string }) {
+  return <div className="dashboard-alert" role="alert"><CircleAlert size={19}/><div><b>يلزم إعادة ربط Discord</b><p>{error || "انتهت صلاحية تفويض Discord. أعد الربط لقراءة قائمة السيرفرات."}</p><button onClick={onReconnect}><RefreshCw size={15}/> إعادة ربط الحساب</button></div></div>;
+}
+
+function GuildCard({ guild }: { guild: GuildSummary }) {
+  const icon = guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128` : "";
+  const content = <>
+    <span className="guild-avatar">{icon ? <img src={icon} alt="" loading="lazy"/> : <Bot size={25}/>}</span>
+    <span className="guild-card-copy"><b>{guild.name}</b><small>{typeof guild.approximate_member_count === "number" ? <><Users size={13}/> {guild.approximate_member_count.toLocaleString("en-US")} عضو</> : "سيرفر Discord"}</small></span>
+    <span className={guild.owner ? "guild-tag guild-tag-owner" : "guild-tag"}>{guild.owner ? <><Crown size={13}/> مالك</> : "عضو"}</span>
+    {guild.owner && <ChevronLeft className="guild-arrow" size={18}/>}
+  </>;
+  return guild.owner
+    ? <a className="guild-card guild-card-owner" href={`/dashboard/servers/${encodeURIComponent(guild.id)}`} aria-label={`فتح لوحة ${guild.name}`}>{content}</a>
+    : <article className="guild-card guild-card-readonly" aria-label={`${guild.name}، للعرض فقط`}>{content}</article>;
+}
+
+export function Dashboard() {
+  const auth = useAtlasSession();
+  const [guilds, setGuilds] = useState<GuildSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (!auth.session) { setLoading(false); return; }
+    let alive = true;
+    setLoading(true);
+    setError("");
+    void atlasDashboardRequest<GuildSummary[]>("/api/atlas/dashboard/guilds", auth.session)
+      .then((result) => { if (alive) setGuilds(result); })
+      .catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : "تعذر تحميل سيرفراتك."); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [auth.session?.access_token, auth.session?.provider_token, reloadKey]);
+
+  const login = () => { void beginDiscordLogin("/dashboard").catch((cause) => setError(cause instanceof Error ? cause.message : "تعذر بدء تسجيل الدخول.")); };
+  if (auth.loading || !auth.session) return <AuthRequired loading={auth.loading} error={auth.error} onLogin={login}/>;
+  const reconnect = error && /إعادة ربط|انتهت صلاحية تفويض/.test(error);
+  const visible = guilds.filter((guild) => filter === "all" || (filter === "owner" ? guild.owner : !guild.owner));
+  const sorted = [...visible].sort((a, b) => Number(b.owner) - Number(a.owner) || a.name.localeCompare(b.name));
+
+  return <DashboardFrame session={auth.session} client={auth.client} active="servers">
+    <div className="dashboard-heading"><div><small>مساحة حسابك</small><h1>لوحة التحكم</h1><p>سيرفرات Discord المرتبطة بحسابك. إدارة ATLAS متاحة لمالك السيرفر فقط.</p></div><button className="dashboard-refresh" disabled={loading} onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> تحديث القائمة</button></div>
+    {reconnect && <ReconnectNotice error={error} onReconnect={login}/>}
+    {error && !reconnect && <div className="dashboard-alert" role="alert"><CircleAlert size={19}/><div><b>تعذر تحميل سيرفرات Discord</b><p>{error}</p><button onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> إعادة المحاولة</button></div></div>}
+    <section className="guild-overview">
+      <div className="guild-overview-item"><span><Bot size={17}/></span><div><b>{guilds.length}</b><small>كل السيرفرات</small></div></div>
+      <div className="guild-overview-item"><span><Crown size={17}/></span><div><b>{guilds.filter((guild) => guild.owner).length}</b><small>سيرفرات تملكها</small></div></div>
+      <div className="guild-overview-item"><span><Users size={17}/></span><div><b>{guilds.filter((guild) => !guild.owner).length}</b><small>عضو فيها</small></div></div>
+    </section>
+    <div className="guild-list-heading"><div><h2>سيرفراتك</h2><p>السيرفرات غير المملوكة للقراءة فقط.</p></div><div className="guild-filters" role="group" aria-label="تصفية السيرفرات"><button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>الكل</button><button className={filter === "owner" ? "active" : ""} onClick={() => setFilter("owner")}>أملكها</button><button className={filter === "member" ? "active" : ""} onClick={() => setFilter("member")}>عضو</button></div></div>
+    {loading ? <div className="dashboard-loading"><LoaderCircle className="spin" size={22}/> جارٍ جلب السيرفرات من Discord…</div> : sorted.length ? <div className="guild-grid">{sorted.map((guild) => <GuildCard key={guild.id} guild={guild}/>)}</div> : <div className="dashboard-empty"><Bot size={28}/><b>لم نعثر على سيرفرات ضمن هذا الاختيار</b><p>تأكد من أنك منضم إلى سيرفرات Discord أو جرّب مرشحاً آخر.</p><a href="https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot" target="_blank" rel="noreferrer">إضافة ATLAS إلى سيرفر <ExternalLink size={14}/></a></div>}
+  </DashboardFrame>;
+}
+
+export function GuildDashboard() {
+  const auth = useAtlasSession();
+  const params = useParams<{ guildId: string }>();
+  const guildId = params.guildId || "";
+  const [guild, setGuild] = useState<GuildSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
+  const [purchaseNotice, setPurchaseNotice] = useState("");
+
+  useEffect(() => {
+    if (!auth.session || !guildId) { setLoading(false); return; }
+    let alive = true;
+    setLoading(true);
+    setError("");
+    void atlasDashboardRequest<GuildSummary>(`/api/atlas/dashboard/guilds/${encodeURIComponent(guildId)}`, auth.session)
+      .then((result) => { if (alive) setGuild(result); })
+      .catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : "تعذر التحقق من ملكية السيرفر."); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [guildId, auth.session?.access_token, auth.session?.provider_token]);
+
+  useEffect(() => {
+    let alive = true;
+    void fetch("/api/atlas/public/plans", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error("plans unavailable")))
+      .then((result: SubscriptionPlan[]) => { if (alive && Array.isArray(result)) setPlans(result); })
+      .catch(() => { if (alive) setPlans([{ plan_key: "free", name: "Free", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true }, { plan_key: "pro", name: "Pro", price_cents: 500, currency: "USD", billing_interval: "month", is_active: true }, { plan_key: "pro_max", name: "Pro Max", price_cents: 1000, currency: "USD", billing_interval: "month", is_active: true }]); });
+    return () => { alive = false; };
+  }, []);
+
+  const login = () => { void beginDiscordLogin(`/dashboard/servers/${encodeURIComponent(guildId)}`).catch((cause) => setError(cause instanceof Error ? cause.message : "تعذر بدء تسجيل الدخول.")); };
+  if (auth.loading || !auth.session) return <AuthRequired loading={auth.loading} error={auth.error} onLogin={login}/>;
+  if (loading) return <DashboardFrame session={auth.session} client={auth.client} active="servers"><div className="dashboard-loading page-loading"><LoaderCircle className="spin" size={24}/> جارٍ التحقق من صلاحية الوصول…</div></DashboardFrame>;
+
+  return <DashboardFrame session={auth.session} client={auth.client} active="servers">
+    <a className="dashboard-back" href="/dashboard"><ArrowRight size={16}/> الرجوع إلى سيرفراتي</a>
+    {error ? <section className="guild-access-denied"><span><Shield size={25}/></span><small>وصول محدود</small><h1>لا يمكن فتح لوحة هذا السيرفر</h1><p>{error}</p>{error.includes("إعادة ربط") && <button className="dashboard-button" onClick={login}><RefreshCw size={16}/> إعادة ربط Discord</button>}<a className="dashboard-button secondary" href="/dashboard">العودة إلى القائمة</a></section> : guild && <>
+      <div className="dashboard-heading"><div><small>مساحة السيرفر</small><h1>{guild.name}</h1><p>تم تأكيد ملكية السيرفر مباشرة من Discord.</p></div><span className="guild-tag guild-tag-owner"><Crown size={13}/> مالك</span></div>
+      <section className="guild-dev-card"><span className="guild-dev-icon"><Bot size={28}/></span><small>لوحة إعدادات ATLAS</small><h2>لوحة السيرفر قيد التطوير</h2><p>تم تجهيز التحقق من الملكية ومسار الوصول الآمن. إعدادات البوت وأدوات السيرفر ستظهر هنا عند اكتمال ربطها بخلفية ATLAS.</p><div><BadgeCheck size={16}/> لا يمكن لغير مالك السيرفر فتح هذه الصفحة.</div></section>
+      <section className="server-plans"><div className="server-plans-heading"><div><small>خطط ATLAS</small><h2>اختر الخطة المناسبة</h2><p>السعر المعروض لكل سيرفر. لا يتم تحصيل أي مبلغ قبل إعداد بوابة الدفع.</p></div><a href="/redeem">لديّ كود هدية <BadgeCheck size={15}/></a></div>
+        {purchaseNotice && <div className="purchase-notice" role="status"><CircleAlert size={17}/><span>{purchaseNotice}</span><button aria-label="إغلاق" onClick={() => setPurchaseNotice("")}>×</button></div>}
+        <div className="server-plan-grid">{plans.filter((plan) => plan.is_active).map((plan) => <article className={`server-plan-card ${plan.plan_key === "pro_max" ? "featured" : ""}`} key={plan.plan_key}><small>{plan.plan_key === "pro_max" ? "الأعلى" : plan.plan_key === "pro" ? "للمجتمعات النامية" : "الأساس"}</small><h3>{plan.name}</h3><strong>{plan.price_cents === 0 ? "مجاني" : `${(plan.price_cents / 100).toFixed(2)} ${plan.currency}`}<span>{plan.price_cents > 0 ? ` / ${plan.billing_interval === "month" ? "شهرياً" : plan.billing_interval}` : ""}</span></strong><p>{plan.plan_key === "free" ? "الخطة المجانية الأساسية." : "يمكن للإدارة تفعيل الخطة بعد تجهيز الدفع."}</p>{plan.plan_key === "free" ? <span className="plan-free-label">متاح للجميع</span> : <button onClick={() => setPurchaseNotice("عملية الدفع لم تكتمل بعد. يرجى التواصل مع فريق الإدارة. لن يتم خصم أي مبلغ من هذا الزر حالياً.")}>الاشتراك في {plan.name}</button>}</article>)}</div>
+        <p className="server-plans-footnote">مزايا Pro وPro Max لم تُفعّل في البوت بعد؛ لن نعرض أو نطبق مزايا غير مؤكدة.</p>
+      </section>
+    </>}
+  </DashboardFrame>;
+}
+
+export function RedeemCode() {
+  const auth = useAtlasSession();
+  const [guilds, setGuilds] = useState<GuildSummary[]>([]);
+  const [guildsLoading, setGuildsLoading] = useState(true);
+  const [guildError, setGuildError] = useState("");
+  const [guildId, setGuildId] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<RedemptionResult | null>(null);
+  const login = () => { void beginDiscordLogin("/redeem").catch((cause) => setGuildError(cause instanceof Error ? cause.message : "تعذر بدء تسجيل الدخول.")); };
+
+  useEffect(() => {
+    if (!auth.session) { setGuildsLoading(false); return; }
+    let alive = true;
+    setGuildsLoading(true);
+    void atlasDashboardRequest<GuildSummary[]>("/api/atlas/dashboard/guilds", auth.session)
+      .then((items) => { if (alive) { const owned = items.filter((guild) => guild.owner); setGuilds(owned); setGuildId((current) => current || owned[0]?.id || ""); } })
+      .catch((cause) => { if (alive) setGuildError(cause instanceof Error ? cause.message : "تعذر جلب السيرفرات المملوكة لك."); })
+      .finally(() => { if (alive) setGuildsLoading(false); });
+    return () => { alive = false; };
+  }, [auth.session?.access_token, auth.session?.provider_token]);
+
+  const redeem = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!auth.session || !guildId || !code.trim()) return;
+    setBusy(true); setError(""); setResult(null);
+    try {
+      const redeemed = await atlasDashboardMutation<RedemptionResult>("/api/atlas/dashboard/codes/redeem", { code: code.trim(), guild_id: guildId }, auth.session);
+      setResult(redeemed); setCode("");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "تعذر استرداد الرمز."); }
+    finally { setBusy(false); }
+  };
+
+  if (auth.loading || !auth.session) return <AuthRequired loading={auth.loading} error={auth.error} onLogin={login}/>;
+  const reconnect = /إعادة ربط|انتهت صلاحية تفويض/.test(guildError);
+  return <DashboardFrame session={auth.session} client={auth.client} active="redeem"><div className="dashboard-heading"><div><small>مزايا حسابك</small><h1>استرداد كود هدية</h1><p>أدخل الرمز واختر السيرفر الذي تملكه لتفعيل الخطة عليه. نتحقق من الملكية مباشرةً من Discord.</p></div></div>
+    {guildError && <div className="dashboard-alert" role="alert"><CircleAlert size={19}/><div><b>{reconnect ? "يلزم إعادة ربط Discord" : "تعذر جلب السيرفرات"}</b><p>{guildError}</p>{reconnect && <button onClick={login}><RefreshCw size={15}/> إعادة ربط الحساب</button>}</div></div>}
+    {result ? <section className="redeem-success"><BadgeCheck size={25}/><h2>تم استرداد الرمز بنجاح</h2><p>الخطة <b>{result.plan_key === "pro_max" ? "Pro Max" : result.plan_key.toUpperCase()}</b> فُعّلت على السيرفر المحدد.</p><p>تنتهي في: <b>{new Date(result.ends_at).toLocaleString("ar")}</b></p><a href={`/dashboard/servers/${encodeURIComponent(result.guild_id)}`}>الانتقال إلى لوحة السيرفر <ChevronLeft size={15}/></a></section> : <form className="redeem-form" onSubmit={(event) => void redeem(event)}><div className="redeem-form-title"><span className="guild-dev-icon"><BadgeCheck size={25}/></span><div><h2>أدخل كود الهدية</h2><p>تُطبق مدة الرمز على السيرفر المختار.</p></div></div><label>كود الاشتراك<input dir="ltr" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder="ATLAS-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" required maxLength={48}/></label><label>السيرفر المملوك<select value={guildId} onChange={(event) => setGuildId(event.target.value)} required disabled={guildsLoading || guilds.length === 0}><option value="">{guildsLoading ? "جارٍ جلب السيرفرات…" : "اختر سيرفراً"}</option>{guilds.map((guild) => <option value={guild.id} key={guild.id}>{guild.name}</option>)}</select></label>{guildError && !reconnect && <p className="redeem-inline-error">{guildError}</p>}{error && <p className="redeem-inline-error" role="alert">{error}</p>}{!guildsLoading && !guildError && guilds.length === 0 && <p className="redeem-inline-note">لا تملك سيرفراً مؤهلاً حالياً. يجب أن تكون مالك السيرفر لاسترداد الرمز عليه.</p>}<button type="submit" disabled={busy || guildsLoading || guilds.length === 0 || !code.trim()}>{busy ? <><LoaderCircle className="spin" size={17}/> جارٍ التحقق والاسترداد…</> : "استرداد الكود"}</button><small>الرمز صالح ضمن تواريخ الاستخدام التي حددتها الإدارة، وقد يكون محدوداً بعدد مرات.</small></form>}
+  </DashboardFrame>;
+}

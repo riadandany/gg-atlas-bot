@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response, NextFunction } from "express";
 import { parse as parseCookie } from "cookie";
 
@@ -8,6 +8,7 @@ const permissions = [
   "settings:read",
   "settings:write",
   "features:write",
+  "subscriptions:write",
   "admins:read",
   "admins:write",
   "audit:read",
@@ -28,7 +29,7 @@ const base = () => (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const service = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
 class SupabaseRestError extends Error {
-  constructor(readonly status: number, readonly code: string) {
+  constructor(readonly status: number, readonly code: string, readonly upstreamMessage = "") {
     super(`Supabase REST request failed (${status}${code ? ` ${code}` : ""})`);
     this.name = "SupabaseRestError";
   }
@@ -81,8 +82,9 @@ async function db(path: string, init: RequestInit = {}) {
   const text = await response.text();
   if (!response.ok) {
     let code = "";
-    try { code = String(JSON.parse(text)?.code || ""); } catch { /* response was not JSON */ }
-    throw new SupabaseRestError(response.status, code);
+    let message = "";
+    try { const error = JSON.parse(text); code = String(error?.code || ""); message = String(error?.message || ""); } catch { /* response was not JSON */ }
+    throw new SupabaseRestError(response.status, code, message);
   }
   return text ? JSON.parse(text) : null;
 }
@@ -197,9 +199,128 @@ async function audit(admin: Admin, action: string, targetType: string, targetId:
   }
 }
 
+type DiscordGuild = { id: string; name: string; icon: string | null; owner: boolean; approximate_member_count?: number };
+
+function identityDiscordId(user: any): string | null {
+  const identity = Array.isArray(user?.identities)
+    ? user.identities.find((item: any) => item?.provider === "discord")
+    : null;
+  const candidates = [identity?.identity_data?.sub, identity?.identity_data?.provider_id, identity?.provider_id, user?.user_metadata?.provider_id];
+  return candidates.find((value) => typeof value === "string" && value.length > 0) || null;
+}
+
+function noStore(res: Response) {
+  res.setHeader("Cache-Control", "no-store, private");
+  res.setHeader("Pragma", "no-cache");
+}
+
+async function dashboardGuildAuth(req: Request, res: Response): Promise<{ guilds: DiscordGuild[]; userId: string } | null> {
+  noStore(res);
+  const authorization = req.get("authorization") || "";
+  const match = authorization.match(/^Bearer\s+(\S+)$/i);
+  const providerToken = req.get("x-discord-provider-token");
+  if (!match || !providerToken) {
+    res.status(401).json({ error: "Authentication required", code: "auth_required" });
+    return null;
+  }
+  if (!base() || !process.env.SUPABASE_ANON_KEY) {
+    res.status(503).json({ error: "Authentication service unavailable", code: "auth_unavailable" });
+    return null;
+  }
+  try {
+    const userResponse = await fetch(`${base()}/auth/v1/user`, {
+      headers: { apikey: process.env.SUPABASE_ANON_KEY, Authorization: `Bearer ${match[1]}` },
+    });
+    if (userResponse.status === 401 || userResponse.status === 403) {
+      res.status(401).json({ error: "Invalid Supabase access token", code: "invalid_access_token" });
+      return null;
+    }
+    if (!userResponse.ok) {
+      res.status(503).json({ error: "Authentication service unavailable", code: "auth_unavailable" });
+      return null;
+    }
+    const user = await userResponse.json();
+    const discordResponse = await fetch("https://discord.com/api/v10/users/@me", {
+      headers: { Authorization: `Bearer ${providerToken}` },
+    });
+    if (discordResponse.status === 401) {
+      res.status(401).json({ error: "Reconnect your Discord account", code: "discord_reauth_required" });
+      return null;
+    }
+    if (!discordResponse.ok) {
+      res.status(503).json({ error: "Discord identity service unavailable", code: "discord_unavailable" });
+      return null;
+    }
+    const discordUser = await discordResponse.json();
+    const expectedId = identityDiscordId(user);
+    if (!expectedId || discordUser?.id !== expectedId) {
+      res.status(403).json({ error: "Discord account does not match the signed-in user", code: "discord_identity_mismatch" });
+      return null;
+    }
+    const guildResponse = await fetch("https://discord.com/api/v10/users/@me/guilds", {
+      headers: { Authorization: `Bearer ${providerToken}` },
+    });
+    if (guildResponse.status === 401) {
+      res.status(401).json({ error: "Reconnect your Discord account", code: "discord_reauth_required" });
+      return null;
+    }
+    if (!guildResponse.ok) {
+      res.status(503).json({ error: "Discord guild service unavailable", code: "discord_unavailable" });
+      return null;
+    }
+    const guilds = await guildResponse.json();
+    if (!Array.isArray(guilds)) {
+      res.status(503).json({ error: "Invalid response from Discord", code: "discord_unavailable" });
+      return null;
+    }
+    const safeGuilds = guilds.filter((guild) => typeof guild?.id === "string" && typeof guild?.name === "string").map((guild) => ({
+      id: guild.id, name: guild.name, icon: typeof guild.icon === "string" ? guild.icon : null,
+      owner: guild.owner === true,
+      ...(Number.isFinite(guild.approximate_member_count) ? { approximate_member_count: guild.approximate_member_count } : {}),
+    }));
+    if (typeof user?.id !== "string") {
+      res.status(401).json({ error: "Invalid Supabase access token", code: "invalid_access_token" });
+      return null;
+    }
+    return { guilds: safeGuilds, userId: user.id };
+  } catch {
+    res.status(503).json({ error: "Unable to reach authentication or Discord services", code: "upstream_unavailable" });
+    return null;
+  }
+}
+
 export function registerAtlasApi(app: Express) {
+  app.get("/api/atlas/dashboard/guilds", async (req, res) => {
+    const guilds = await dashboardGuildAuth(req, res);
+    if (!guilds) return;
+    return res.json(guilds.guilds);
+  });
+
+  app.get("/api/atlas/dashboard/guilds/:guildId", async (req, res) => {
+    const guilds = await dashboardGuildAuth(req, res);
+    if (!guilds) return;
+    const guild = guilds.guilds.find((item) => item.id === req.params.guildId);
+    if (!guild) return res.status(404).json({ error: "Guild not found", code: "guild_not_found" });
+    if (!guild.owner) return res.status(403).json({ error: "Guild owner permission required", code: "guild_owner_required" });
+    return res.json(guild);
+  });
+
   app.get("/api/atlas/health", (_req, res) => res.json({ ok: true }));
   app.get("/api/atlas/public-config", (_req, res) => cfg(res));
+  app.get("/api/atlas/public/plans", async (_req, res) => {
+    try {
+      const plans = await db("atlas_subscription_plans?is_active=eq.true&select=plan_key,name,price_cents,currency,billing_interval,is_active&order=price_cents");
+      return res.json(plans);
+    } catch (error) {
+      const schemaUnavailable = error instanceof SupabaseRestError && ["42P01", "PGRST205", "PGRST204", "42703"].includes(error.code);
+      if (!schemaUnavailable) return res.status(503).json({ error: "Unable to load plans", code: "plans_unavailable" });
+      return res.json([
+        { plan_key: "free", name: "Free", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true },
+        { plan_key: "pro", name: "Pro", price_cents: 500, currency: "USD", billing_interval: "month", is_active: true },
+        { plan_key: "pro_max", name: "Pro Max", price_cents: 1000, currency: "USD", billing_interval: "month", is_active: true },
+      ]);
+    }
+  });
   app.get("/api/atlas/public", async (_req, res) => {
     try {
       const settings = await db("site_settings?is_public=eq.true&select=key,value");
@@ -215,6 +336,36 @@ export function registerAtlasApi(app: Express) {
         ],
         features: [],
       });
+    }
+  });
+
+  app.post("/api/atlas/dashboard/codes/redeem", async (req, res) => {
+    if (!sameOrigin(req)) return res.status(403).json({ error: "Request origin mismatch", code: "origin_mismatch" });
+    const authResult = await dashboardGuildAuth(req, res);
+    if (!authResult) return;
+    const code = typeof req.body?.code === "string" ? req.body.code : "";
+    const guildId = typeof req.body?.guild_id === "string" ? req.body.guild_id : "";
+    if (!code || code.length > 100 || !/^[A-Za-z0-9_-]{1,25}$/.test(guildId)) return res.status(400).json({ error: "Invalid redemption request", code: "invalid_request" });
+    const guild = authResult.guilds.find((item) => item.id === guildId);
+    if (!guild) return res.status(404).json({ error: "Guild not found", code: "guild_not_found" });
+    if (!guild.owner) return res.status(403).json({ error: "Guild owner permission required", code: "guild_owner_required" });
+    const normalized = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (normalized.length < 16 || normalized.length > 64) return res.status(400).json({ error: "Invalid redemption code", code: "invalid_code" });
+    try {
+      const result = await db("rpc/atlas_redeem_subscription_code", {
+        method: "POST",
+        body: JSON.stringify({ p_code: normalized, p_guild_id: guildId, p_redeemed_by: authResult.userId }),
+      });
+      return res.json(result);
+    } catch (error) {
+      if (error instanceof SupabaseRestError) {
+        const sqlMessage = error.upstreamMessage.toLowerCase();
+        if (error.status === 409 || error.code === "23505" || /already.*redeem|used|usage limit/.test(sqlMessage)) return res.status(409).json({ error: "Code has already been redeemed", code: "already_redeemed" });
+        if (error.status === 410 || error.code === "P0002" || /expired|inactive|not active|outside.*valid|no uses remaining/.test(sqlMessage)) return res.status(410).json({ error: "Code is expired or unavailable", code: "code_unavailable" });
+        if (error.status === 422 || error.code === "22023" || /guild|owner|not eligible/.test(sqlMessage)) return res.status(422).json({ error: "Code cannot be redeemed for this guild", code: "redemption_not_allowed" });
+        if (error.status === 400 || /invalid.*code|code.*invalid|not found/.test(sqlMessage)) return res.status(400).json({ error: "Invalid redemption code", code: "invalid_code" });
+      }
+      return res.status(503).json({ error: "Unable to redeem code", code: "redemption_unavailable" });
     }
   });
 
@@ -313,6 +464,53 @@ export function registerAtlasApi(app: Express) {
     } catch {
       return res.status(503).json({ error: "تعذر حفظ كلمة المرور" });
     }
+  });
+
+  app.get("/api/atlas/admin/plans", auth, allow("subscriptions:write"), async (_req, res) => {
+    try { return res.json(await db("atlas_subscription_plans?select=plan_key,name,price_cents,currency,billing_interval,is_active&order=price_cents")); }
+    catch { return res.status(503).json({ error: "Unable to load plans" }); }
+  });
+
+  app.patch("/api/atlas/admin/plans/:key", auth, allow("subscriptions:write"), async (req, res) => {
+    const admin = (req as Request & { admin?: Admin }).admin!;
+    if (!["free", "pro", "pro_max"].includes(req.params.key)) return res.status(400).json({ error: "Invalid plan key" });
+    const body = req.body || {};
+    const keys = Object.keys(body);
+    if (!keys.length || keys.some((key) => !["price_cents", "is_active"].includes(key))) return res.status(400).json({ error: "Only price_cents and is_active may be changed" });
+    if ("price_cents" in body && (!Number.isInteger(body.price_cents) || body.price_cents < 0 || body.price_cents > 999999)) return res.status(400).json({ error: "price_cents must be an integer from 0 to 999999" });
+    if ("is_active" in body && typeof body.is_active !== "boolean") return res.status(400).json({ error: "is_active must be boolean" });
+    try {
+      const updated = await db(`atlas_subscription_plans?plan_key=eq.${encodeURIComponent(req.params.key)}&select=plan_key,name,price_cents,currency,billing_interval,is_active`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(body) });
+      if (!updated?.length) return res.status(404).json({ error: "Plan not found" });
+      await audit(admin, "subscription_plan.updated", "subscription_plan", req.params.key);
+      return res.json(updated[0]);
+    } catch { return res.status(503).json({ error: "Unable to update plan" }); }
+  });
+
+  const safeCodes = "id,code_hint,plan_key,duration_days,valid_from,valid_until,max_uses,redeemed_count,is_active,created_by,created_at";
+  app.get("/api/atlas/admin/subscription-codes", auth, allow("subscriptions:write"), async (_req, res) => {
+    try { return res.json(await db(`atlas_subscription_codes?select=${safeCodes}&order=created_at.desc`)); }
+    catch { return res.status(503).json({ error: "Unable to load subscription codes" }); }
+  });
+
+  app.post("/api/atlas/admin/subscription-codes", auth, allow("subscriptions:write"), async (req, res) => {
+    const admin = (req as Request & { admin?: Admin }).admin!;
+    const { plan_key, duration_days, valid_from, valid_until, max_uses } = req.body || {};
+    const from = typeof valid_from === "string" ? Date.parse(valid_from) : Number.NaN;
+    const until = typeof valid_until === "string" ? Date.parse(valid_until) : Number.NaN;
+    if (!["free", "pro", "pro_max"].includes(plan_key) || !Number.isInteger(duration_days) || duration_days < 1 || duration_days > 3650 || !Number.isFinite(from) || !Number.isFinite(until) || until <= from || !Number.isInteger(max_uses) || max_uses < 1 || max_uses > 100000) return res.status(400).json({ error: "Invalid subscription code parameters" });
+    const raw = randomBytes(16).toString("hex").toUpperCase();
+    const plain = `ATLAS-${raw.match(/.{1,8}/g)!.join("-")}`;
+    const normalized = plain.replace(/[^A-Z0-9]/g, "");
+    const code_hash = createHash("sha256").update(normalized).digest("hex");
+    const code_hint = plain.slice(-4);
+    try {
+      const rows = await db("atlas_subscription_codes?select=" + safeCodes, { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ code_hash, code_hint, plan_key, duration_days, valid_from: new Date(from).toISOString(), valid_until: new Date(until).toISOString(), max_uses, redeemed_count: 0, is_active: true, created_by: admin.id }) });
+      const row = rows?.[0];
+      if (!row) return res.status(503).json({ error: "Unable to create subscription code" });
+      await audit(admin, "subscription_code.created", "subscription_code", row.id || "");
+      return res.status(201).json({ ...row, code: plain });
+    } catch { return res.status(503).json({ error: "Unable to create subscription code" }); }
   });
 
   app.get("/api/atlas/admin/settings", auth, allow("settings:read"), async (_req, res) => {
@@ -422,6 +620,7 @@ export function registerAtlasApi(app: Express) {
       return res.status(400).json({ error: "اسم المستخدم مطلوب وكلمة المرور يجب أن تكون من 12 حرفاً على الأقل." });
     }
     if (!["admin", "editor", "analyst"].includes(role)) return res.status(400).json({ error: "الدور المحدد غير صالح." });
+    if (role === "admin" && admin.role !== "owner") return res.status(403).json({ error: "يمكن للمالك فقط منح دور المسؤول كامل الصلاحيات." });
     if (!Array.isArray(requested) || requested.some((item: unknown) => !permissions.includes(item as Permission))) {
       return res.status(400).json({ error: "قائمة الصلاحيات غير صالحة." });
     }
@@ -445,6 +644,7 @@ export function registerAtlasApi(app: Express) {
     const allowed: Record<string, unknown> = {};
     if ("role" in (req.body || {})) {
       if (!["admin", "editor", "analyst"].includes(req.body.role)) return res.status(400).json({ error: "الدور المحدد غير صالح." });
+      if (req.body.role === "admin" && admin.role !== "owner") return res.status(403).json({ error: "يمكن للمالك فقط منح دور المسؤول كامل الصلاحيات." });
       allowed.role = req.body.role;
     }
     if ("permissions" in (req.body || {})) {

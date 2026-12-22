@@ -1,0 +1,130 @@
+import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
+
+export type DiscordSession = Session & { provider_token?: string | null };
+export type GuildSummary = {
+  id: string;
+  name: string;
+  icon: string | null;
+  owner: boolean;
+  approximate_member_count?: number;
+};
+
+export class AtlasApiError extends Error {
+  constructor(message: string, readonly code: string, readonly status: number) {
+    super(message);
+    this.name = "AtlasApiError";
+  }
+}
+
+let clientPromise: Promise<SupabaseClient> | null = null;
+
+export async function getAtlasAuthClient() {
+  if (!clientPromise) {
+    clientPromise = (async () => {
+      const response = await fetch("/api/atlas/public-config", { cache: "no-store" });
+      if (!response.ok) throw new Error("تعذر تحميل إعدادات تسجيل الدخول. تحقق من SUPABASE_URL وSUPABASE_ANON_KEY في Vercel.");
+      const config = await response.json();
+      if (!config?.url || !config?.anonKey) throw new Error("إعدادات Supabase العامة غير مكتملة.");
+      return createClient(config.url, config.anonKey, { auth: { detectSessionInUrl: false } });
+    })().catch((error) => {
+      clientPromise = null;
+      throw error;
+    });
+  }
+  return clientPromise;
+}
+
+export async function beginDiscordLogin(returnTo: string) {
+  const client = await getAtlasAuthClient();
+  const target = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/dashboard";
+  const { error } = await client.auth.signInWithOAuth({
+    provider: "discord",
+    options: {
+      scopes: "identify guilds",
+      redirectTo: `${location.origin}/?next=${encodeURIComponent(target)}`,
+    },
+  });
+  if (error) throw error;
+}
+
+export async function atlasDashboardRequest<T>(path: string, session: DiscordSession): Promise<T> {
+  if (!session.access_token) throw new AtlasApiError("انتهت جلسة ATLAS. سجّل الدخول مجدداً.", "auth_required", 401);
+  if (!session.provider_token) throw new AtlasApiError("انتهت صلاحية ربط Discord. أعد ربط حسابك لمتابعة عرض السيرفرات.", "discord_reauth_required", 401);
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: "GET",
+      cache: "no-store",
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        "x-discord-provider-token": session.provider_token,
+      },
+    });
+  } catch {
+    throw new AtlasApiError("تعذر الاتصال بخدمة ATLAS. تحقق من الإنترنت ثم أعد المحاولة.", "network_error", 0);
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const code = typeof payload?.code === "string" ? payload.code : "request_failed";
+    const message = code === "discord_reauth_required"
+      ? "انتهت صلاحية تفويض Discord. أعد ربط الحساب لعرض سيرفراتك."
+      : code === "guild_owner_required"
+        ? "إدارة السيرفر متاحة لمالكه فقط. يمكنك مشاهدة معلومات السيرفر من القائمة دون فتح لوحة الإدارة."
+        : code === "guild_not_found"
+          ? "لم يعد هذا السيرفر ضمن قائمة حسابك. حدّث القائمة وحاول مجدداً."
+          : typeof payload?.error === "string"
+            ? payload.error
+            : `تعذر تحميل البيانات (HTTP ${response.status}).`;
+    throw new AtlasApiError(message, code, response.status);
+  }
+  return payload as T;
+}
+
+export async function atlasDashboardMutation<T>(path: string, body: unknown, session: DiscordSession): Promise<T> {
+  if (!session.access_token) throw new AtlasApiError("انتهت جلسة ATLAS. سجّل الدخول مجدداً.", "auth_required", 401);
+  if (!session.provider_token) throw new AtlasApiError("انتهت صلاحية ربط Discord. أعد ربط حسابك لمتابعة العملية.", "discord_reauth_required", 401);
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+        "x-discord-provider-token": session.provider_token,
+      },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new AtlasApiError("تعذر الاتصال بخدمة ATLAS. تحقق من الإنترنت ثم أعد المحاولة.", "network_error", 0);
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const code = typeof payload?.code === "string" ? payload.code : "request_failed";
+    const message = code === "discord_reauth_required"
+      ? "انتهت صلاحية تفويض Discord. أعد ربط الحساب لمتابعة العملية."
+      : code === "guild_owner_required"
+        ? "استرداد الاشتراك متاح لمالك السيرفر فقط."
+        : code === "invalid_code"
+          ? "هذا الرمز غير صحيح. راجع أحرفه وحاول مجدداً."
+          : code === "code_unavailable"
+            ? "انتهت صلاحية هذا الرمز أو لم يبدأ وقت استخدامه بعد."
+            : code === "already_redeemed"
+              ? "تم استخدام الرمز من قبل أو استُنفد الحد الأقصى للاستخدامات."
+              : typeof payload?.error === "string"
+                ? payload.error
+                : `تعذر إكمال العملية (HTTP ${response.status}).`;
+    throw new AtlasApiError(message, code, response.status);
+  }
+  return payload as T;
+}
+
+export function discordAvatarUrl(user: DiscordSession["user"]) {
+  const metadata = user.user_metadata || {};
+  return String(metadata.avatar_url || metadata.picture || "");
+}
+
+export function discordDisplayName(user: DiscordSession["user"]) {
+  const metadata = user.user_metadata || {};
+  return String(metadata.full_name || metadata.name || user.email?.split("@")[0] || "عضو Discord");
+}

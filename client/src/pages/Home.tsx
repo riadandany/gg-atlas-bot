@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient, type User } from "@supabase/supabase-js";
-import { ArrowDown, ArrowUpLeft, Bot, Check, ChevronDown, ChevronLeft, Command, Cpu, Gauge, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { ArrowDown, ArrowUpLeft, Bot, ChevronDown, ChevronLeft, Command, Gauge, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { themeConfig } from "@/config/themeConfig";
 import { initCloud, type CloudController } from "@/lib/kin/cloud";
 import { initCursor, type CursorController } from "@/lib/kin/cursor";
@@ -105,6 +105,8 @@ export default function Home() {
       const hashParams = new URLSearchParams(url.hash.replace(/^#/, ""));
       const callbackError = url.searchParams.get("error_description") || url.searchParams.get("error") || hashParams.get("error_description") || hashParams.get("error");
       const code = url.searchParams.get("code");
+      const requestedNext = url.searchParams.get("next") || "/";
+      const nextPath = requestedNext.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/";
       const hadCallback = Boolean(callbackError || code);
       let callbackUrl = "";
       try {
@@ -132,6 +134,10 @@ export default function Home() {
           const { error } = await client.auth.exchangeCodeForSession(code);
           if (error) throw error;
           history.replaceState(null, "", `${url.pathname}${url.hash}`);
+          if (nextPath !== "/") {
+            location.replace(nextPath);
+            return;
+          }
           if (live) setNotice({ kind: "success", text: "تم ربط حساب Discord بنجاح. يمكنك الآن استخدام قائمة حسابك." });
         }
         const { data, error } = await client.auth.getSession();
@@ -166,14 +172,15 @@ export default function Home() {
     return () => { mounted = false; cursor?.destroy(); scroll.destroy(); cloud.dispose(); delete window.__site; };
   }, []);
 
-  const login = async () => {
+  const login = async (returnTo = "/") => {
     if (!supabase) {
       setNotice({ kind: "error", text: "إعداد تسجيل الدخول غير متاح في هذا النشر. تحقق من SUPABASE_URL وSUPABASE_ANON_KEY في Vercel، ثم أعد النشر." });
       return;
     }
     const callbackUrl = `${supabaseUrl.replace(/\/$/, "")}/auth/v1/callback`;
     try {
-      const { error } = await supabase.auth.signInWithOAuth({ provider: "discord", options: { redirectTo: `${location.origin}/` } });
+      const target = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
+      const { error } = await supabase.auth.signInWithOAuth({ provider: "discord", options: { scopes: "identify guilds", redirectTo: `${location.origin}/?next=${encodeURIComponent(target)}` } });
       if (error) setNotice({ kind: "error", text: authMessage(error, callbackUrl) });
     } catch (error) {
       setNotice({ kind: "error", text: authMessage(error, callbackUrl) });
@@ -185,7 +192,7 @@ export default function Home() {
     const { error } = await supabase.auth.signOut();
     setAccountOpen(false);
     if (error) setNotice({ kind: "error", text: "تعذر إنهاء جلسة Discord من Supabase. أعد المحاولة، أو سجّل الخروج من إعدادات حساب Discord." });
-    else { setUser(null); setNotice({ kind: "success", text: "تم تسجيل الخروج من حساب Discord على هذا المتصفح." }); }
+    else { setUser(null); setNotice({ kind: "success", text: "تم تسجيل الخروج من جلسة ATLAS المرتبطة بحساب Discord على هذا المتصفح." }); }
   };
 
   const metadata = user?.user_metadata || {};
@@ -201,15 +208,15 @@ export default function Home() {
       </nav>
       <div className="atlas-header-actions">
         <button className="atlas-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "إغلاق القائمة" : "فتح القائمة"}>{menuOpen ? "×" : "☰"}</button>
-        {!user ? <button className="atlas-login" onClick={login}><MessageCircle size={17} /> دخول Discord</button> : <div className="atlas-account" ref={accountRef}>
+        {!user ? <button className="atlas-login" onClick={() => void login()}><MessageCircle size={17} /> دخول Discord</button> : <div className="atlas-account" ref={accountRef}>
           <button className="atlas-account-trigger" aria-haspopup="menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>
             <span className="atlas-avatar" aria-hidden="true"><UserRound size={18} />{avatarUrl && <img src={avatarUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} />}</span>
             <span className="atlas-account-name">{displayName}</span><ChevronDown size={15} />
           </button>
           {accountOpen && <div className="atlas-account-menu" role="menu">
             <div className="atlas-account-summary"><b>{displayName}</b><small>{user.email || "حساب Discord متصل"}</small></div>
-            <button className="atlas-dashboard-locked" role="menuitem" disabled title="لوحة التحكم العامة قيد التطوير"><LayoutDashboard size={16} /><span>لوحة التحكم</span><small>قريباً</small><LockKeyhole size={14} /></button>
-            <button className="atlas-account-logout" role="menuitem" onClick={() => void logout()}><LogOut size={16} />تسجيل الخروج</button>
+            <a className="atlas-dashboard-link" role="menuitem" href="/dashboard" onClick={() => setAccountOpen(false)}><LayoutDashboard size={16} /><span>لوحة التحكم</span><ChevronLeft size={15} /></a>
+            <button className="atlas-account-logout" role="menuitem" onClick={() => void logout()}><LogOut size={16} />تسجيل الخروج من ATLAS</button>
           </div>}
         </div>}
       </div>
@@ -225,10 +232,9 @@ export default function Home() {
           <p className="atlas-description">{s.body}</p>
           <div className="atlas-actions">
             <a className="atlas-primary" href={s.link} target="_blank" rel="noreferrer">{s.button}<ChevronLeft size={18} /></a>
-            {i === 0 ? user ? <button className="atlas-primary atlas-login-hero is-connected" onClick={() => setAccountOpen(true)}><Check size={17} /> حساب Discord متصل</button> : <button className="atlas-primary atlas-login-hero" onClick={login}><MessageCircle size={17} /> تسجيل الدخول عبر Discord</button> : <a className="atlas-secondary" href="#features">اكتشف ATLAS <ArrowUpLeft size={16} /></a>}
+            {i === 0 ? user ? <a className="atlas-primary atlas-login-hero is-connected" href="/dashboard"><LayoutDashboard size={17} /> لوحة التحكم</a> : <button className="atlas-primary atlas-login-hero" onClick={() => void login()}><MessageCircle size={17} /> تسجيل الدخول عبر Discord</button> : <a className="atlas-secondary" href="#features">اكتشف ATLAS <ArrowUpLeft size={16} /></a>}
           </div>
           {i === 0 && <div className="atlas-mini-row"><span><ShieldCheck size={14} /> تجربة عربية</span><span><LockKeyhole size={14} /> مجتمعك أولاً</span></div>}
-          {i === 3 && <p className="atlas-dev-label"><Cpu size={15} /> لوحة التحكم العامة <b>قيد التطوير</b></p>}
         </div>
         <div className="atlas-scroll-cue">اسحب للاستكشاف <ArrowDown size={15} /></div>
         <span className="atlas-index">0{i + 1}<i> / 04</i></span>
