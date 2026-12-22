@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUpLeft, Bot, Check, ChevronLeft, Command, Cpu, Gauge, LockKeyhole, MessageCircle, ShieldCheck, Sparkles } from "lucide-react";
-import { createRoot } from "react-dom/client";
+import { useEffect, useRef, useState } from "react";
+import { createClient, type User } from "@supabase/supabase-js";
+import { ArrowDown, ArrowUpLeft, Bot, Check, ChevronDown, ChevronLeft, Command, Cpu, Gauge, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { themeConfig } from "@/config/themeConfig";
 import { initCloud, type CloudController } from "@/lib/kin/cloud";
 import { initCursor, type CursorController } from "@/lib/kin/cursor";
 import { initScroll } from "@/lib/kin/scroll";
-import AtlasAdmin from "./AtlasAdmin";
 import "@/styles/atlas.css";
 
 const botInvite = "https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot";
@@ -15,6 +14,33 @@ const chapters = [
   { id: "community", tag: "تفاعل ودعم", title: "مساحةٌ أدفأ\nلأعضاء مجتمعك.", body: "نظام تذاكر خاصة مع استلام فريق الدعم وحفظ سجل المحادثة، إلى جانب الاقتراحات والشكاوى والسحوبات ونظام المستويات والترتيب.", bg: "/media/atlas/scene-03-bg.webp", mid: "/media/atlas/scene-03-mid.webp", near: null, badge: "تذاكر · اقتراحات · سحوبات · مستويات", button: "ابدأ مع ATLAS", link: botInvite, screen: "agents" },
   { id: "invite", tag: "إعداد يناسب سيرفرك", title: "إعداداتك،\nبطريقتك.", body: "اضبط الترحيب وقنوات السجلات والاقتراحات، وفعّل الاقتصاد أو المستويات والسحوبات عند الحاجة. تتوفر أيضاً نسخ احتياطية لإعدادات السيرفر.", bg: "/media/atlas/scene-04-bg.webp", mid: "/media/atlas/scene-04-mid.webp", near: null, badge: "ترحيب وسجلات · اقتصاد اختياري · نسخ إعدادات", button: "أضف ATLAS الآن", link: botInvite, screen: "final" },
 ];
+
+type Notice = { kind: "success" | "error"; text: string };
+
+function authMessage(reason: unknown, callbackUrl?: string) {
+  const text = reason instanceof Error ? reason.message : String(reason || "");
+  const normalized = text.toLowerCase();
+  const callback = callbackUrl || "رابط مشروع Supabase";
+  if (/invalid oauth2 redirect_uri|redirect_uri/.test(normalized)) {
+    return `رفض Discord عنوان العودة. في Discord Developer Portal ← OAuth2 ← General ← Redirects أضف عنوان Supabase هذا حرفياً: ${callback}`;
+  }
+  if (/redirect_to|redirect url|not allowed|allow.?list/.test(normalized)) {
+    return "رفض Supabase عنوان موقع Vercel بعد التفويض. أضف رابط نطاق Vercel كاملاً إلى Authentication ← URL Configuration ← Redirect URLs، ثم أعد المحاولة.";
+  }
+  if (/unsupported provider|provider.*not enabled|provider.*disabled/.test(normalized)) {
+    return "تسجيل Discord غير مفعّل في مشروع Supabase الذي يستخدمه هذا النشر. راجع Authentication ← Providers ← Discord، وتأكد من Client ID وClient Secret.";
+  }
+  if (/access_denied|user denied|cancelled|canceled/.test(normalized)) {
+    return "أُلغيت عملية تسجيل الدخول قبل إكمال تفويض Discord. يمكنك المحاولة مجدداً متى رغبت.";
+  }
+  if (/invalid grant|code verifier|pkce|exchange.*code/.test(normalized)) {
+    return "عاد التفويض من Discord لكن تعذّر استبدال رمز الدخول. أعد المحاولة من نفس نطاق Vercel، وتأكد من عدم فتح رابط العودة في متصفح أو نطاق مختلف.";
+  }
+  if (/failed to fetch|network|load failed|fetch failed/.test(normalized)) {
+    return "تعذّر الوصول إلى خدمة تسجيل الدخول. تحقق من اتصال الإنترنت ومن متغيري SUPABASE_URL وSUPABASE_ANON_KEY في إعدادات Vercel، ثم أعد النشر.";
+  }
+  return "لم يكتمل تسجيل الدخول عبر Discord. تحقق من متغيري SUPABASE_URL وSUPABASE_ANON_KEY في Vercel، ومن عناوين Redirect URLs في Supabase، ثم أعد المحاولة.";
+}
 
 function AtlasLayers() {
   useEffect(() => {
@@ -38,7 +64,7 @@ function AtlasLayers() {
         scene.querySelectorAll<HTMLElement>("[data-depth]").forEach((layer) => {
           const depth = Number(layer.dataset.depth || 1);
           const move = reduced ? 0 : (local - 0.5) * depth * -44;
-          const pointer = (layer as HTMLElement).dataset.pointer === "near" && !coarse && !reduced ? (window.__atlasPointer ?? 0) * 14 : 0;
+          const pointer = layer.dataset.pointer === "near" && !coarse && !reduced ? (window.__atlasPointer ?? 0) * 14 : 0;
           layer.style.transform = `translate3d(0,${move + pointer}px,0) scale(${scale + depth * 0.035})`;
         });
       });
@@ -47,8 +73,7 @@ function AtlasLayers() {
     update();
     addEventListener("scroll", schedule, { passive: true });
     addEventListener("resize", schedule);
-    let pointer = 0;
-    const onPointer = (event: PointerEvent) => { if (!coarse && !reduced) { pointer = (event.clientY / innerHeight - 0.5); window.__atlasPointer = pointer; schedule(); } };
+    const onPointer = (event: PointerEvent) => { if (!coarse && !reduced) { window.__atlasPointer = event.clientY / innerHeight - 0.5; schedule(); } };
     addEventListener("pointermove", onPointer, { passive: true });
     return () => { cancelAnimationFrame(raf); removeEventListener("scroll", schedule); removeEventListener("resize", schedule); removeEventListener("pointermove", onPointer); };
   }, []);
@@ -64,10 +89,70 @@ declare global { interface Window { __atlasPointer?: number; __site?: { cloud: C
 
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [loginMessage, setLoginMessage] = useState("");
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
   const [supabase, setSupabase] = useState<any>(null);
-  useEffect(() => { let live=true; (async()=>{try {const config=await fetch("/api/atlas/public-config").then(r=>r.ok?r.json():null); if(!config||!live)return; const {createClient}=await import("@supabase/supabase-js"); const client=createClient(config.url,config.anonKey); if(live)setSupabase(client); const url=new URL(location.href); if(url.searchParams.has("code")){await client.auth.exchangeCodeForSession(url.href); history.replaceState(null,"","/"); setLoginMessage("تم تسجيل الدخول عبر Discord بنجاح.");}}catch{if(live&&new URLSearchParams(location.search).has("code"))setLoginMessage("لم يكتمل تسجيل الدخول. تحقق من Redirect URLs وإعداد Discord OAuth.");}})();return()=>{live=false}},[]);
+  const [supabaseUrl, setSupabaseUrl] = useState("");
+  const [user, setUser] = useState<User | null>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let live = true;
+    let unsubscribe: (() => void) | undefined;
+    (async () => {
+      const url = new URL(location.href);
+      const hashParams = new URLSearchParams(url.hash.replace(/^#/, ""));
+      const callbackError = url.searchParams.get("error_description") || url.searchParams.get("error") || hashParams.get("error_description") || hashParams.get("error");
+      const code = url.searchParams.get("code");
+      const hadCallback = Boolean(callbackError || code);
+      let callbackUrl = "";
+      try {
+        const response = await fetch("/api/atlas/public-config", { cache: "no-store" });
+        if (!response.ok) {
+          if (response.status === 503) throw new Error("متغيرات Supabase العامة غير مهيأة");
+          throw new Error(`إعداد Supabase غير متاح (HTTP ${response.status})`);
+        }
+        const config = await response.json();
+        if (!config?.url || !config?.anonKey) throw new Error("إعدادات Supabase ناقصة");
+        callbackUrl = `${String(config.url).replace(/\/$/, "")}/auth/v1/callback`;
+        if (callbackError) {
+          history.replaceState(null, "", `${url.pathname}${url.hash.startsWith("#") && !hashParams.has("error") ? url.hash : ""}`);
+          if (live) setNotice({ kind: "error", text: authMessage(callbackError, callbackUrl) });
+        }
+        const client = createClient(config.url, config.anonKey, { auth: { detectSessionInUrl: false } });
+        if (!live) return;
+        setSupabase(client);
+        setSupabaseUrl(String(config.url));
+        const { data: authListener } = client.auth.onAuthStateChange((_event, session) => {
+          if (live) setUser(session?.user ?? null);
+        });
+        unsubscribe = () => authListener.subscription.unsubscribe();
+        if (code) {
+          const { error } = await client.auth.exchangeCodeForSession(code);
+          if (error) throw error;
+          history.replaceState(null, "", `${url.pathname}${url.hash}`);
+          if (live) setNotice({ kind: "success", text: "تم ربط حساب Discord بنجاح. يمكنك الآن استخدام قائمة حسابك." });
+        }
+        const { data, error } = await client.auth.getSession();
+        if (error) throw error;
+        if (live) setUser(data.session?.user ?? null);
+      } catch (error) {
+        if (live && hadCallback) setNotice({ kind: "error", text: authMessage(callbackError || error, callbackUrl) });
+      }
+    })();
+    return () => { live = false; unsubscribe?.(); };
+  }, []);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    const closeOutside = (event: PointerEvent) => { if (!accountRef.current?.contains(event.target as Node)) setAccountOpen(false); };
+    const closeEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setAccountOpen(false); };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeEscape);
+    return () => { document.removeEventListener("pointerdown", closeOutside); document.removeEventListener("keydown", closeEscape); };
+  }, [accountOpen]);
+
   useEffect(() => {
     document.documentElement.lang = "ar"; document.documentElement.dir = "rtl"; document.title = "ATLAS — عالم أكثر تنظيمًا";
     const stage = document.querySelector<HTMLElement>("[data-stage]");
@@ -80,14 +165,33 @@ export default function Home() {
     window.__site = { cloud };
     return () => { mounted = false; cursor?.destroy(); scroll.destroy(); cloud.dispose(); delete window.__site; };
   }, []);
+
   const login = async () => {
-    setLoginMessage("جاري بدء تسجيل الدخول عبر Discord…");
+    if (!supabase) {
+      setNotice({ kind: "error", text: "إعداد تسجيل الدخول غير متاح في هذا النشر. تحقق من SUPABASE_URL وSUPABASE_ANON_KEY في Vercel، ثم أعد النشر." });
+      return;
+    }
+    const callbackUrl = `${supabaseUrl.replace(/\/$/, "")}/auth/v1/callback`;
     try {
-      if (!supabase) throw new Error("إعداد Supabase غير مكتمل بعد.");
       const { error } = await supabase.auth.signInWithOAuth({ provider: "discord", options: { redirectTo: `${location.origin}/` } });
-      if (error) throw error;
-    } catch (error) { setLoginMessage(error instanceof Error ? error.message : "تعذر بدء تسجيل الدخول. تحقق من إعداد Discord OAuth في Supabase."); }
+      if (error) setNotice({ kind: "error", text: authMessage(error, callbackUrl) });
+    } catch (error) {
+      setNotice({ kind: "error", text: authMessage(error, callbackUrl) });
+    }
   };
+
+  const logout = async () => {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    setAccountOpen(false);
+    if (error) setNotice({ kind: "error", text: "تعذر إنهاء جلسة Discord من Supabase. أعد المحاولة، أو سجّل الخروج من إعدادات حساب Discord." });
+    else { setUser(null); setNotice({ kind: "success", text: "تم تسجيل الخروج من حساب Discord على هذا المتصفح." }); }
+  };
+
+  const metadata = user?.user_metadata || {};
+  const displayName = String(metadata.full_name || metadata.name || user?.email?.split("@")[0] || "عضو Discord");
+  const avatarUrl = String(metadata.avatar_url || metadata.picture || "");
+
   return <>
     <AtlasLayers />
     <header className="atlas-header" data-header>
@@ -95,9 +199,22 @@ export default function Home() {
       <nav className={menuOpen ? "atlas-nav is-open" : "atlas-nav"} aria-label="التنقل الرئيسي">
         <a href="#features" onClick={() => setMenuOpen(false)}>المزايا</a><a href="#community" onClick={() => setMenuOpen(false)}>المجتمع</a><a href="#invite" onClick={() => setMenuOpen(false)}>ابدأ الآن</a>
       </nav>
-      <div className="atlas-header-actions"><button className="atlas-login" onClick={login}><MessageCircle size={17} /> دخول Discord</button><button className="atlas-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "إغلاق القائمة" : "فتح القائمة"}>{menuOpen ? "×" : "☰"}</button></div>
+      <div className="atlas-header-actions">
+        <button className="atlas-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "إغلاق القائمة" : "فتح القائمة"}>{menuOpen ? "×" : "☰"}</button>
+        {!user ? <button className="atlas-login" onClick={login}><MessageCircle size={17} /> دخول Discord</button> : <div className="atlas-account" ref={accountRef}>
+          <button className="atlas-account-trigger" aria-haspopup="menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>
+            <span className="atlas-avatar" aria-hidden="true"><UserRound size={18} />{avatarUrl && <img src={avatarUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} />}</span>
+            <span className="atlas-account-name">{displayName}</span><ChevronDown size={15} />
+          </button>
+          {accountOpen && <div className="atlas-account-menu" role="menu">
+            <div className="atlas-account-summary"><b>{displayName}</b><small>{user.email || "حساب Discord متصل"}</small></div>
+            <button className="atlas-dashboard-locked" role="menuitem" disabled title="لوحة التحكم العامة قيد التطوير"><LayoutDashboard size={16} /><span>لوحة التحكم</span><small>قريباً</small><LockKeyhole size={14} /></button>
+            <button className="atlas-account-logout" role="menuitem" onClick={() => void logout()}><LogOut size={16} />تسجيل الخروج</button>
+          </div>}
+        </div>}
+      </div>
     </header>
-    {loginMessage && <div className="atlas-toast" role="status" onClick={() => setLoginMessage("")}>{loginMessage}<button aria-label="إغلاق">×</button></div>}
+    {notice && <div className={`atlas-toast atlas-toast--${notice.kind}`} role="status"><span>{notice.text}</span><button aria-label="إغلاق" onClick={() => setNotice(null)}>×</button></div>}
     <main className="atlas-main" id="top">
       {chapters.map((s, i) => <section className={`atlas-chapter atlas-chapter--${i + 1}`} key={s.id} id={s.id} data-screen={s.screen}>
         <div className="atlas-copy" data-reveal>
@@ -106,7 +223,10 @@ export default function Home() {
           <p className="atlas-badge"><Sparkles size={14} />{s.badge}</p>
           <h1>{s.title.split("\n").map((line) => <span key={line}>{line}</span>)}</h1>
           <p className="atlas-description">{s.body}</p>
-          <div className="atlas-actions"><a className="atlas-primary" href={s.link} target="_blank" rel="noreferrer">{s.button}<ChevronLeft size={18} /></a><a className="atlas-secondary" href="#features">اكتشف ATLAS <ArrowUpLeft size={16} /></a></div>
+          <div className="atlas-actions">
+            <a className="atlas-primary" href={s.link} target="_blank" rel="noreferrer">{s.button}<ChevronLeft size={18} /></a>
+            {i === 0 ? user ? <button className="atlas-primary atlas-login-hero is-connected" onClick={() => setAccountOpen(true)}><Check size={17} /> حساب Discord متصل</button> : <button className="atlas-primary atlas-login-hero" onClick={login}><MessageCircle size={17} /> تسجيل الدخول عبر Discord</button> : <a className="atlas-secondary" href="#features">اكتشف ATLAS <ArrowUpLeft size={16} /></a>}
+          </div>
           {i === 0 && <div className="atlas-mini-row"><span><ShieldCheck size={14} /> تجربة عربية</span><span><LockKeyhole size={14} /> مجتمعك أولاً</span></div>}
           {i === 3 && <p className="atlas-dev-label"><Cpu size={15} /> لوحة التحكم العامة <b>قيد التطوير</b></p>}
         </div>
@@ -114,7 +234,7 @@ export default function Home() {
         <span className="atlas-index">0{i + 1}<i> / 04</i></span>
       </section>)}
       <section className="atlas-feature-band" id="features-band"><div><img className="atlas-banner-asset" src="/media/atlas/banner.png" alt="ATLAS Bot — شعار وهوية العلامة"/><span>01 — مجتمع ديسكورد</span><h2>أدوات يومية، من الإشراف إلى التفاعل.</h2><p>من الإشراف والتذاكر إلى المستويات والاقتصاد الاختياري؛ اختر ما يلائم سيرفرك.</p></div><div className="atlas-feature-icons"><div><Bot /><b>مصمم لـ Discord</b><small>إضافة مباشرة للسيرفر</small></div><div><Gauge /><b>حماية وإشراف</b><small>إعدادات وتنبيهات للسيرفر</small></div><div><Command /><b>تفاعل مستمر</b><small>اقتراحات وسحوبات ومستويات</small></div></div></section>
-      <footer className="atlas-footer"><a href="#top" className="atlas-brand"><img src="/media/atlas/logo.png" alt="" /><span>ATLAS</span><small>BOT</small></a><span>صُمّم لمجتمعاتٍ تتقدّم.</span><a href={botInvite} target="_blank" rel="noreferrer">إضافة البوت <ChevronLeft size={16} /></a></footer>
+      <footer className="atlas-footer"><a href="#top" className="atlas-brand"><img src="/media/atlas/logo.png" alt=""/><span>ATLAS</span><small>BOT</small></a><span>أدوات عملية لإدارة مجتمعات Discord.</span><a href={botInvite} target="_blank" rel="noreferrer">إضافة البوت <ChevronLeft size={16} /></a></footer>
     </main>
     <div className="stage" data-stage aria-hidden="true"><div className="stage__fallback" /></div>
     {webglFallback && <div className="atlas-webgl-note" aria-live="polite">المشهد التفاعلي غير متاح على هذا الجهاز؛ تبقى الصفحة كاملة قابلة للاستخدام.</div>}

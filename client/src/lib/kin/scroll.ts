@@ -87,7 +87,9 @@ export function initScroll(targets: {
       const side = smooth(0.3, 0.7, u);
       const scatter = smooth(0, 0.4, u) * (1 - smooth(0.6, 1, u));
       const centre: CloudPose = {
-        x: 0,
+        // On desktop the hero copy occupies the left column; offset the initial bust
+        // to the right, then let the existing chapter choreography move it across.
+        x: window.matchMedia("(min-width: 1100px)").matches ? 0.3 * MIRROR : 0,
         y: heroY - CENTER_DROP * inOS * (1 - outOS),
         scale: 1,
         yaw: 0,

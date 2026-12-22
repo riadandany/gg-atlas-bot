@@ -80,6 +80,21 @@ create policy "ATLAS active features read" on public.features for select to anon
 -- Trusted server routes validate signed admin sessions, then use server-only service_role.
 -- No public INSERT/UPDATE/DELETE policies are created.
 
+-- Explicit grants are required for PostgREST; RLS remains the row-level boundary.
+grant usage on schema public to anon, authenticated, service_role;
+grant select on table public.site_settings, public.features to anon, authenticated;
+grant select, insert, update, delete
+  on table public.site_settings, public.features, public.admin_users, public.audit_logs
+  to service_role;
+do $$
+declare audit_sequence text;
+begin
+  audit_sequence := pg_get_serial_sequence('public.audit_logs', 'id');
+  if audit_sequence is not null then
+    execute format('grant usage, select on sequence %s to service_role', audit_sequence::regclass);
+  end if;
+end $$;
+
 insert into public.site_settings(key,value,is_public) values
  ('brand_name',to_jsonb('ATLAS'::text),true),
  ('brand_description',to_jsonb('ATLAS Bot — رفيق سيرفرك الذكي.'::text),true),

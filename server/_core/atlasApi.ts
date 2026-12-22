@@ -27,6 +27,33 @@ type Admin = {
 const base = () => (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const service = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
+class SupabaseRestError extends Error {
+  constructor(readonly status: number, readonly code: string) {
+    super(`Supabase REST request failed (${status}${code ? ` ${code}` : ""})`);
+    this.name = "SupabaseRestError";
+  }
+}
+
+function adminLoginFailure(error: unknown) {
+  const dbError = error instanceof SupabaseRestError ? error : null;
+  if (dbError?.code === "42501" || dbError?.status === 403) {
+    return { status: 503, code: "database_permissions", error: "اتصل الخادم بـ Supabase، لكن صلاحيات جداول ATLAS غير ممنوحة. شغّل ملف supabase/atlas_api_grants_fix.sql في SQL Editor ثم أعد المحاولة." };
+  }
+  if (["42P01", "PGRST205", "PGRST204"].includes(dbError?.code || "")) {
+    return { status: 503, code: "database_schema_missing", error: "تعذر العثور على جداول أو أعمدة ATLAS المطلوبة. شغّل مخطط supabase/supabase_schema.sql في مشروع Supabase المرتبط بهذا النشر." };
+  }
+  if (dbError?.code === "42703") {
+    return { status: 503, code: "database_schema_outdated", error: "بنية جداول ATLAS قديمة أو ينقصها عمود مطلوب. أعد تشغيل مخطط supabase/supabase_schema.sql ثم أعد المحاولة." };
+  }
+  if (dbError?.status === 401 || dbError?.code === "PGRST301") {
+    return { status: 503, code: "service_key_rejected", error: "رفض Supabase المفتاح الخادمي. تحقق من SUPABASE_URL وSUPABASE_SERVICE_ROLE_KEY في بيئة Vercel الحالية ثم أعد النشر." };
+  }
+  if (error instanceof TypeError) {
+    return { status: 503, code: "supabase_unreachable", error: "تعذر الوصول إلى Supabase. تحقق من SUPABASE_URL واتصال مشروع Supabase، ثم أعد المحاولة." };
+  }
+  return { status: 503, code: "admin_login_unavailable", error: "تعذر إكمال تسجيل الدخول إلى لوحة الإدارة. راجع سجل Vercel Functions للطلب الأخير، وتأكد من إعداد متغيرات Supabase الخادمية." };
+}
+
 function scrypt(password: string, salt: Buffer, length: number, options: { N: number; r: number; p: number }) {
   return new Promise<Buffer>((resolve, reject) => {
     scryptCallback(password, salt, length, options, (error, key) => {
@@ -52,7 +79,11 @@ async function db(path: string, init: RequestInit = {}) {
   headers.set("Content-Type", "application/json");
   const response = await fetch(`${base()}/rest/v1/${path}`, { ...init, headers });
   const text = await response.text();
-  if (!response.ok) throw new Error(`Supabase ${response.status}: ${text.slice(0, 300)}`);
+  if (!response.ok) {
+    let code = "";
+    try { code = String(JSON.parse(text)?.code || ""); } catch { /* response was not JSON */ }
+    throw new SupabaseRestError(response.status, code);
+  }
   return text ? JSON.parse(text) : null;
 }
 
@@ -209,8 +240,11 @@ export function registerAtlasApi(app: Express) {
     }
     try {
       let users = await db("admin_users?select=*&order=created_at.asc");
-      if (!users.length && process.env.ADMIN_BOOTSTRAP_USERNAME && process.env.ADMIN_BOOTSTRAP_PASSWORD) {
-        const passwordHash = await hashPassword(process.env.ADMIN_BOOTSTRAP_PASSWORD);
+      if (!users.length && (!process.env.ADMIN_BOOTSTRAP_USERNAME || !process.env.ADMIN_BOOTSTRAP_PASSWORD)) {
+        return res.status(503).json({ code: "bootstrap_missing", error: "لم يُنشأ حساب المالك بعد. أضف ADMIN_BOOTSTRAP_USERNAME وADMIN_BOOTSTRAP_PASSWORD في Vercel، ثم أعد النشر." });
+      }
+      if (!users.length) {
+        const passwordHash = await hashPassword(process.env.ADMIN_BOOTSTRAP_PASSWORD!);
         users = await db("admin_users", {
           method: "POST",
           headers: { Prefer: "return=representation" },
@@ -227,7 +261,7 @@ export function registerAtlasApi(app: Express) {
       const admin = (users || []).find((user: Admin) => user.username === username) as Admin | undefined;
       if (!admin?.is_active || !await verifyPassword(password, admin.password_hash)) {
         loginBuckets.set(ip, { count: (bucket?.count || 0) + 1, startedAt: bucket?.startedAt || now });
-        return res.status(401).json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" });
+        return res.status(401).json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة. تنشئ متغيرات ADMIN_BOOTSTRAP_* أول حساب مالك فقط؛ تغييرها لا يغيّر كلمة مرور حساب موجود." });
       }
       loginBuckets.delete(ip);
       await db(`admin_users?id=eq.${encodeURIComponent(admin.id)}`, {
@@ -245,8 +279,10 @@ export function registerAtlasApi(app: Express) {
           mustChangePassword: admin.must_change_password,
         },
       });
-    } catch {
-      return res.status(503).json({ error: "تعذر تسجيل الدخول. تأكد من تشغيل مخطط Supabase مرة واحدة." });
+    } catch (error) {
+      const failure = adminLoginFailure(error);
+      console.error("[ATLAS] admin login failed", { code: failure.code, status: error instanceof SupabaseRestError ? error.status : undefined, supabaseCode: error instanceof SupabaseRestError ? error.code : undefined });
+      return res.status(failure.status).json({ error: failure.error, code: failure.code });
     }
   });
 
