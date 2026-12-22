@@ -50,7 +50,7 @@ export async function getAtlasAuthClient() {
       if (!response.ok) throw new Error("تعذر تحميل إعدادات تسجيل الدخول. تحقق من SUPABASE_URL وSUPABASE_ANON_KEY في Vercel.");
       const config = await response.json();
       if (!config?.url || !config?.anonKey) throw new Error("إعدادات Supabase العامة غير مكتملة.");
-      return createClient(config.url, config.anonKey, { auth: { flowType: "pkce", detectSessionInUrl: false } });
+      return createClient(config.url, config.anonKey, { auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
     })().catch((error) => {
       clientPromise = null;
       throw error;
@@ -71,6 +71,26 @@ export async function beginDiscordLogin(returnTo: string) {
     },
   });
   if (error) throw error;
+}
+
+export async function atlasAccountRequest<T>(path: string, session: DiscordSession): Promise<T> {
+  if (!session.access_token) throw new AtlasApiError("انتهت جلسة دخول ATLAS؛ سجّل الدخول مجدداً.", "auth_required", 401);
+  let response: Response;
+  try { response = await fetch(path, { method: "GET", cache: "no-store", headers: { Authorization: `Bearer ${session.access_token}` } }); }
+  catch { throw new AtlasApiError("تعذر الاتصال بخدمة ATLAS. تحقق من الإنترنت ثم أعد المحاولة.", "network_error", 0); }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new AtlasApiError(typeof payload?.error === "string" ? payload.error : `تعذر تحميل بيانات الحساب (HTTP ${response.status}).`, typeof payload?.code === "string" ? payload.code : "request_failed", response.status);
+  return payload as T;
+}
+
+export async function atlasAccountMutation<T>(path: string, body: unknown, session: DiscordSession): Promise<T> {
+  if (!session.access_token) throw new AtlasApiError("انتهت جلسة دخول ATLAS؛ سجّل الدخول مجدداً.", "auth_required", 401);
+  let response: Response;
+  try { response = await fetch(path, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body) }); }
+  catch { throw new AtlasApiError("تعذر الاتصال بخدمة ATLAS. تحقق من الإنترنت ثم أعد المحاولة.", "network_error", 0); }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new AtlasApiError(typeof payload?.error === "string" ? payload.error : `تعذر إكمال العملية (HTTP ${response.status}).`, typeof payload?.code === "string" ? payload.code : "request_failed", response.status);
+  return payload as T;
 }
 
 export async function atlasDashboardRequest<T>(path: string, session: DiscordSession): Promise<T> {
@@ -98,7 +118,7 @@ export async function atlasDashboardRequest<T>(path: string, session: DiscordSes
       : code === "discord_unavailable" && upstreamStatus >= 500
         ? `خدمة السيرفرات في Discord لا تستجيب حالياً (HTTP ${upstreamStatus}). احتفظنا بآخر قائمة ناجحة؛ أعد المحاولة بعد قليل.`
       : code === "discord_reauth_required"
-      ? "انتهت صلاحية تفويض Discord. أعد ربط الحساب لعرض سيرفراتك."
+      ? "ما زالت جلسة دخول ATLAS محفوظة، لكن تصريح Discord انتهت صلاحيته. اضغط «إعادة ربط الحساب» لتجديد الوصول إلى قائمة السيرفرات؛ لن نسجّل خروجك من الموقع."
       : code === "guild_manage_required" || code === "guild_owner_required"
         ? "تتطلب إدارة السيرفر الملكية أو صلاحية Discord Administrator الفعلية؛ اسم الرتبة لا يؤثر في التحقق."
       : code === "guild_not_found"
@@ -141,7 +161,7 @@ export async function atlasDashboardMutation<T>(path: string, body: unknown, ses
   if (!response.ok) {
     const code = typeof payload?.code === "string" ? payload.code : "request_failed";
     const message = code === "discord_reauth_required"
-      ? "انتهت صلاحية تفويض Discord. أعد ربط الحساب لمتابعة العملية."
+      ? "ما زالت جلسة دخول ATLAS محفوظة، لكن تصريح Discord انتهت صلاحيته. أعد ربط Discord لمتابعة هذه العملية؛ لن نسجّل خروجك من الموقع."
       : code === "guild_manage_required" || code === "guild_owner_required"
         ? "يتطلب الاسترداد ملكية السيرفر أو صلاحية Discord Administrator الفعلية."
         : code === "invalid_code"

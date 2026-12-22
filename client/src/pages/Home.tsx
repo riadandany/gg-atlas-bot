@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { createClient, type Session, type User } from "@supabase/supabase-js";
-import { atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
+import { atlasAccountRequest, type DiscordSession } from "@/lib/atlasAuth";
 import { ArrowDown, ArrowUpLeft, Bot, ChevronDown, ChevronLeft, Command, Gauge, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, Moon, ShieldCheck, Sparkles, Sun, UserRound } from "lucide-react";
 import { themeConfig } from "@/config/themeConfig";
 import type { CloudController } from "@/lib/kin/cloud";
@@ -150,7 +150,7 @@ export default function Home() {
           history.replaceState(null, "", `${url.pathname}${url.hash.startsWith("#") && !hashParams.has("error") ? url.hash : ""}`);
           if (live) setNotice({ kind: "error", text: authMessage(callbackError, callbackUrl) });
         }
-        const client = createClient(config.url, config.anonKey, { auth: { flowType: "pkce", detectSessionInUrl: false } });
+        const client = createClient(config.url, config.anonKey, { auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
         if (!live) return;
         setSupabase(client);
         setSupabaseUrl(String(config.url));
@@ -183,7 +183,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!discordSession?.access_token || !discordSession.provider_token) return;
-    void atlasDashboardRequest("/api/atlas/dashboard/profile", discordSession).catch(() => {});
+    void atlasAccountRequest("/api/atlas/dashboard/profile", discordSession).catch(() => {});
   }, [discordSession?.access_token, discordSession?.provider_token]);
 
   useEffect(() => {

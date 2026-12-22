@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "rea
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowRight, BadgeCheck, Bell, Bot, ChevronLeft, CircleAlert, Crown, ExternalLink, LayoutDashboard, LoaderCircle, LogOut, MessageCircle, RefreshCw, Shield, Users } from "lucide-react";
 import { Link, useParams } from "wouter";
-import { applySavedAtlasTheme, atlasDashboardMutation, atlasDashboardRequest, atlasGuildInviteUrl, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
+import { applySavedAtlasTheme, atlasAccountMutation, atlasAccountRequest, atlasDashboardMutation, atlasDashboardRequest, atlasGuildInviteUrl, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
 import { readAtlasGuildCache, writeAtlasGuildCache } from "@/lib/atlasGuildCache";
 import "@/styles/dashboard.css";
 
@@ -13,9 +13,9 @@ type AuthState = {
   error: string;
 };
 
-type SubscriptionPlan = { plan_key: string; name: string; price_cents: number; currency: string; billing_interval: string; is_active: boolean; scope?:string };
 type EntitlementPlan={plan_key:string;name:string;page_entitlements:string[];feature_entitlements:string[]};type PosterSubscription={active:boolean;plan:EntitlementPlan|null;active_post_count:number;posts?:Array<{id?:string;title?:string;url?:string;created_at?:string}>};
-type RedemptionResult = { plan_key: string; guild_id: string; starts_at: string; ends_at: string };
+type RedemptionResult = { plan_key: string; starts_at: string; ends_at: string };
+type AccountSubscription = EntitlementPlan & { status: string; starts_at: string | null; ends_at: string | null };
 
 function useAtlasSession(): AuthState {
   const [client, setClient] = useState<SupabaseClient | null>(null);
@@ -125,7 +125,7 @@ export function Dashboard() {
   const [reconnectRequired, setReconnectRequired] = useState(false);
   const [filter, setFilter] = useState("all");
   const [reloadKey, setReloadKey] = useState(0);
-  const [poster,setPoster]=useState<PosterSubscription|null>(null);const [posterError,setPosterError]=useState("");const [banReason,setBanReason]=useState<string|null>(null);
+  const [poster,setPoster]=useState<PosterSubscription|null>(null);const [posterError,setPosterError]=useState("");const [accountPlan,setAccountPlan]=useState<AccountSubscription|null>(null);const [planError,setPlanError]=useState("");const [banReason,setBanReason]=useState<string|null>(null);
   const [guildsOwner, setGuildsOwner] = useState("");
   const [usingCachedList, setUsingCachedList] = useState(false);
   const [lastGuildSyncAt, setLastGuildSyncAt] = useState<number | null>(null);
@@ -167,8 +167,9 @@ export function Dashboard() {
     setReconnectRequired(false);
     setPosterError("");
     setPoster(null);
-    void atlasDashboardRequest("/api/atlas/dashboard/profile",auth.session).catch((cause:any)=>{if(alive&&(cause?.code==="account_banned"||/حظر|إيقاف هذا الحساب/.test(String(cause?.message||""))))setBanReason(String(cause?.message||"تم إيقاف هذا الحساب عن استخدام ATLAS."))});
-    void atlasDashboardRequest<PosterSubscription>("/api/atlas/dashboard/subscription",auth.session).then(x=>{if(alive)setPoster(x)}).catch(e=>{if(alive)setPosterError(e instanceof Error?e.message:"تعذر تحميل حالة Poster")});
+    void atlasAccountRequest("/api/atlas/dashboard/profile",auth.session).catch((cause:any)=>{if(alive&&(cause?.code==="account_banned"||/حظر|إيقاف هذا الحساب/.test(String(cause?.message||""))))setBanReason(String(cause?.message||"تم إيقاف هذا الحساب عن استخدام ATLAS."))});
+    void atlasDashboardRequest<PosterSubscription>("/api/atlas/dashboard/poster",auth.session).then(x=>{if(alive)setPoster(x)}).catch(e=>{if(alive)setPosterError(e instanceof Error?e.message:"تعذر تحميل حالة Poster")});
+    void atlasAccountRequest<AccountSubscription>("/api/atlas/dashboard/subscription",auth.session).then(x=>{if(alive)setAccountPlan(x)}).catch(e=>{if(alive)setPlanError(e instanceof Error?e.message:"تعذر تحميل خطة الحساب")});
     void atlasDashboardRequest<GuildSummary[]>("/api/atlas/dashboard/guilds", auth.session)
       .then((result) => {
         if (!alive || requestId !== latestGuildRequest.current) return;
@@ -197,6 +198,7 @@ export function Dashboard() {
     {reconnect && <ReconnectNotice error={error} onReconnect={login}/>}
     {error && !reconnect && <div className="dashboard-alert" role="alert"><CircleAlert size={19}/><div><b>{accountGuilds.length ? "تعذر تحديث قائمة Discord" : "تعذر تحميل سيرفرات Discord"}</b><p>{error}{accountGuilds.length && lastGuildSyncAt ? ` — بقيت آخر قائمة ناجحة ظاهرة (آخر تحديث ${new Date(lastGuildSyncAt).toLocaleString("ar")}).` : ""}</p><button onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> إعادة المحاولة</button></div></div>}
     {usingCachedList && !error && lastGuildSyncAt && <div className="dashboard-alert dashboard-cache-note" role="status"><Shield size={18}/><div><b>قائمة محفوظة لهذا الحساب</b><p>نعرض آخر قائمة ناجحة من {new Date(lastGuildSyncAt).toLocaleString("ar")}. يتم التحقق مجدداً من Discord قبل فتح لوحة أي سيرفر.</p></div></div>}
+    <section className="poster-status-card"><div><small>اشتراك الحساب · يطبّق على جميع سيرفراتك</small><h2>{accountPlan?.name || "Free"}</h2><p>{accountPlan?.status === "active" && accountPlan.ends_at ? `نشط حتى ${new Date(accountPlan.ends_at).toLocaleDateString("ar")}` : "الخطة المجانية الافتراضية لحسابك."}</p>{planError&&<p role="status">تعذر التحقق من الخطة الآن: {planError}</p>}<Link href="/subscriptions">عرض الخطط</Link> · <Link href="/redeem">استرداد كود</Link></div></section>
     <section className="poster-status-card"><div><small>Poster · حساب Discord</small><h2>{poster?.active?"Active":"لا يوجد منشور نشط"}</h2><p>هذا الاستحقاق user-scoped (مرتبط بحساب Discord)، وليس بخطة سيرفر.</p>{poster?.plan&&<p>الخطة: {poster.plan.name} · المنشورات النشطة: {poster.active_post_count}</p>}</div>{posterError&&<p role="status">حالة Poster غير متاحة: {posterError}{/(ترحيل|هجرة|migration|schema)/i.test(posterError) && " — قد يلزم مراجعة ترحيل قاعدة البيانات إذا كان إعداد Poster غير موجود."}</p>}{poster?.posts?.map((post,i)=><p key={post.id||i}>{post.title||"منشور Poster"} {post.url&&<a href={post.url} target="_blank" rel="noreferrer">فتح المنشور</a>}</p>)}</section>
     <section className="guild-overview">
       <div className="guild-overview-item"><span><Bot size={17}/></span><div><b>{accountGuilds.length}</b><small>كل السيرفرات</small></div></div>
@@ -215,8 +217,7 @@ export function GuildDashboard() {
   const [guild, setGuild] = useState<GuildSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
-  const [purchaseNotice, setPurchaseNotice] = useState("");const [entitlement,setEntitlement]=useState<EntitlementPlan|null>(null);const [entitlementError,setEntitlementError]=useState("");
+  const [entitlement,setEntitlement]=useState<EntitlementPlan|null>(null);const [entitlementError,setEntitlementError]=useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -239,15 +240,6 @@ export function GuildDashboard() {
     return () => { alive = false; };
   }, [guildId, auth.session?.access_token, auth.session?.provider_token, reloadKey]);
 
-  useEffect(() => {
-    let alive = true;
-    void fetch("/api/atlas/public/plans", { cache: "no-store" })
-      .then((response) => response.ok ? response.json() : Promise.reject(new Error("plans unavailable")))
-      .then((result: SubscriptionPlan[]) => { if (alive && Array.isArray(result)) setPlans(result); })
-      .catch(() => { if (alive) setPlans([]); });
-    return () => { alive = false; };
-  }, []);
-
   const login = () => { void beginDiscordLogin(`/dashboard/servers/${encodeURIComponent(guildId)}`).catch((cause) => setError(cause instanceof Error ? cause.message : "تعذر بدء تسجيل الدخول.")); };
   if (auth.loading || !auth.session) return <AuthRequired loading={auth.loading} error={auth.error} onLogin={login}/>;
   if (loading) return <DashboardFrame session={auth.session} client={auth.client} active="servers"><div className="dashboard-loading page-loading"><LoaderCircle className="spin" size={24}/> جارٍ التحقق من صلاحية الوصول…</div></DashboardFrame>;
@@ -256,54 +248,30 @@ export function GuildDashboard() {
     <Link className="dashboard-back" href="/dashboard"><ArrowRight size={16}/> الرجوع إلى سيرفراتي</Link>
     {error ? <section className="guild-access-denied"><span><Shield size={25}/></span><small>وصول محدود</small><h1>لا يمكن فتح لوحة هذا السيرفر</h1><p>{error}</p>{error.includes("إعادة ربط") && <button className="dashboard-button" onClick={login}><RefreshCw size={16}/> إعادة ربط Discord</button>}<a className="dashboard-button secondary" href="/dashboard">العودة إلى القائمة</a></section> : guild && <>
       <div className="dashboard-heading"><div><small>مساحة السيرفر</small><h1>{guild.name}</h1><p>تم التحقق من صلاحيتك مباشرة من Discord.</p></div><span className="guild-tag guild-tag-owner">{guild.owner ? <><Crown size={13}/> مالك السيرفر</> : <><Shield size={13}/> Administrator</>}</span></div>
-      <section className="guild-entitlements"><small>استحقاقات هذا السيرفر</small><h2>{entitlement?.name||"لا توجد خطة نشطة"}</h2>{entitlementError&&<p role="status">{entitlementError}</p>}{entitlement&&<><h3>صلاحيات الصفحات</h3><EntitlementList values={entitlement.page_entitlements}/><h3>الميزات المتاحة</h3><EntitlementList values={entitlement.feature_entitlements}/></>}<p>تعرض هذه البيانات استحقاقات السيرفر فقط؛ لا تُدمج معها مزايا Poster الخاصة بحساب المستخدم.</p></section><section className="guild-dev-card"><span className="guild-dev-icon"><Bot size={28}/></span><small>لوحة إعدادات ATLAS</small><h2>لوحة قيد التطوير</h2><p>تم تجهيز التحقق من صلاحية الوصول من Discord. إعدادات البوت وأدوات السيرفر ستظهر هنا عند اكتمال ربطها بالخلفية.</p><div><BadgeCheck size={16}/> الوصول للمالك أو لحامل صلاحية Administrator في Discord فقط.</div></section>
-      <section className="server-plans"><div className="server-plans-heading"><div><small>خطط ATLAS</small><h2>خطط السيرفر</h2><p>استحقاقات هذا السيرفر مستقلة عن Poster المرتبط بحساب Discord.</p></div><a href="/redeem">لديّ كود هدية <BadgeCheck size={15}/></a></div>
-        {purchaseNotice && <div className="purchase-notice" role="status"><CircleAlert size={17}/><span>{purchaseNotice}</span><button aria-label="إغلاق" onClick={() => setPurchaseNotice("")}>×</button></div>}
-        <div className="server-plan-grid">{plans.filter((plan) => plan.is_active && (!plan.scope || plan.scope === "guild")).map((plan) => <article className="server-plan-card" key={plan.plan_key}><h3>{plan.name}</h3><strong>{plan.price_cents === 0 ? "مجاني" : `${(plan.price_cents / 100).toFixed(2)} ${plan.currency}`}</strong><p>تواصل مع الإدارة بشأن هذه الخطة.</p></article>)}</div>
-        <p className="server-plans-footnote">مزايا Pro وPro Max لم تُفعّل في البوت بعد؛ لن نعرض أو نطبق مزايا غير مؤكدة.</p>
-      </section>
+      <section className="guild-entitlements"><small>اشتراك حسابك · يطبّق على جميع سيرفراتك</small><h2>{entitlement?.name||"Free"}</h2>{entitlementError&&<p role="status">{entitlementError}</p>}{entitlement&&<><h3>صلاحيات الصفحات</h3><EntitlementList values={entitlement.page_entitlements}/><h3>الميزات المتاحة</h3><EntitlementList values={entitlement.feature_entitlements}/></>}<p>يُدار الاشتراك على مستوى حساب ATLAS، لذلك تظهر الخطة نفسها في كل سيرفرات الحساب.</p><Link href="/subscriptions">عرض الخطط <ChevronLeft size={15}/></Link> · <Link href="/redeem">استرداد كود هدية</Link></section><section className="guild-dev-card"><span className="guild-dev-icon"><Bot size={28}/></span><small>لوحة إعدادات ATLAS</small><h2>لوحة قيد التطوير</h2><p>تم تجهيز التحقق من صلاحية الوصول من Discord. إعدادات البوت وأدوات السيرفر ستظهر هنا عند اكتمال ربطها بالخلفية.</p><div><BadgeCheck size={16}/> الوصول للمالك أو لحامل صلاحية Administrator في Discord فقط.</div></section>
     </>}
   </DashboardFrame>;
 }
 
 export function RedeemCode() {
   const auth = useAtlasSession();
-  const [guilds, setGuilds] = useState<GuildSummary[]>([]);
-  const [guildsLoading, setGuildsLoading] = useState(true);
-  const [guildError, setGuildError] = useState("");
-  const [guildId, setGuildId] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<RedemptionResult | null>(null);
-  const login = () => { void beginDiscordLogin("/redeem").catch((cause) => setGuildError(cause instanceof Error ? cause.message : "تعذر بدء تسجيل الدخول.")); };
-
-  useEffect(() => {
-    if (!auth.session) { setGuildsLoading(false); return; }
-    let alive = true;
-    setGuildsLoading(true);
-    void atlasDashboardRequest<GuildSummary[]>("/api/atlas/dashboard/guilds", auth.session)
-      .then((items) => { if (alive) { const manageable = items.filter((guild) => guild.can_manage); setGuilds(manageable); setGuildId((current) => current || manageable[0]?.id || ""); } })
-      .catch((cause) => { if (alive) setGuildError(cause instanceof Error ? cause.message : "تعذر جلب السيرفرات التي تملك صلاحية إدارتها."); })
-      .finally(() => { if (alive) setGuildsLoading(false); });
-    return () => { alive = false; };
-  }, [auth.session?.access_token, auth.session?.provider_token]);
-
   const redeem = async (event: FormEvent) => {
     event.preventDefault();
-    if (!auth.session || !guildId || !code.trim()) return;
+    if (!auth.session || !code.trim()) return;
     setBusy(true); setError(""); setResult(null);
     try {
-      const redeemed = await atlasDashboardMutation<RedemptionResult>("/api/atlas/dashboard/codes/redeem", { code: code.trim(), guild_id: guildId }, auth.session);
+      const redeemed = await atlasAccountMutation<RedemptionResult>("/api/atlas/dashboard/codes/redeem", { code: code.trim() }, auth.session);
       setResult(redeemed); setCode("");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "تعذر استرداد الرمز."); }
     finally { setBusy(false); }
   };
 
-  if (auth.loading || !auth.session) return <AuthRequired loading={auth.loading} error={auth.error} onLogin={login}/>;
-  const reconnect = /إعادة ربط|انتهت صلاحية تفويض/.test(guildError);
-  return <DashboardFrame session={auth.session} client={auth.client} active="redeem"><div className="dashboard-heading"><div><small>مزايا حسابك</small><h1>استرداد كود هدية</h1><p>اختر سيرفراً تملكه أو تملك فيه صلاحية Discord Administrator لتفعيل الخطة. نتحقق من صلاحيتك مباشرةً من Discord.</p></div></div>
-    {guildError && <div className="dashboard-alert" role="alert"><CircleAlert size={19}/><div><b>{reconnect ? "يلزم إعادة ربط Discord" : "تعذر جلب السيرفرات"}</b><p>{guildError}</p>{reconnect && <button onClick={login}><RefreshCw size={15}/> إعادة ربط الحساب</button>}</div></div>}
-    {result ? <section className="redeem-success"><BadgeCheck size={25}/><h2>تم استرداد الرمز بنجاح</h2><p>الخطة <b>{result.plan_key === "pro_max" ? "Pro Max" : result.plan_key.toUpperCase()}</b> فُعّلت على السيرفر المحدد.</p><p>تنتهي في: <b>{new Date(result.ends_at).toLocaleString("ar")}</b></p><Link href={`/dashboard/servers/${encodeURIComponent(result.guild_id)}`}>الانتقال إلى لوحة السيرفر <ChevronLeft size={15}/></Link></section> : <form className="redeem-form" onSubmit={(event) => void redeem(event)}><div className="redeem-form-title"><span className="guild-dev-icon"><BadgeCheck size={25}/></span><div><h2>أدخل كود الهدية</h2><p>تُطبق مدة الرمز على السيرفر المختار.</p></div></div><label>كود الاشتراك<input dir="ltr" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder="ATLAS-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" required maxLength={48}/></label><label>السيرفر الذي تملك صلاحية إدارته<select value={guildId} onChange={(event) => setGuildId(event.target.value)} required disabled={guildsLoading || guilds.length === 0}><option value="">{guildsLoading ? "جارٍ جلب السيرفرات…" : "اختر سيرفراً"}</option>{guilds.map((guild) => <option value={guild.id} key={guild.id}>{guild.name}{guild.owner ? " · مالك" : " · Administrator"}</option>)}</select></label>{guildError && !reconnect && <p className="redeem-inline-error">{guildError}</p>}{error && <p className="redeem-inline-error" role="alert">{error}</p>}{!guildsLoading && !guildError && guilds.length === 0 && <p className="redeem-inline-note">لا توجد سيرفرات تملك صلاحية إدارتها. يجب أن تكون مالكاً أو تملك صلاحية Administrator.</p>}<button type="submit" disabled={busy || guildsLoading || guilds.length === 0 || !code.trim()}>{busy ? <><LoaderCircle className="spin" size={17}/> جارٍ التحقق والاسترداد…</> : "استرداد الكود"}</button><small>الرمز صالح ضمن تواريخ الاستخدام التي حددتها الإدارة، وقد يكون محدوداً بعدد مرات.</small></form>}
+  if (auth.loading || !auth.session) return <AuthRequired loading={auth.loading} error={auth.error} onLogin={() => void beginDiscordLogin("/redeem")}/>;
+  return <DashboardFrame session={auth.session} client={auth.client} active="redeem"><div className="dashboard-heading"><div><small>مزايا حسابك</small><h1>استرداد كود هدية</h1><p>يُفعّل الرمز الخطة على حسابك وتُطبّق مزاياها على جميع سيرفراتك. لا يلزم اختيار سيرفر.</p></div></div>
+    {result ? <section className="redeem-success"><BadgeCheck size={25}/><h2>تم استرداد الرمز بنجاح</h2><p>الخطة <b>{result.plan_key === "pro_max" ? "Pro Max" : result.plan_key.toUpperCase()}</b> فُعّلت على حسابك وجميع سيرفراتك.</p><p>تنتهي في: <b>{new Date(result.ends_at).toLocaleString("ar")}</b></p><Link href="/dashboard">العودة إلى لوحة الحساب <ChevronLeft size={15}/></Link></section> : <form className="redeem-form" onSubmit={(event) => void redeem(event)}><div className="redeem-form-title"><span className="guild-dev-icon"><BadgeCheck size={25}/></span><div><h2>أدخل كود الهدية</h2><p>ستُطبق مدة الرمز على اشتراك حسابك.</p></div></div><label>كود الاشتراك<input dir="ltr" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder="ATLAS-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" required maxLength={48}/></label>{error && <p className="redeem-inline-error" role="alert">{error}</p>}<button type="submit" disabled={busy || !code.trim()}>{busy ? <><LoaderCircle className="spin" size={17}/> جارٍ التحقق والاسترداد…</> : "استرداد الكود"}</button><small>الرمز صالح ضمن تواريخ الاستخدام التي حددتها الإدارة، وقد يكون محدوداً بعدد مرات.</small></form>}
   </DashboardFrame>;
 }

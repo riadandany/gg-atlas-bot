@@ -118,13 +118,15 @@ const testGuilds = [
 function dashboardFetch(options: { supabaseStatus?: number; discordId?: string; discordStatus?: number; isBanned?: boolean; botGuildStatus?: number; botIdentity?: string } = {}) {
   return vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
     const url = String(input);
-    if (url.endsWith("/auth/v1/user")) return new Response(JSON.stringify({ id: "supabase-user-1", identities: [{ provider: "discord", identity_data: { sub: options.discordId || "discord-1" } }] }), { status: options.supabaseStatus || 200 });
+    if (url.endsWith("/auth/v1/user")) return new Response(JSON.stringify({ id: "supabase-user-1", identities: [{ provider: "discord", identity_data: { sub: options.discordId || "discord-1", username: "Discord user", global_name: "Discord user", avatar_url: "https://cdn.discordapp.com/avatars/discord-1/avatar.png" } }] }), { status: options.supabaseStatus || 200 });
     if (url.endsWith("/users/@me") && new Headers(init?.headers).get("authorization") === "Bot test-bot-token") return new Response(JSON.stringify({ id: options.botIdentity || "1584606026991403131" }), { status: 200 });
     if (url.endsWith("/users/@me")) return new Response(JSON.stringify({ id: "discord-1" }), { status: options.discordStatus || 200 });
     if (url.endsWith("/users/@me/guilds")) return new Response(JSON.stringify(testGuilds), { status: 200 });
     const botGuild = url.match(/discord\.com\/api\/v10\/guilds\/([^/?]+)$/);
     if (botGuild) return new Response(JSON.stringify({ id: decodeURIComponent(botGuild[1]) }), { status: options.botGuildStatus || 200 });
+    if (url.includes("/rest/v1/atlas_discord_users?user_id=eq.")) return new Response(JSON.stringify(options.isBanned ? [{ is_banned: true, ban_reason: "تجريبي" }] : []), { status: 200 });
     if (url.includes("/rest/v1/atlas_discord_users?on_conflict=user_id")) return new Response(JSON.stringify([{ is_banned: options.isBanned || false, ban_reason: options.isBanned ? "تجريبي" : "" }]), { status: 201 });
+    if (url.includes("/rest/v1/atlas_user_subscriptions?user_id=eq.")) return new Response("[]", { status: 200 });
     if (url.includes("/rest/v1/atlas_guild_subscriptions?guild_id=eq.")) return new Response("[]", { status: 200 });
     if (url.includes("/rest/v1/atlas_subscription_plans?plan_key=eq.free")) return new Response("[]", { status: 200 });
     if (url.includes("/rest/v1/atlas_subscription_codes?code_hash=")) return new Response(JSON.stringify([{ plan_key: "pro" }]), { status: 200 });
@@ -163,10 +165,19 @@ describe("ATLAS dashboard guild access", () => {
   it("stores a Discord snapshot for a successfully authenticated account", async () => {
     const upstream = dashboardFetch();
     vi.stubGlobal("fetch", upstream);
-    const result = await dashboard("/api/atlas/dashboard/profile", dashboardHeaders);
+    const result = await dashboard("/api/atlas/dashboard/profile", { authorization: "Bearer valid-jwt" });
     expect(result.status).toBe(200);
     const profileCall = upstream.mock.calls.find(([input]) => String(input).includes("/rest/v1/atlas_discord_users?on_conflict=user_id"));
     expect(JSON.parse(String(profileCall?.[1]?.body))).toMatchObject({ user_id: "supabase-user-1", discord_id: "discord-1", username: "Discord user", display_name: "Discord user", avatar_url: expect.stringContaining("cdn.discordapp.com") });
+  });
+
+  it("returns the default Free account plan without requiring Discord's separate access token", async () => {
+    const upstream = dashboardFetch();
+    vi.stubGlobal("fetch", upstream);
+    const result = await requestJson("/api/atlas/dashboard/subscription", "GET", undefined, { authorization: "Bearer valid-jwt" });
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ plan_key: "free", name: "Free", status: "free", page_entitlements: [], feature_entitlements: [] });
+    expect(upstream.mock.calls.some(([url]) => String(url).includes("discord.com/api/"))).toBe(false);
   });
 
   it("blocks Discord dashboard access when the saved profile is banned", async () => {
@@ -373,7 +384,7 @@ describe("ATLAS subscription routes", () => {
       }
       if (url.includes("/rest/v1/audit_logs")) return new Response(null, { status: 201 });
       if (url.includes("/rest/v1/atlas_subscription_plans") && init?.method === "PATCH") return new Response(JSON.stringify([{ plan_key: "pro", name: "Pro", price_cents: 650, currency: "USD", billing_interval: "month", is_active: true }]), { status: 200 });
-      if (url.includes("/rest/v1/atlas_subscription_plans?plan_key=eq.pro&is_active=eq.true")) return new Response(JSON.stringify([{ plan_key: "pro", scope: "guild" }]), { status: 200 });
+      if (url.includes("/rest/v1/atlas_subscription_plans?plan_key=eq.pro&is_active=eq.true")) return new Response(JSON.stringify([{ plan_key: "pro", scope: "user" }]), { status: 200 });
       if (url.includes("/rest/v1/atlas_subscription_plans")) return new Response(JSON.stringify([{ plan_key: "free", name: "Free", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true }, { plan_key: "pro", name: "Pro", price_cents: 500, currency: "USD", billing_interval: "month", is_active: true }, { plan_key: "pro_max", name: "Pro Max", price_cents: 1000, currency: "USD", billing_interval: "month", is_active: true }]), { status: 200 });
       if (url.includes("/rest/v1/atlas_subscription_codes") && init?.method === "POST") {
         insertedCode = JSON.parse(String(init.body));
@@ -405,49 +416,29 @@ describe("ATLAS subscription routes", () => {
     expect(upstream).toHaveBeenCalled();
   });
 
-  it("rejects redemption by a non-owner before any RPC call", async () => {
-    let rpcCalls = 0;
+  it("redeems an account-scoped plan without requiring Discord token, guild ownership, or bot presence", async () => {
+    let rpcBody: any;
+    let sawDiscordCall = false;
     const baseFetch = dashboardFetch();
     vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
-      if (String(input).endsWith("/rpc/atlas_redeem_subscription_code")) { rpcCalls++; return new Response("{}", { status: 200 }); }
+      const url = String(input);
+      if (url.endsWith("/rpc/atlas_redeem_user_subscription_code")) {
+        rpcBody = JSON.parse(String(init?.body));
+        return new Response(JSON.stringify({ plan_key: "pro", starts_at: "2026-12-22T00:00:00Z", ends_at: "2027-01-21T00:00:00Z" }), { status: 200 });
+      }
+      if (url.includes("atlas_subscription_codes?code_hash=")) return new Response(JSON.stringify([{ plan_key: "pro" }]), { status: 200 });
+      if (url.includes("atlas_subscription_plans?plan_key=eq.pro&select=scope")) return new Response(JSON.stringify([{ scope: "user" }]), { status: 200 });
+      if (url.includes("discord.com/api/")) sawDiscordCall = true;
       return baseFetch(input, init);
     }));
-    const result = await requestJson("/api/atlas/dashboard/codes/redeem", "POST", { code: "ATLAS-AAAA-BBBB-CCCC-DDDD", guild_id: "member" }, dashboardHeaders);
-    expect(result.status).toBe(403);
-    expect(result.body.code).toBe("guild_manage_required");
-    expect(rpcCalls).toBe(0);
+    const result = await requestJson("/api/atlas/dashboard/codes/redeem", "POST", { code: "ATLAS-AAAA-BBBB-CCCC-DDDD" }, { authorization: "Bearer valid-jwt" });
+    expect(result.status).toBe(200);
+    expect(rpcBody).toEqual({ p_code: "ATLASAAAABBBBCCCCDDDD", p_redeemed_by: "supabase-user-1" });
+    expect(result.body).toMatchObject({ plan_key: "pro" });
+    expect(result.body).not.toHaveProperty("guild_id");
+    expect(sawDiscordCall).toBe(false);
   });
 
-  it("allows an Administrator-bit holder to redeem without being the guild owner", async () => {
-    let rpcBody: any;
-    const baseFetch = dashboardFetch();
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
-      if (String(input).endsWith("/rpc/atlas_redeem_subscription_code")) {
-        rpcBody = JSON.parse(String(init?.body));
-        return new Response(JSON.stringify({ plan_key: "pro", guild_id: "role-admin", starts_at: "2026-12-22T00:00:00Z", ends_at: "2027-01-21T00:00:00Z" }), { status: 200 });
-      }
-      return baseFetch(input, init);
-    }));
-    const result = await requestJson("/api/atlas/dashboard/codes/redeem", "POST", { code: "ATLAS-AAAA-BBBB-CCCC-DDDD", guild_id: "role-admin" }, dashboardHeaders);
-    expect(result.status).toBe(200);
-    expect(rpcBody).toMatchObject({ p_guild_id: "role-admin", p_redeemed_by: "supabase-user-1" });
-  });
-
-  it("sends normalized code, guild, and authenticated user to the RPC for an owner", async () => {
-    let rpcBody: any;
-    const baseFetch = dashboardFetch();
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
-      if (String(input).endsWith("/rpc/atlas_redeem_subscription_code")) {
-        rpcBody = JSON.parse(String(init?.body));
-        return new Response(JSON.stringify({ plan_key: "pro", guild_id: "owned", starts_at: "2026-12-22T00:00:00Z", ends_at: "2027-01-21T00:00:00Z" }), { status: 200 });
-      }
-      return baseFetch(input, init);
-    }));
-    const result = await requestJson("/api/atlas/dashboard/codes/redeem", "POST", { code: "atlas-aaaa-bbbb-cccc-dddd", guild_id: "owned" }, dashboardHeaders);
-    expect(result.status).toBe(200);
-    expect(rpcBody).toEqual({ p_code: "ATLASAAAABBBBCCCCDDDD", p_guild_id: "owned", p_redeemed_by: "supabase-user-1" });
-    expect(result.body).toMatchObject({ plan_key: "pro", guild_id: "owned" });
-  });
 });
 
 describe("ATLAS Discord Poster webhook", () => {
@@ -510,7 +501,7 @@ describe("ATLAS Poster status", () => {
       if (url.includes("atlas_discord_posts?author_discord_id=eq.discord-1")) return new Response(JSON.stringify([{ message_id: "1234567890123456789", created_at: "2026-12-20T00:00:00Z" }]), { status: 200 });
       return baseFetch(input, init);
     }));
-    const result = await dashboard("/api/atlas/dashboard/subscription", dashboardHeaders);
+    const result = await dashboard("/api/atlas/dashboard/poster", dashboardHeaders);
     expect(result.status).toBe(200);
     expect(result.body).toMatchObject({ active: true, active_post_count: 1, plan: { plan_key: "poster", name: "Poster", page_entitlements: ["poster"], feature_entitlements: ["discord_poster"] }, posts: [{ id: "1234567890123456789" }] });
   });
