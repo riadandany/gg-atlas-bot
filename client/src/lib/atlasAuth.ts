@@ -75,7 +75,7 @@ export async function beginDiscordLogin(returnTo: string) {
 
 export async function atlasDashboardRequest<T>(path: string, session: DiscordSession): Promise<T> {
   if (!session.access_token) throw new AtlasApiError("انتهت جلسة ATLAS. سجّل الدخول مجدداً.", "auth_required", 401);
-  if (!session.provider_token) throw new AtlasApiError("انتهت صلاحية ربط Discord. أعد ربط حسابك لمتابعة عرض السيرفرات.", "discord_reauth_required", 401);
+  if (!session.provider_token) throw new AtlasApiError("انتهى أو لم يُحفظ تصريح Discord لهذه الجلسة. اضغط «إعادة ربط Discord» لمنح ATLAS تصريح قراءة السيرفرات مجدداً؛ ستبقى جلسة دخول الموقع محفوظة.", "discord_reauth_required", 401);
   let response: Response;
   try {
     response = await fetch(path, {
@@ -121,7 +121,7 @@ export async function atlasDashboardRequest<T>(path: string, session: DiscordSes
 
 export async function atlasDashboardMutation<T>(path: string, body: unknown, session: DiscordSession): Promise<T> {
   if (!session.access_token) throw new AtlasApiError("انتهت جلسة ATLAS. سجّل الدخول مجدداً.", "auth_required", 401);
-  if (!session.provider_token) throw new AtlasApiError("انتهت صلاحية ربط Discord. أعد ربط حسابك لمتابعة العملية.", "discord_reauth_required", 401);
+  if (!session.provider_token) throw new AtlasApiError("انتهى أو لم يُحفظ تصريح Discord لهذه الجلسة. أعد ربط Discord لمتابعة العملية.", "discord_reauth_required", 401);
   let response: Response;
   try {
     response = await fetch(path, {

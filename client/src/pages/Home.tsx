@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "wouter";
 import { createClient, type Session, type User } from "@supabase/supabase-js";
 import { atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
 import { ArrowDown, ArrowUpLeft, Bot, ChevronDown, ChevronLeft, Command, Gauge, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, Moon, ShieldCheck, Sparkles, Sun, UserRound } from "lucide-react";
@@ -243,9 +244,9 @@ export default function Home() {
   return <>
     <AtlasLayers />
     <header className="atlas-header" data-header>
-      <a href="#top" className="atlas-brand" aria-label="ATLAS — الصفحة الرئيسية"><img src="/media/atlas/atlas-orbit.webp" alt="" /><span>ATLAS</span><small>BOT</small></a>
+      <Link href="#top" className="atlas-brand" aria-label="ATLAS — الصفحة الرئيسية"><img src="/media/atlas/atlas-orbit.webp" alt="" /><span>ATLAS</span><small>BOT</small></Link>
       <nav className={menuOpen ? "atlas-nav is-open" : "atlas-nav"} aria-label="التنقل الرئيسي">
-        <a href="/features" onClick={() => setMenuOpen(false)}>المزايا</a><a href="#community" onClick={() => setMenuOpen(false)}>المجتمع</a><a href="/subscriptions" onClick={() => setMenuOpen(false)}>الاشتراكات</a><a href="#invite" onClick={() => setMenuOpen(false)}>ابدأ الآن</a>
+        <Link href="/features" onClick={() => setMenuOpen(false)}>المزايا</Link><Link href="#community" onClick={() => setMenuOpen(false)}>المجتمع</Link><Link href="/subscriptions" onClick={() => setMenuOpen(false)}>الاشتراكات</Link><Link href="#invite" onClick={() => setMenuOpen(false)}>ابدأ الآن</Link>
       </nav>
       <div className="atlas-header-actions">
         <button className="atlas-theme-toggle" type="button" onClick={toggleTheme} aria-label={theme === "light" ? "تفعيل الوضع الليلي" : "تفعيل الوضع النهاري"} aria-pressed={theme === "dark"} title={theme === "light" ? "الوضع الليلي" : "الوضع النهاري"}>{theme === "light" ? <Moon size={17} /> : <Sun size={17} />}</button>
@@ -257,7 +258,7 @@ export default function Home() {
           </button>
           {accountOpen && <div className="atlas-account-menu" role="menu">
             <div className="atlas-account-summary"><b>{displayName}</b><small>{user.email || "حساب Discord متصل"}</small></div>
-            <a className="atlas-dashboard-link" role="menuitem" href="/dashboard" onClick={() => setAccountOpen(false)}><LayoutDashboard size={16} /><span>لوحة التحكم</span><ChevronLeft size={15} /></a>
+            <Link className="atlas-dashboard-link" role="menuitem" href="/dashboard" onClick={() => setAccountOpen(false)}><LayoutDashboard size={16} /><span>لوحة التحكم</span><ChevronLeft size={15} /></Link>
             <button className="atlas-account-logout" role="menuitem" onClick={() => void logout()}><LogOut size={16} />تسجيل الخروج من ATLAS</button>
           </div>}
         </div>}
@@ -275,7 +276,7 @@ export default function Home() {
           <p className="atlas-description">{s.body}</p>
           <div className="atlas-actions">
             <a className="atlas-primary" href={s.link} target="_blank" rel="noreferrer">{s.button}<ChevronLeft size={18} /></a>
-            {i === 0 ? user ? <a className="atlas-primary atlas-login-hero is-connected" href="/dashboard"><LayoutDashboard size={17} /> لوحة التحكم</a> : <button className="atlas-primary atlas-login-hero" onClick={() => void login()}><MessageCircle size={17} /> تسجيل الدخول عبر Discord</button> : <a className="atlas-secondary" href="#features">اكتشف ATLAS <ArrowUpLeft size={16} /></a>}
+            {i === 0 ? user ? <Link className="atlas-primary atlas-login-hero is-connected" href="/dashboard"><LayoutDashboard size={17} /> لوحة التحكم</Link> : <button className="atlas-primary atlas-login-hero" onClick={() => void login()}><MessageCircle size={17} /> تسجيل الدخول عبر Discord</button> : <Link className="atlas-secondary" href="#features">اكتشف ATLAS <ArrowUpLeft size={16} /></Link>}
           </div>
           {i === 0 && <div className="atlas-mini-row"><span><ShieldCheck size={14} /> تجربة عربية</span><span><LockKeyhole size={14} /> مجتمعك أولاً</span></div>}
         </div>
@@ -285,7 +286,7 @@ export default function Home() {
       <section className="atlas-feature-band" id="features-band"><div><img className="atlas-banner-asset" src="/media/atlas/atlas-banner-ar.gif" alt="ATLAS Bot — الشعار والهوية العربية" loading="lazy" decoding="async"/><span>01 — مجتمع ديسكورد</span><h2>بوابة أوضح لإدارة مجتمعك.</h2><p>راجع خطط ATLAS واستحقاقاتها، وتعرّف على صلاحيات الوصول قبل فتح لوحة السيرفر. الإعداد الظاهر هنا لا يثبت وحده تنفيذ البوت للميزة.</p></div><div className="atlas-feature-icons"><div><Bot /><b>مصمم لـ Discord</b><small>إضافة مباشرة للسيرفر</small></div><div><Gauge /><b>صلاحيات مؤكدة</b><small>المالك أو Administrator</small></div><div><Command /><b>خطط واستحقاقات</b><small>وفق بيانات الخطط الحالية</small></div></div></section>
       <section className="atlas-video-section" aria-labelledby="atlas-video-title"><div><p className="atlas-kicker">داخل عالم ATLAS</p><h2 id="atlas-video-title">أدواتٌ عملية، ومجتمعٌ أكثر تنظيماً.</h2><p>شاهد لمحة عن الإشراف والتفاعل والحماية التي يقدمها ATLAS لمجتمعك.</p></div><video controls playsInline preload="metadata" poster="/media/atlas/atlas-ad-poster.jpg" aria-label="فيديو تعريفي عن ATLAS"><source src="/media/atlas/atlas-ad.mp4" type="video/mp4"/>متصفحك لا يدعم تشغيل الفيديو.</video></section>
       <AtlasPublicPlanTeaser />
-      <footer className="atlas-footer"><a href="#top" className="atlas-brand"><img src="/media/atlas/atlas-orbit.webp" alt=""/><span>ATLAS</span><small>BOT</small></a><span>أدوات عملية لإدارة مجتمعات Discord.</span><nav aria-label="روابط الموقع"><a href="/features">المزايا</a><a href="/subscriptions">الاشتراكات</a></nav><a href={botInvite} target="_blank" rel="noreferrer">إضافة البوت <ChevronLeft size={16} /></a></footer>
+      <footer className="atlas-footer"><Link href="#top" className="atlas-brand"><img src="/media/atlas/atlas-orbit.webp" alt=""/><span>ATLAS</span><small>BOT</small></Link><span>أدوات عملية لإدارة مجتمعات Discord.</span><nav aria-label="روابط الموقع"><Link href="/features">المزايا</Link><Link href="/subscriptions">الاشتراكات</Link></nav><a href={botInvite} target="_blank" rel="noreferrer">إضافة البوت <ChevronLeft size={16} /></a></footer>
     </main>
     <div className="stage" data-stage aria-hidden="true"><div className="stage__fallback" /></div>
     {webglFallback && <div className="atlas-webgl-note" aria-live="polite">المشهد التفاعلي غير متاح على هذا الجهاز؛ تبقى الصفحة كاملة قابلة للاستخدام.</div>}
