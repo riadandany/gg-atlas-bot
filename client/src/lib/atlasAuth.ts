@@ -8,8 +8,31 @@ export type GuildSummary = {
   owner: boolean;
   is_administrator: boolean;
   can_manage: boolean;
+  atlas_bot_presence: "present" | "absent" | "unavailable" | "not_applicable";
   approximate_member_count?: number;
 };
+
+export function applySavedAtlasTheme() {
+  if (typeof document === "undefined") return;
+  try {
+    const theme = localStorage.getItem("atlas-theme");
+    document.documentElement.dataset.atlasTheme = theme === "dark" ? "dark" : "light";
+  } catch {
+    document.documentElement.dataset.atlasTheme = "light";
+  }
+}
+
+export function atlasGuildInviteUrl(guildId: string) {
+  const query = new URLSearchParams({
+    client_id: "1584606026991403131",
+    permissions: "8",
+    integration_type: "0",
+    scope: "bot",
+    guild_id: guildId,
+    disable_guild_select: "true",
+  });
+  return `https://discord.com/oauth2/authorize?${query.toString()}`;
+}
 
 export class AtlasApiError extends Error {
   constructor(message: string, readonly code: string, readonly status: number) {

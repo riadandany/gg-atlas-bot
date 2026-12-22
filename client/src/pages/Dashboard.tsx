@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowRight, BadgeCheck, Bell, Bot, ChevronLeft, CircleAlert, Crown, ExternalLink, LayoutDashboard, LoaderCircle, LogOut, MessageCircle, RefreshCw, Shield, Users } from "lucide-react";
 import { useParams } from "wouter";
-import { atlasDashboardMutation, atlasDashboardRequest, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
+import { applySavedAtlasTheme, atlasDashboardMutation, atlasDashboardRequest, atlasGuildInviteUrl, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
 import "@/styles/dashboard.css";
 
 type AuthState = {
@@ -21,6 +21,8 @@ function useAtlasSession(): AuthState {
   const [session, setSession] = useState<DiscordSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  useEffect(() => { applySavedAtlasTheme(); }, []);
 
   useEffect(() => {
     let alive = true;
@@ -99,14 +101,18 @@ function EntitlementList({values}:{values:string[]}){return values?.length?<ul>{
 function GuildCard({ guild }: { guild: GuildSummary }) {
   const icon = guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128` : "";
   const roleLabel = guild.owner ? "مالك" : guild.is_administrator ? "إداري · Administrator" : "عضو";
+  const presence = guild.atlas_bot_presence || "unavailable";
+  const canOpen = guild.can_manage && presence === "present";
   const content = <>
     <span className="guild-avatar">{icon ? <img src={icon} alt="" loading="lazy"/> : <Bot size={25}/>}</span>
-    <span className="guild-card-copy"><b>{guild.name}</b><small>{typeof guild.approximate_member_count === "number" ? <><Users size={13}/> {guild.approximate_member_count.toLocaleString("en-US")} عضو</> : "سيرفر Discord"}</small></span>
+    <span className="guild-card-copy"><b>{guild.name}</b><small>{typeof guild.approximate_member_count === "number" ? <><Users size={13}/> {guild.approximate_member_count.toLocaleString("en-US")} عضو</> : "سيرفر Discord"}</small>{guild.can_manage && <small className={`guild-bot-presence guild-bot-presence-${presence}`}>{presence === "present" ? "ATLAS موجود · لوحة السيرفر متاحة" : presence === "absent" ? "ATLAS غير موجود في هذا السيرفر" : "تعذّر التحقق · لوحة السيرفر مقفلة"}</small>}</span>
     <span className={guild.can_manage ? "guild-tag guild-tag-owner" : "guild-tag"}>{guild.owner ? <><Crown size={13}/> {roleLabel}</> : guild.is_administrator ? <><Shield size={13}/> {roleLabel}</> : roleLabel}</span>
-    {guild.can_manage && <ChevronLeft className="guild-arrow" size={18}/>}
+    {canOpen && <ChevronLeft className="guild-arrow" size={18}/>}
   </>;
+  if (canOpen) return <a className="guild-card guild-card-owner" href={`/dashboard/servers/${encodeURIComponent(guild.id)}`} aria-label={`فتح لوحة ${guild.name}`}>{content}</a>;
+  if (guild.can_manage && presence === "absent") return <article className="guild-card guild-card-missing" aria-label={`${guild.name}، البوت غير موجود واللوحة مقفلة`}>{content}<a className="guild-invite" href={atlasGuildInviteUrl(guild.id)} target="_blank" rel="noopener noreferrer"><Bot size={15}/> إضافة ATLAS إلى هذا السيرفر <ExternalLink size={14}/></a></article>;
   return guild.can_manage
-    ? <a className="guild-card guild-card-owner" href={`/dashboard/servers/${encodeURIComponent(guild.id)}`} aria-label={`فتح لوحة ${guild.name}`}>{content}</a>
+    ? <article className="guild-card guild-card-readonly" aria-label={`${guild.name}، تعذر التحقق من البوت، اللوحة مقفلة`}>{content}</article>
     : <article className="guild-card guild-card-readonly" aria-label={`${guild.name}، للعرض فقط`}>{content}</article>;
 }
 
@@ -147,11 +153,11 @@ export function Dashboard() {
     <section className="poster-status-card"><div><small>Poster · حساب Discord</small><h2>{poster?.active?"Active":"لا يوجد منشور نشط"}</h2><p>هذا الاستحقاق user-scoped (مرتبط بحساب Discord)، وليس بخطة سيرفر.</p>{poster?.plan&&<p>الخطة: {poster.plan.name} · المنشورات النشطة: {poster.active_post_count}</p>}</div>{posterError&&<p role="status">حالة Poster غير متاحة: {posterError} — قد تكون الهجرة المطلوبة لم تُشغّل بعد.</p>}{poster?.posts?.map((post,i)=><p key={post.id||i}>{post.title||"منشور Poster"} {post.url&&<a href={post.url} target="_blank" rel="noreferrer">فتح المنشور</a>}</p>)}</section>
     <section className="guild-overview">
       <div className="guild-overview-item"><span><Bot size={17}/></span><div><b>{guilds.length}</b><small>كل السيرفرات</small></div></div>
-      <div className="guild-overview-item"><span><Crown size={17}/></span><div><b>{guilds.filter((guild) => guild.can_manage).length}</b><small>يمكنك إدارتها</small></div></div>
+      <div className="guild-overview-item"><span><Crown size={17}/></span><div><b>{guilds.filter((guild) => guild.can_manage).length}</b><small>لديك صلاحية إدارتها</small></div></div>
       <div className="guild-overview-item"><span><Users size={17}/></span><div><b>{guilds.filter((guild) => !guild.can_manage).length}</b><small>عضو للعرض فقط</small></div></div>
     </section>
-    <div className="guild-list-heading"><div><h2>سيرفراتك</h2><p>تظهر صفة الوصول بوضوح على كل بطاقة؛ العضوية وحدها لا تمنح صلاحية الإدارة.</p></div><div className="guild-filters" role="group" aria-label="تصفية السيرفرات"><button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>الكل</button><button className={filter === "manage" ? "active" : ""} onClick={() => setFilter("manage")}>إدارة متاحة</button><button className={filter === "member" ? "active" : ""} onClick={() => setFilter("member")}>عضو فقط</button></div></div>
-    {loading ? <div className="dashboard-loading"><LoaderCircle className="spin" size={22}/> جارٍ جلب السيرفرات من Discord…</div> : sorted.length ? <div className="guild-grid">{sorted.map((guild) => <GuildCard key={guild.id} guild={guild}/>)}</div> : <div className="dashboard-empty"><Bot size={28}/><b>لم نعثر على سيرفرات ضمن هذا الاختيار</b><p>تأكد من أنك منضم إلى سيرفرات Discord أو جرّب مرشحاً آخر.</p><a href="https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot" target="_blank" rel="noreferrer">إضافة ATLAS إلى سيرفر <ExternalLink size={14}/></a></div>}
+    <div className="guild-list-heading"><div><h2>سيرفراتك</h2><p>لوحة السيرفر لا تُفتح إلا بعد تأكيد Discord وجود ATLAS، وبصلاحية المالك أو Administrator.</p></div><div className="guild-filters" role="group" aria-label="تصفية السيرفرات"><button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>الكل</button><button className={filter === "manage" ? "active" : ""} onClick={() => setFilter("manage")}>صلاحية إدارة</button><button className={filter === "member" ? "active" : ""} onClick={() => setFilter("member")}>عضو فقط</button></div></div>
+    {loading ? <div className="dashboard-loading"><LoaderCircle className="spin" size={22}/> جارٍ جلب السيرفرات والتحقق من ATLAS…</div> : sorted.length ? <div className="guild-grid">{sorted.map((guild) => <GuildCard key={guild.id} guild={guild}/>)}</div> : <div className="dashboard-empty"><Bot size={28}/><b>لم نعثر على سيرفرات ضمن هذا الاختيار</b><p>تأكد من أنك منضم إلى سيرفرات Discord أو جرّب مرشحاً آخر.</p><a href="https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot" target="_blank" rel="noreferrer">إضافة ATLAS إلى سيرفر <ExternalLink size={14}/></a></div>}
   </DashboardFrame>;
 }
 

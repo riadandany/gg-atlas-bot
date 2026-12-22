@@ -115,11 +115,11 @@ const testGuilds = [
   { id: "precision-edge", name: "Precision Edge", icon: null, owner: false, permissions: "9007199254740999" },
   { id: "member", name: "Member", icon: null, owner: false, permissions: "0" },
 ];
-function dashboardFetch(options: { supabaseStatus?: number; discordId?: string; discordStatus?: number; isBanned?: boolean; botGuildStatus?: number } = {}) {
+function dashboardFetch(options: { supabaseStatus?: number; discordId?: string; discordStatus?: number; isBanned?: boolean; botGuildStatus?: number; botIdentity?: string } = {}) {
   return vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
     const url = String(input);
     if (url.endsWith("/auth/v1/user")) return new Response(JSON.stringify({ id: "supabase-user-1", identities: [{ provider: "discord", identity_data: { sub: options.discordId || "discord-1" } }] }), { status: options.supabaseStatus || 200 });
-    if (url.endsWith("/users/@me") && new Headers(init?.headers).get("authorization") === "Bot test-bot-token") return new Response(JSON.stringify({ id: "1584606026991403131" }), { status: 200 });
+    if (url.endsWith("/users/@me") && new Headers(init?.headers).get("authorization") === "Bot test-bot-token") return new Response(JSON.stringify({ id: options.botIdentity || "1584606026991403131" }), { status: 200 });
     if (url.endsWith("/users/@me")) return new Response(JSON.stringify({ id: "discord-1" }), { status: options.discordStatus || 200 });
     if (url.endsWith("/users/@me/guilds")) return new Response(JSON.stringify(testGuilds), { status: 200 });
     const botGuild = url.match(/discord\.com\/api\/v10\/guilds\/([^/?]+)$/);
@@ -179,11 +179,45 @@ describe("ATLAS dashboard guild access", () => {
     const result = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);
     expect(result.status).toBe(200);
     expect(result.body).toEqual([
-      { id: "owned", name: "Owned", icon: "abc", owner: true, is_administrator: true, can_manage: true },
-      { id: "role-admin", name: "Role Admin", icon: null, owner: false, is_administrator: true, can_manage: true },
-      { id: "precision-edge", name: "Precision Edge", icon: null, owner: false, is_administrator: false, can_manage: false },
-      { id: "member", name: "Member", icon: null, owner: false, is_administrator: false, can_manage: false },
+      { id: "owned", name: "Owned", icon: "abc", owner: true, is_administrator: true, can_manage: true, atlas_bot_presence: "present" },
+      { id: "role-admin", name: "Role Admin", icon: null, owner: false, is_administrator: true, can_manage: true, atlas_bot_presence: "present" },
+      { id: "precision-edge", name: "Precision Edge", icon: null, owner: false, is_administrator: false, can_manage: false, atlas_bot_presence: "not_applicable" },
+      { id: "member", name: "Member", icon: null, owner: false, is_administrator: false, can_manage: false, atlas_bot_presence: "not_applicable" },
     ]);
+  });
+
+  it("marks confirmed absences separately so the client can offer a server-scoped invite", async () => {
+    vi.stubGlobal("fetch", dashboardFetch({ botGuildStatus: 404 }));
+    const result = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);
+    expect(result.status).toBe(200);
+    expect(result.body.filter((guild: any) => guild.can_manage).map((guild: any) => guild.atlas_bot_presence)).toEqual(["absent", "absent"]);
+    expect(result.body.find((guild: any) => guild.id === "member").atlas_bot_presence).toBe("not_applicable");
+  });
+
+  it("fails closed as unavailable when the bot token is missing or Discord cannot verify presence", async () => {
+    vi.stubEnv("ATLAS_DISCORD_BOT_TOKEN", "");
+    vi.stubEnv("DISCORD_BOT_TOKEN", "");
+    vi.stubGlobal("fetch", dashboardFetch());
+    const unconfigured = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);
+    expect(unconfigured.status).toBe(200);
+    expect(unconfigured.body.filter((guild: any) => guild.can_manage).every((guild: any) => guild.atlas_bot_presence === "unavailable")).toBe(true);
+
+    vi.stubEnv("DISCORD_BOT_TOKEN", "test-bot-token");
+    vi.stubGlobal("fetch", dashboardFetch({ botGuildStatus: 500 }));
+    const unavailable = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);
+    expect(unavailable.status).toBe(200);
+    expect(unavailable.body.filter((guild: any) => guild.can_manage).every((guild: any) => guild.atlas_bot_presence === "unavailable")).toBe(true);
+
+    vi.stubGlobal("fetch", dashboardFetch({ botGuildStatus: 429 }));
+    const rateLimited = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);
+    expect(rateLimited.status).toBe(200);
+    expect(rateLimited.body.filter((guild: any) => guild.can_manage).every((guild: any) => guild.atlas_bot_presence === "unavailable")).toBe(true);
+  });
+
+  it("does not trust a configured token that belongs to a different Discord bot", async () => {
+    vi.stubGlobal("fetch", dashboardFetch({ botIdentity: "999999999999999999" }));
+    const result = await dashboard("/api/atlas/dashboard/guilds", dashboardHeaders);
+    expect(result.body.filter((guild: any) => guild.can_manage).every((guild: any) => guild.atlas_bot_presence === "unavailable")).toBe(true);
   });
 
   it("allows owners and Discord Administrators to access details, but rejects ordinary members server-side", async () => {

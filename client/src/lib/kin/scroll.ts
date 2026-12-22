@@ -3,8 +3,8 @@ import type { CloudPose } from "./cloud";
 
 const LEFT: CloudPose = {
   x: -0.66,
-  y: 0.46,
-  scale: 2.75,
+  y: 0.64,
+  scale: 3.3,
   yaw: 0.48,
   pitch: 0.03,
   roll: -0.28,
@@ -26,7 +26,7 @@ const CONDENSE = 0.42;
 /* RTL: editorial columns mirror (Memory on the left, Agents on the right), so the
    bust must sit on the opposite side of the copy it accompanies. */
 const MIRROR = siteConfig.locale.dir === "rtl" ? -1 : 1;
-const MIRRORED_KEYS: ReadonlySet<keyof CloudPose> = new Set(["yaw", "roll"]);
+const MIRRORED_KEYS: ReadonlySet<keyof CloudPose> = new Set(["x", "yaw", "roll"]);
 
 const clamp = (v: number, a: number, b: number): number =>
   Math.max(a, Math.min(b, v));
@@ -87,9 +87,9 @@ export function initScroll(targets: {
       const side = smooth(0.3, 0.7, u);
       const scatter = smooth(0, 0.4, u) * (1 - smooth(0.6, 1, u));
       const centre: CloudPose = {
-        // The Arabic desktop copy starts in the left column; keep the bust on the
-        // right, then retain the existing smooth left/right chapter choreography.
-        x: window.matchMedia("(min-width: 1100px)").matches ? 0.3 : 0,
+        // On desktop the hero copy occupies the left column; offset the initial bust
+        // to the right, then let the existing chapter choreography move it across.
+        x: window.matchMedia("(min-width: 1100px)").matches ? 0.3 * MIRROR : 0,
         y: heroY - CENTER_DROP * inOS * (1 - outOS),
         scale: 1,
         yaw: 0,

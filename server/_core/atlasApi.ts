@@ -210,6 +210,7 @@ function canonical(value: any): string {
 function validSnowflake(value: unknown): value is string { return typeof value === "string" && /^[0-9]{17,20}$/.test(value); }
 
 type DiscordGuild = { id: string; name: string; icon: string | null; owner: boolean; is_administrator: boolean; can_manage: boolean; approximate_member_count?: number };
+type AtlasBotPresence = "present" | "absent" | "unavailable" | "not_applicable";
 
 function hasGuildAdministratorPermission(value: unknown): boolean {
   if (typeof value !== "string" && typeof value !== "number" && typeof value !== "bigint") return false;
@@ -399,6 +400,51 @@ async function requireAtlasBotInGuild(guildId: string, res: Response): Promise<b
   }
 }
 
+async function listGuildsWithBotPresence(guilds: DiscordGuild[]) {
+  const manageable = guilds.filter((guild) => guild.can_manage);
+  const presence = new Map<string, AtlasBotPresence>();
+  for (const guild of guilds) if (!guild.can_manage) presence.set(guild.id, "not_applicable");
+  if (!manageable.length) return guilds.map((guild) => ({ ...guild, atlas_bot_presence: presence.get(guild.id)! }));
+
+  const botToken = process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN;
+  if (!botToken) {
+    for (const guild of manageable) presence.set(guild.id, "unavailable");
+    return guilds.map((guild) => ({ ...guild, atlas_bot_presence: presence.get(guild.id)! }));
+  }
+
+  try {
+    const identity = await fetch("https://discord.com/api/v10/users/@me", { headers: { Authorization: `Bot ${botToken}` } });
+    const bot = identity.ok ? await identity.json().catch(() => null) : null;
+    if (bot?.id !== "1584606026991403131") {
+      for (const guild of manageable) presence.set(guild.id, "unavailable");
+    } else {
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < manageable.length) {
+          const guild = manageable[cursor++];
+          try {
+            const response = await fetch(`https://discord.com/api/v10/guilds/${encodeURIComponent(guild.id)}`, {
+              headers: { Authorization: `Bot ${botToken}` },
+            });
+            if (response.status === 404) presence.set(guild.id, "absent");
+            else if (!response.ok) presence.set(guild.id, "unavailable");
+            else {
+              const result = await response.json().catch(() => null);
+              presence.set(guild.id, result?.id === guild.id ? "present" : "unavailable");
+            }
+          } catch {
+            presence.set(guild.id, "unavailable");
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(6, manageable.length) }, () => worker()));
+    }
+  } catch {
+    for (const guild of manageable) presence.set(guild.id, "unavailable");
+  }
+  return guilds.map((guild) => ({ ...guild, atlas_bot_presence: presence.get(guild.id) || "unavailable" }));
+}
+
 export function registerAtlasApi(app: Express) {
   app.post("/api/atlas/webhooks/discord-post", async (req, res) => {
     const secret = process.env.ATLAS_DISCORD_WEBHOOK_SECRET || "";
@@ -488,7 +534,7 @@ export function registerAtlasApi(app: Express) {
   app.get("/api/atlas/dashboard/guilds", async (req, res) => {
     const guilds = await dashboardGuildAuth(req, res);
     if (!guilds) return;
-    return res.json(guilds.guilds);
+    return res.json(await listGuildsWithBotPresence(guilds.guilds));
   });
 
   app.get("/api/atlas/dashboard/guilds/:guildId", async (req, res) => {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient, type Session, type User } from "@supabase/supabase-js";
 import { atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
-import { ArrowDown, ArrowUpLeft, Bot, ChevronDown, ChevronLeft, Command, Gauge, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, Moon, ShieldCheck, Sparkles, Sun, UserRound, Volume2, VolumeX } from "lucide-react";
+import { ArrowDown, ArrowUpLeft, Bot, ChevronDown, ChevronLeft, Command, Gauge, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, Moon, ShieldCheck, Sparkles, Sun, UserRound } from "lucide-react";
 import { themeConfig } from "@/config/themeConfig";
 import type { CloudController } from "@/lib/kin/cloud";
 import type { CursorController } from "@/lib/kin/cursor";
@@ -95,7 +95,6 @@ declare global { interface Window { __atlasPointer?: number; __site?: { cloud: C
 
 export default function Home() {
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [soundEnabled, setSoundEnabled] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -112,7 +111,6 @@ export default function Home() {
     setTheme(preferred);
     document.documentElement.dataset.atlasTheme = preferred;
     try {
-      setSoundEnabled(localStorage.getItem("atlas-click-sound") !== "off");
       const exitNotice = sessionStorage.getItem("atlas-exit-notice");
       if (exitNotice) { sessionStorage.removeItem("atlas-exit-notice"); setNotice({ kind: "success", text: exitNotice }); }
     } catch { /* Storage is optional. */ }
@@ -124,12 +122,6 @@ export default function Home() {
     document.documentElement.dataset.atlasTheme = next;
     localStorage.setItem("atlas-theme", next);
   };
-  const toggleSound = () => {
-    const next = !soundEnabled;
-    setSoundEnabled(next);
-    try { localStorage.setItem("atlas-click-sound", next ? "on" : "off"); } catch { /* Storage is optional. */ }
-  };
-
   useEffect(() => {
     let live = true;
     let unsubscribe: (() => void) | undefined;
@@ -256,7 +248,6 @@ export default function Home() {
       </nav>
       <div className="atlas-header-actions">
         <button className="atlas-theme-toggle" type="button" onClick={toggleTheme} aria-label={theme === "light" ? "تفعيل الوضع الليلي" : "تفعيل الوضع النهاري"} aria-pressed={theme === "dark"} title={theme === "light" ? "الوضع الليلي" : "الوضع النهاري"}>{theme === "light" ? <Moon size={17} /> : <Sun size={17} />}</button>
-        <button className="atlas-theme-toggle atlas-sound-toggle" type="button" onClick={toggleSound} aria-label={soundEnabled ? "كتم صوت النقرات" : "تفعيل صوت النقرات"} aria-pressed={soundEnabled} title={soundEnabled ? "كتم صوت النقرات" : "تفعيل صوت النقرات"}>{soundEnabled ? <Volume2 size={17}/> : <VolumeX size={17}/>}</button>
         <button className="atlas-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "إغلاق القائمة" : "فتح القائمة"}>{menuOpen ? "×" : "☰"}</button>
         {!user ? <button className="atlas-login" onClick={() => void login()}><MessageCircle size={17} /> دخول Discord</button> : <div className="atlas-account" ref={accountRef}>
           <button className="atlas-account-trigger" aria-haspopup="menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>
