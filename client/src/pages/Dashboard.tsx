@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ArrowRight, BadgeCheck, Bell, Bot, ChevronLeft, CircleAlert, Crown, ExternalLink, LayoutDashboard, LoaderCircle, LogOut, MessageCircle, RefreshCw, Shield, Users } from "lucide-react";
-import { Link, useParams } from "wouter";
+import { ArrowRight, BadgeCheck, Bell, Bot, Check, ChevronLeft, CircleAlert, Crown, ExternalLink, KeyRound, LayoutDashboard, LoaderCircle, LogOut, MessageCircle, RefreshCw, Shield, Users, X } from "lucide-react";
+import { Link, Redirect, useParams } from "wouter";
 import { applySavedAtlasTheme, atlasAccountMutation, atlasAccountRequest, atlasDashboardMutation, atlasDashboardRequest, atlasGuildInviteUrl, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
 import { readAtlasGuildCache, writeAtlasGuildCache } from "@/lib/atlasGuildCache";
 import "@/styles/dashboard.css";
@@ -267,16 +267,39 @@ export function GuildDashboard() {
   </DashboardFrame>;
 }
 
-export function RedeemCode() {
+export function RedeemCodeDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const auth = useAtlasSession();
+  const dialogRef = useRef<HTMLElement | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loginBusy, setLoginBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<RedemptionResult | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    document.body.style.overflow = "hidden";
+    const focusables = () => Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),a[href],[tabindex]:not([tabindex="-1"])') || []).filter((element) => element.offsetParent !== null);
+    requestAnimationFrame(() => (focusables()[0] || dialogRef.current)?.focus());
+    const handleKeydown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !busy) { onClose(); return; }
+      if (event.key !== "Tab") return;
+      const items = focusables();
+      if (!items.length) { event.preventDefault(); dialogRef.current?.focus(); return; }
+      const first = items[0]; const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", handleKeydown);
+    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener("keydown", handleKeydown); previousFocus?.focus(); };
+  }, [open, busy, onClose]);
+
   const redeem = async (event: FormEvent) => {
     event.preventDefault();
     if (!auth.session || !code.trim()) return;
-    setBusy(true); setError(""); setResult(null);
+    setBusy(true); setError("");
     try {
       const redeemed = await atlasAccountMutation<RedemptionResult>("/api/atlas/dashboard/codes/redeem", { code: code.trim() }, auth.session);
       setResult(redeemed); setCode("");
@@ -284,8 +307,40 @@ export function RedeemCode() {
     finally { setBusy(false); }
   };
 
-  if (auth.loading || !auth.session) return <AuthRequired loading={auth.loading} error={auth.error} onLogin={() => void beginDiscordLogin("/redeem")}/>;
-  return <DashboardFrame session={auth.session} client={auth.client} active="redeem"><div className="dashboard-heading"><div><small>مزايا حسابك</small><h1>استرداد كود هدية</h1><p>يُفعّل الرمز الخطة على حسابك وتُطبّق مزاياها على جميع سيرفراتك. لا يلزم اختيار سيرفر.</p></div></div>
-    {result ? <section className="redeem-success"><BadgeCheck size={25}/><h2>تم استرداد الرمز بنجاح</h2><p>الخطة <b>{result.plan_key === "pro_max" ? "Pro Max" : result.plan_key.toUpperCase()}</b> فُعّلت على حسابك وجميع سيرفراتك.</p><p>تنتهي في: <b>{new Date(result.ends_at).toLocaleString("ar")}</b></p><Link href="/dashboard">العودة إلى لوحة الحساب <ChevronLeft size={15}/></Link></section> : <form className="redeem-form" onSubmit={(event) => void redeem(event)}><div className="redeem-form-title"><span className="guild-dev-icon"><BadgeCheck size={25}/></span><div><h2>أدخل كود الهدية</h2><p>ستُطبق مدة الرمز على اشتراك حسابك.</p></div></div><label>كود الاشتراك<input dir="ltr" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder="ATLAS-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" required maxLength={48}/></label>{error && <p className="redeem-inline-error" role="alert">{error}</p>}<button type="submit" disabled={busy || !code.trim()}>{busy ? <><LoaderCircle className="spin" size={17}/> جارٍ التحقق والاسترداد…</> : "استرداد الكود"}</button><small>الرمز صالح ضمن تواريخ الاستخدام التي حددتها الإدارة، وقد يكون محدوداً بعدد مرات.</small></form>}
-  </DashboardFrame>;
+  const startLogin = async () => {
+    setLoginBusy(true); setError("");
+    try { await beginDiscordLogin("/subscriptions?redeem=1"); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "تعذر بدء تسجيل الدخول عبر Discord."); setLoginBusy(false); }
+  };
+  if (!open) return null;
+
+  const planName = result?.plan_key === "pro_max" ? "Pro Max" : result?.plan_key === "pro" ? "Pro" : result?.plan_key || "اشتراكك";
+  return <div className="atlas-redeem-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
+    <section ref={dialogRef} tabIndex={-1} className={`atlas-redeem-dialog${result ? " is-success" : ""}`} role="dialog" aria-modal="true" aria-labelledby="atlas-redeem-title" aria-describedby="atlas-redeem-description" dir="rtl">
+      <button className="atlas-redeem-close" type="button" aria-label="إغلاق نافذة الاسترداد" onClick={onClose} disabled={busy}><X size={19}/></button>
+      {!result ? <>
+        <span className="atlas-redeem-mark"><KeyRound size={23}/></span>
+        <p className="atlas-redeem-eyebrow">ترقية حساب ATLAS</p>
+        <h2 id="atlas-redeem-title">استرداد رمز الاشتراك</h2>
+        <p className="atlas-redeem-description" id="atlas-redeem-description">أدخل رمز الهدية لتفعيل الخطة على حسابك، وتطبيق مزاياها على جميع سيرفراتك.</p>
+        {auth.loading ? <div className="atlas-redeem-auth-state" role="status"><LoaderCircle className="public-spinner" size={20}/> جارٍ التحقق من جلسة الدخول…</div> : !auth.session ? <div className="atlas-redeem-auth-state"><p>سجّل الدخول بحساب Discord المرتبط بالاشتراك قبل استرداد الرمز.</p><button className="atlas-redeem-primary" type="button" onClick={() => void startLogin()} disabled={loginBusy}>{loginBusy ? <><LoaderCircle className="public-spinner" size={17}/> جارٍ فتح Discord…</> : "تسجيل الدخول والمتابعة"}</button></div> : <form className="atlas-redeem-form" onSubmit={(event) => void redeem(event)}>
+          <label htmlFor="atlas-redeem-code">رمز الهدية</label>
+          <input id="atlas-redeem-code" dir="ltr" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder="ATLAS-XXXXXXXX-…" required maxLength={48}/>
+          {error && <p className="atlas-redeem-error" role="alert">{error}</p>}
+          <button className="atlas-redeem-primary" type="submit" disabled={busy || !code.trim()}>{busy ? <><LoaderCircle className="public-spinner" size={17}/> جارٍ التحقق من الرمز…</> : "استرداد الرمز"}</button>
+          <small>الرمز يخضع لتواريخ الصلاحية وعدد مرات الاستخدام المحدد.</small>
+        </form>}
+        {!auth.loading && !auth.session && error && <p className="atlas-redeem-error" role="alert">{error}</p>}
+      </> : <div className="atlas-redeem-success">
+        <span className="atlas-redeem-success-orbit" aria-hidden="true"><span><Check size={34} strokeWidth={2.6}/></span></span>
+        <p className="atlas-redeem-eyebrow">اكتمل التفعيل</p>
+        <h2 id="atlas-redeem-title">تم استرداد الرمز بنجاح</h2>
+        <p className="atlas-redeem-description" id="atlas-redeem-description">تم تفعيل <b>{planName}</b> على حسابك، وأصبحت مزاياه متاحة عبر جميع سيرفراتك.</p>
+        <p className="atlas-redeem-expiry">صالح حتى <b>{new Date(result.ends_at).toLocaleString("ar")}</b></p>
+        <button className="atlas-redeem-primary atlas-redeem-done" type="button" onClick={onClose}>تم</button>
+      </div>}
+    </section>
+  </div>;
 }
+
+export function RedeemCode() { return <Redirect to="/subscriptions?redeem=1"/>; }

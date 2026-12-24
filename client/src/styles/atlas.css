@@ -133,3 +133,8 @@ html,body,button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 @media(prefers-reduced-motion:reduce){.atlas-account-menu{scroll-behavior:auto}}
 .atlas-header{position:fixed;z-index:20}
 @media(max-width:800px){.atlas-header{position:fixed;top:12px;inset-inline:12px;left:12px;right:12px;width:auto}}
+
+/* Frosted-glass header inspired by polished mobile system navigation. */
+.atlas-header{-webkit-backdrop-filter:blur(24px) saturate(1.55);backdrop-filter:blur(24px) saturate(1.55);background:rgba(255,254,250,.76)!important;border-color:rgba(143,106,39,.22);box-shadow:0 14px 42px rgba(35,29,17,.12),inset 0 1px rgba(255,255,255,.78)}
+html[data-atlas-theme="dark"] .atlas-header{background:rgba(25,23,19,.76)!important;border-color:rgba(216,178,101,.25);box-shadow:0 14px 42px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.07)}
+@media(max-width:800px){.atlas-nav,.atlas-nav.is-open{-webkit-backdrop-filter:blur(24px) saturate(1.45);backdrop-filter:blur(24px) saturate(1.45);background:rgba(255,254,250,.84)}html[data-atlas-theme="dark"] .atlas-nav.is-open{background:rgba(25,22,17,.84)}}

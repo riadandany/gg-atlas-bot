@@ -383,7 +383,7 @@ describe("ATLAS subscription routes", () => {
         return new Response(JSON.stringify([ownerRow]), { status: 201 });
       }
       if (url.includes("/rest/v1/audit_logs")) return new Response(null, { status: 201 });
-      if (url.includes("/rest/v1/atlas_subscription_plans") && init?.method === "PATCH") return new Response(JSON.stringify([{ plan_key: "pro", name: "Pro", price_cents: 650, currency: "USD", billing_interval: "month", is_active: true }]), { status: 200 });
+      if (url.includes("/rest/v1/atlas_subscription_plans") && init?.method === "PATCH") { const update = JSON.parse(String(init.body)); return new Response(JSON.stringify([{ plan_key: "pro", name: "Pro", description: update.description || "", price_cents: update.price_cents, currency: "USD", billing_interval: "month", is_active: true }]), { status: 200 }); }
       if (url.includes("/rest/v1/atlas_subscription_plans?plan_key=eq.pro&is_active=eq.true")) return new Response(JSON.stringify([{ plan_key: "pro", scope: "user" }]), { status: 200 });
       if (url.includes("/rest/v1/atlas_subscription_plans")) return new Response(JSON.stringify([{ plan_key: "free", name: "Free", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true }, { plan_key: "pro", name: "Pro", price_cents: 500, currency: "USD", billing_interval: "month", is_active: true }, { plan_key: "pro_max", name: "Pro Max", price_cents: 1000, currency: "USD", billing_interval: "month", is_active: true }]), { status: 200 });
       if (url.includes("/rest/v1/atlas_subscription_codes") && init?.method === "POST") {
@@ -399,9 +399,11 @@ describe("ATLAS subscription routes", () => {
     expect(login.status).toBe(200);
     expect(login.cookie).toBeTruthy();
     const cookie = login.cookie!.split(";")[0];
-    const priceUpdate = await requestJson("/api/atlas/admin/plans/pro", "PATCH", { price_cents: 650, is_active: true }, { cookie });
+    const priceUpdate = await requestJson("/api/atlas/admin/plans/pro", "PATCH", { price_cents: 650, is_active: true, description: "خطة مطوّرة لحساب ATLAS" }, { cookie });
     expect(priceUpdate.status).toBe(200);
-    expect(priceUpdate.body).toMatchObject({ plan_key: "pro", price_cents: 650 });
+    expect(priceUpdate.body).toMatchObject({ plan_key: "pro", price_cents: 650, description: "خطة مطوّرة لحساب ATLAS" });
+    const overlongDescription = await requestJson("/api/atlas/admin/plans/pro", "PATCH", { description: "x".repeat(501) }, { cookie });
+    expect(overlongDescription.status).toBe(400);
     const now = Date.now();
     const result = await requestJson("/api/atlas/admin/subscription-codes", "POST", {
       plan_key: "pro", duration_days: 30, valid_from: new Date(now - 60_000).toISOString(), valid_until: new Date(now + 86_400_000).toISOString(), max_uses: 2,

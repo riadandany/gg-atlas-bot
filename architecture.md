@@ -12,10 +12,10 @@ ATLAS is an Arabic-first Discord bot site built on Vite, React, TypeScript, Expr
 ## Routes and data flow
 - `/`: homepage parallax, Discord OAuth, navigation and dynamic plan teaser.
 - `/features`: confirmed website/control capabilities with a clear boundary around unverified external bot execution.
-- `/subscriptions`: active plan records from `/api/atlas/public/plans`, showing scope/price/entitlements as stored; checkout remains unavailable. `/redeem` handles eligible guild gift codes. Poster is user-scoped and its event automation requires the external bot developer's runtime integration.
+- `/subscriptions`: active plan records from `/api/atlas/public/plans`, showing scope/price/description/entitlements as stored; checkout remains unavailable. Account-plan redemption opens an accessible modal over the plans view; `/redeem` redirects to that same in-page flow. Poster is user-scoped and its event automation requires the external bot developer's runtime integration.
 - `/dashboard`: Discord OAuth session, user's guild list and Poster status. The last successful guild list is cached in `sessionStorage` under a Supabase-user-scoped key (seven-day bound). It is display-only/stale on outage; every server route independently validates Discord membership/role and current bot presence.
 - `/dashboard/servers/:guildId`: requires a fresh owner/Administrator check and an actual bot-presence confirmation; controls remain “قيد التطوير”.
-- `/admin`: protected admin interface, roles, permissions, settings, features, subscriptions, codes, users and site notifications. Desktop uses a sidebar; mobile uses a drawer.
+- `/admin`: protected admin interface, roles, permissions, settings, features, subscriptions, codes, users and site notifications. Desktop uses a sidebar; mobile uses a drawer. Feature create/edit uses an in-app form; plan descriptions are stored in `atlas_subscription_plans.description` and displayed on public plan cards. Entitlement keys remain string arrays and are edited as removable chips.
 
 ## Discord/API resilience and security
 - `server/_core/atlasApi.ts` performs server-side Supabase and Discord checks. Guild-list fetching is coalesced only while the same OAuth-token digest is in-flight, with at most one short retry for selected transient Discord statuses. Persistent failures surface sanitized status/attempt values; neither provider tokens nor raw upstream payloads are logged or returned.
@@ -26,10 +26,12 @@ ATLAS is an Arabic-first Discord bot site built on Vite, React, TypeScript, Expr
 ## Project layout
 - `client/src/pages/Home.tsx`: homepage parallax and Discord OAuth.
 - `client/src/pages/Features.tsx`, `Subscriptions.tsx`: public capabilities/plans.
-- `client/src/pages/Dashboard.tsx`, `client/src/lib/atlasGuildCache.ts`: guild dashboard and display-only session cache.
+- `client/src/pages/Dashboard.tsx`: account dashboard and redemption modal/auth state; `/redeem` routes back to the subscriptions view.
+- `client/src/lib/atlasGuildCache.ts`: display-only guild session cache.
 - `client/src/pages/AtlasAdmin.tsx`, `client/src/styles/admin.css`: admin portal and responsive styling.
 - `client/src/lib/atlasAuth.ts`: client session/request helpers and clear upstream error mapping.
 - `server/_core/atlasApi.ts`: API routes, Discord identity/permission checks, bot-presence gate, plans, admin and user operations.
+- `supabase/atlas_plan_descriptions_migration.sql`: additive `description` column for admin-editable/public subscription-plan copy.
 - `api/atlas.ts`, `vercel.json`: Vercel adapter and SPA/API routing.
 - `supabase/supabase_schema.sql` and migrations: database schema/policies. This change does not require a schema change unless validation discovers otherwise.
 
@@ -42,3 +44,8 @@ The production repository is `riadandany/gg-atlas-bot`. Authorized changes are p
 - Admin ban mutation requires a reason and persists it in the existing `ban_reason` column. `/dashboard` checks the protected profile route and shows an account-ban state with reason/logout on denial.
 - Admin local reset restores last-loaded snapshots only; no database writes occur. Dirty logout requires an explicit discard confirmation. Partial successful plan writes are still represented in per-plan API calls and should be followed by refresh after any reported failure.
 - Rate-limit buckets renew their start time after the ten-minute window; the limiter remains process-local, not distributed across serverless instances.
+
+## Release notes — 2026-12-24
+- `/subscriptions` includes an overlay code-redemption flow and accessible animated success result; `/redeem` routes back to the plans view.
+- Plan descriptions are provided from the database through public/admin plan routes and can be edited in the admin. The migration is additive and must be applied to Supabase before deployment of the corresponding API code.
+- Public subpage navigation uses a restrained iOS-like frosted-glass treatment.

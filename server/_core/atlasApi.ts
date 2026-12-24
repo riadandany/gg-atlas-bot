@@ -669,15 +669,15 @@ export function registerAtlasApi(app: Express) {
   app.get("/api/atlas/public-config", (_req, res) => cfg(res));
   app.get("/api/atlas/public/plans", async (_req, res) => {
     try {
-      const plans = await db("atlas_subscription_plans?is_active=eq.true&select=plan_key,name,price_cents,currency,billing_interval,is_active,scope,page_entitlements,feature_entitlements&order=price_cents");
+      const plans = await db("atlas_subscription_plans?is_active=eq.true&select=plan_key,name,description,price_cents,currency,billing_interval,is_active,scope,page_entitlements,feature_entitlements&order=price_cents");
       return res.json(plans);
     } catch (error) {
       const schemaUnavailable = error instanceof SupabaseRestError && ["42P01", "PGRST205", "PGRST204", "42703"].includes(error.code);
       if (!schemaUnavailable) return res.status(503).json({ error: "Unable to load plans", code: "plans_unavailable" });
       return res.json([
-        { plan_key: "free", name: "Free", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true, scope: "user", page_entitlements: [], feature_entitlements: [] },
-        { plan_key: "pro", name: "Pro", price_cents: 500, currency: "USD", billing_interval: "month", is_active: true, scope: "user", page_entitlements: [], feature_entitlements: [] },
-        { plan_key: "pro_max", name: "Pro Max", price_cents: 1000, currency: "USD", billing_interval: "month", is_active: true, scope: "user", page_entitlements: [], feature_entitlements: [] },
+        { plan_key: "free", name: "Free", description: "الخطة الأساسية للبدء باستخدام ATLAS.", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true, scope: "user", page_entitlements: [], feature_entitlements: [] },
+        { plan_key: "pro", name: "Pro", description: "خطة مطوّرة للحساب، وتُطبق مزاياها على جميع سيرفراتك.", price_cents: 500, currency: "USD", billing_interval: "month", is_active: true, scope: "user", page_entitlements: [], feature_entitlements: [] },
+        { plan_key: "pro_max", name: "Pro Max", description: "أعلى مستوى اشتراك لحسابك، ويُطبق على جميع سيرفراتك.", price_cents: 1000, currency: "USD", billing_interval: "month", is_active: true, scope: "user", page_entitlements: [], feature_entitlements: [] },
       ]);
     }
   });
@@ -826,22 +826,23 @@ export function registerAtlasApi(app: Express) {
   });
 
   app.get("/api/atlas/admin/plans", auth, allow("subscriptions:write"), async (_req, res) => {
-    try { return res.json(await db("atlas_subscription_plans?select=plan_key,name,price_cents,currency,billing_interval,is_active,scope,page_entitlements,feature_entitlements&order=price_cents")); }
+    try { return res.json(await db("atlas_subscription_plans?select=plan_key,name,description,price_cents,currency,billing_interval,is_active,scope,page_entitlements,feature_entitlements&order=price_cents")); }
     catch { return res.status(503).json({ error: "Unable to load plans" }); }
   });
 
   app.patch("/api/atlas/admin/plans/:key", auth, allow("subscriptions:write"), async (req, res) => {
     const admin = (req as Request & { admin?: Admin }).admin!;
     const body = req.body || {};
-    const allowedKeys = ["name", "price_cents", "is_active", "scope", "page_entitlements", "feature_entitlements"];
+    const allowedKeys = ["name", "description", "price_cents", "is_active", "scope", "page_entitlements", "feature_entitlements"];
     if (!/^[a-z][a-z0-9_]{0,63}$/.test(req.params.key) || !Object.keys(body).length || Object.keys(body).some((key) => !allowedKeys.includes(key))) return res.status(400).json({ error: "Invalid plan update" });
     if ("name" in body && (typeof body.name !== "string" || !body.name.trim() || body.name.length > 100)) return res.status(400).json({ error: "name must be 1-100 characters" });
+    if ("description" in body && (typeof body.description !== "string" || body.description.length > 500)) return res.status(400).json({ error: "description must be at most 500 characters" });
     if ("price_cents" in body && (!Number.isInteger(body.price_cents) || body.price_cents < 0 || body.price_cents > 999999)) return res.status(400).json({ error: "price_cents must be an integer from 0 to 999999" });
     if ("is_active" in body && typeof body.is_active !== "boolean") return res.status(400).json({ error: "is_active must be boolean" });
     if ("scope" in body && !["guild", "user"].includes(body.scope)) return res.status(400).json({ error: "scope must be guild or user" });
     for (const key of ["page_entitlements", "feature_entitlements"]) if (key in body && (!Array.isArray(body[key]) || body[key].length > 100 || body[key].some((v: unknown) => typeof v !== "string" || v.length < 1 || v.length > 100))) return res.status(400).json({ error: `${key} must be an array of at most 100 strings (1-100 chars each)` });
     try {
-      const updated = await db(`atlas_subscription_plans?plan_key=eq.${encodeURIComponent(req.params.key)}&select=plan_key,name,price_cents,currency,billing_interval,is_active,scope,page_entitlements,feature_entitlements`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(body) });
+      const updated = await db(`atlas_subscription_plans?plan_key=eq.${encodeURIComponent(req.params.key)}&select=plan_key,name,description,price_cents,currency,billing_interval,is_active,scope,page_entitlements,feature_entitlements`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(body) });
       if (!updated?.length) return res.status(404).json({ error: "Plan not found" });
       await audit(admin, "subscription_plan.updated", "subscription_plan", req.params.key);
       return res.json(updated[0]);
