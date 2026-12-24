@@ -34,8 +34,10 @@ do $$ begin
   end if;
 end $$;
 
--- Preserve existing plans while backfilling the explicit legacy guild scope.
-update public.atlas_subscription_plans set scope='guild' where scope is distinct from 'guild' and plan_key in ('free','pro','pro_max');
+-- Account subscriptions are global to the signed-in user, not tied to a Discord guild.
+-- Keep this idempotent assignment here as well so rerunning Poster after account subscriptions
+-- cannot silently revert the core plans to guild scope.
+update public.atlas_subscription_plans set scope='user' where plan_key in ('free','pro','pro_max');
 insert into public.atlas_subscription_plans (plan_key,name,price_cents,currency,billing_interval,is_active,scope,page_entitlements,feature_entitlements)
 values ('poster','Poster',0,'USD','month',true,'user','[]'::jsonb,'[]'::jsonb)
 on conflict (plan_key) do update set scope='user';
