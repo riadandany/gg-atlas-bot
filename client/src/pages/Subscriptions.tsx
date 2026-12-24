@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { ArrowUpLeft, BadgeCheck, Bot, CircleAlert, Gift, LoaderCircle, RefreshCw } from "lucide-react";
-import { RedeemCodeDialog } from "@/pages/Dashboard";
-import { applySavedAtlasTheme } from "@/lib/atlasAuth";
+import { RedeemCodeDialog, useAtlasSession } from "@/pages/Dashboard";
+import { applySavedAtlasTheme, atlasAccountRequest } from "@/lib/atlasAuth";
 import "@/styles/publicPages.css";
 
 type Plan = {
@@ -18,6 +18,7 @@ type Plan = {
   feature_entitlements?: string[];
   poster?: boolean;
 };
+type AccountSubscription = { plan_key: string; name: string; status: string; starts_at: string | null; ends_at: string | null };
 
 function price(plan: Plan) {
   if (plan.price_cents === 0) return "مجانية";
@@ -34,10 +35,14 @@ function interval(value: string) {
 function readable(value: string) { return value.replace(/[_-]+/g, " "); }
 
 export default function Subscriptions() {
+  const auth = useAtlasSession();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [redeemOpen, setRedeemOpen] = useState(false);
+  const [accountPlan, setAccountPlan] = useState<AccountSubscription | null>(null);
+  const [accountPlanLoading, setAccountPlanLoading] = useState(true);
+  const [accountPlanError, setAccountPlanError] = useState("");
 
   const load = async () => {
     setLoading(true); setError("");
@@ -61,6 +66,29 @@ export default function Subscriptions() {
     void load();
     if (new URLSearchParams(window.location.search).get("redeem") === "1") setRedeemOpen(true);
   }, []);
+
+  const refreshAccountPlan = useCallback(async () => {
+    if (auth.loading) return;
+    if (!auth.session) {
+      setAccountPlan(null);
+      setAccountPlanError("");
+      setAccountPlanLoading(false);
+      return;
+    }
+    setAccountPlanLoading(true);
+    setAccountPlanError("");
+    try {
+      const current = await atlasAccountRequest<AccountSubscription>("/api/atlas/dashboard/subscription", auth.session);
+      setAccountPlan(current);
+    } catch (cause) {
+      setAccountPlan(null);
+      setAccountPlanError(cause instanceof Error ? cause.message : "تعذر التحقق من اشتراك حسابك.");
+    } finally {
+      setAccountPlanLoading(false);
+    }
+  }, [auth.loading, auth.session]);
+
+  useEffect(() => { void refreshAccountPlan(); }, [refreshAccountPlan]);
 
   const closeRedeem = useCallback(() => {
     setRedeemOpen(false);
@@ -90,6 +118,7 @@ export default function Subscriptions() {
         : <div className="public-plan-grid">{plans.map((plan) => {
           const guild = plan.scope === "guild";
           const poster = plan.scope === "user" && (plan.poster || /poster/i.test(plan.plan_key));
+          const isCurrentPlan = !!accountPlan && accountPlan.plan_key.trim().toLowerCase() === plan.plan_key.trim().toLowerCase();
           const pages = Array.isArray(plan.page_entitlements) ? plan.page_entitlements : [];
           const features = Array.isArray(plan.feature_entitlements) ? plan.feature_entitlements : [];
           return <article className="public-plan-card" key={plan.plan_key}>
@@ -103,8 +132,10 @@ export default function Subscriptions() {
               {pages.length > 0 && <div><b>استحقاقات الصفحات</b><ul>{pages.map((value) => <li key={`p-${value}`}>{readable(value)}</li>)}</ul></div>}
               {features.length > 0 && <div><b>مزايا الخطة</b><ul>{features.map((value) => <li key={`f-${value}`}>{readable(value)}</li>)}</ul></div>}
             </div> : <p className="public-no-entitlements">لم تُسجّل مزايا تفصيلية لهذه الخطة بعد.</p>}
-            {guild ? <p className="public-plan-note">هذه الخطة مرتبطة بسيرفر. أكواد الترقية الظاهرة حالياً مخصصة لاشتراكات الحساب فقط.</p>
+            {isCurrentPlan ? <div className="public-plan-action public-plan-current" role="status"><p><BadgeCheck size={17}/>{accountPlan.status === "active" ? "هذا الاشتراك مفعّل لديك حاليًا" : "هذه خطتك الحالية"}</p>{accountPlan.ends_at && accountPlan.status === "active" && <small>نشط حتى {new Date(accountPlan.ends_at).toLocaleDateString("ar")}</small>}</div>
+              : guild ? <p className="public-plan-note">هذه الخطة مرتبطة بسيرفر. أكواد الترقية الظاهرة حالياً مخصصة لاشتراكات الحساب فقط.</p>
               : poster ? <p className="public-plan-note">استحقاق Poster مرتبط بحساب المستخدم وحالة المنشور؛ لا يُسترد ككود شراء.</p>
+              : auth.session && (accountPlanLoading || accountPlanError) ? <div className="public-plan-action public-plan-check"><p role={accountPlanError ? "alert" : "status"}>{accountPlanError || "جارٍ التحقق من اشتراك حسابك…"}</p>{accountPlanError && <button className="public-button public-button--quiet" type="button" onClick={() => void refreshAccountPlan()}>إعادة التحقق</button>}</div>
               : plan.scope === "user" && plan.price_cents > 0 ? <div className="public-plan-action"><p><Gift size={16}/> ابدأ الترقية بإدخال رمز صالح؛ تُطبّق المزايا على جميع سيرفرات حسابك.</p><button className="public-button" type="button" onClick={() => setRedeemOpen(true)}>ابدأ الآن <ArrowUpLeft size={16}/></button></div>
               : <div className="public-plan-action"><p>حساب ATLAS جديد يبدأ بهذه الخطة المجانية.</p><Link className="public-button public-button--quiet" href="/dashboard">ابدأ مجاناً <ArrowUpLeft size={16}/></Link></div>}
           </article>;
@@ -112,6 +143,6 @@ export default function Subscriptions() {
     </section>
     <section className="public-notice"><div><CircleAlert size={22}/><h2>ملاحظة حول الدفع</h2></div><p>الخطط Free وPro وPro Max على مستوى الحساب وتُطبق على جميع سيرفراته. الترقية حالياً عبر رمز هدية صالح فقط، ولا يوجد دفع إلكتروني.</p></section>
     <footer className="public-footer"><Link href="/">ATLAS</Link><span>الخطط والأسعار من واجهة ATLAS العامة</span><Link href="/features">المزايا</Link></footer>
-    <RedeemCodeDialog open={redeemOpen} onClose={closeRedeem}/>
+    <RedeemCodeDialog open={redeemOpen} onClose={closeRedeem} onRedeemed={() => { void refreshAccountPlan(); }}/>
   </main>;
 }

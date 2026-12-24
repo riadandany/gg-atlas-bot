@@ -17,7 +17,13 @@ type EntitlementPlan={plan_key:string;name:string;page_entitlements:string[];fea
 type RedemptionResult = { plan_key: string; starts_at: string; ends_at: string };
 type AccountSubscription = EntitlementPlan & { status: string; starts_at: string | null; ends_at: string | null };
 
-function useAtlasSession(): AuthState {
+function clearRedeemQuery() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("redeem");
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+export function useAtlasSession(): AuthState {
   const [client, setClient] = useState<SupabaseClient | null>(null);
   const [session, setSession] = useState<DiscordSession | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,7 +58,7 @@ function useAtlasSession(): AuthState {
   return { client, session, loading, error };
 }
 
-function DashboardFrame({ session, client, active, children }: { session: DiscordSession; client: SupabaseClient | null; active: "servers" | "redeem"; children: ReactNode }) {
+function DashboardFrame({ session, client, active, onOpenRedeem, children }: { session: DiscordSession; client: SupabaseClient | null; active: "servers" | "redeem"; onOpenRedeem: () => void; children: ReactNode }) {
   const [accountOpen, setAccountOpen] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
@@ -87,7 +93,7 @@ function DashboardFrame({ session, client, active, children }: { session: Discor
       <Link href="/" className="dashboard-brand"><img src="/media/atlas/atlas-orbit.webp" alt=""/><span>ATLAS</span><small>CONTROL</small></Link>
       <nav className="dashboard-nav" aria-label="قائمة لوحة المستخدم">
         <Link className={active === "servers" ? "active" : ""} href="/dashboard"><LayoutDashboard size={16}/> سيرفراتي</Link>
-        <Link className={active === "redeem" ? "active" : ""} href="/redeem"><BadgeCheck size={16}/> استرداد كود</Link>
+        <button className={`dashboard-nav-redeem${active === "redeem" ? " active" : ""}`} type="button" onClick={onOpenRedeem}><BadgeCheck size={16}/> استرداد كود</button>
       </nav>
       <div className="dashboard-notification-area" ref={noticeRef}><button className="dashboard-notification-trigger" aria-label={`الإشعارات${notices.filter(item=>!item.read_at).length?`, ${notices.filter(item=>!item.read_at).length} غير مقروء`:""}`} aria-expanded={noticeOpen} onClick={()=>{setNoticeOpen(!noticeOpen);setAccountOpen(false)}}><Bell size={18}/>{notices.some(item=>!item.read_at)&&<i/>}</button>{noticeOpen&&<section className="dashboard-notification-popover" aria-label="إشعارات ATLAS"><h2>إشعاراتك</h2>{notices.length?notices.map(item=><article key={item.id} className={item.read_at?"":"unread"} onClick={()=>{if(!item.read_at)void markNoticeRead(item.id)}}><b>{item.title}</b><small>{new Date(item.created_at).toLocaleString("ar")}</small><div dangerouslySetInnerHTML={{__html:item.body_html}}/></article>):<p>لا توجد إشعارات حالياً.</p>}</section>}</div>
       <div className="dashboard-account" ref={accountRef}>
@@ -139,11 +145,13 @@ export function Dashboard() {
   const [reconnectRequired, setReconnectRequired] = useState(false);
   const [filter, setFilter] = useState("all");
   const [reloadKey, setReloadKey] = useState(0);
-  const [poster,setPoster]=useState<PosterSubscription|null>(null);const [posterError,setPosterError]=useState("");const [accountPlan,setAccountPlan]=useState<AccountSubscription|null>(null);const [planError,setPlanError]=useState("");const [banReason,setBanReason]=useState<string|null>(null);
+  const [poster,setPoster]=useState<PosterSubscription|null>(null);const [posterError,setPosterError]=useState("");const [accountPlan,setAccountPlan]=useState<AccountSubscription|null>(null);const [planError,setPlanError]=useState("");const [banReason,setBanReason]=useState<string|null>(null);const [dashboardRedeemOpen,setDashboardRedeemOpen]=useState(false);
   const [guildsOwner, setGuildsOwner] = useState("");
   const [usingCachedList, setUsingCachedList] = useState(false);
   const [lastGuildSyncAt, setLastGuildSyncAt] = useState<number | null>(null);
   const latestGuildRequest = useRef(0);
+
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("redeem") === "1") setDashboardRedeemOpen(true); }, []);
 
   useEffect(() => {
     let lastAutomaticRefresh = Date.now();
@@ -207,7 +215,7 @@ export function Dashboard() {
   const sorted = [...visible].sort((a, b) => Number(b.can_manage) - Number(a.can_manage) || a.name.localeCompare(b.name));
 
   if (banReason !== null) return <main className="dashboard-state" dir="rtl"><span className="dashboard-state-icon"><Shield size={25}/></span><h1>حسابك محظور</h1><p>{banReason}</p><button className="dashboard-button" onClick={()=>void auth.client?.auth.signOut().then(()=>location.assign("/"))}><LogOut size={17}/> تسجيل الخروج</button></main>;
-  return <DashboardFrame session={auth.session} client={auth.client} active="servers">
+  return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setDashboardRedeemOpen(true)}>
     <div className="dashboard-heading"><div><small>مساحة حسابك</small><h1>لوحة التحكم</h1><p>تظهر هنا السيرفرات التي تنتمي إليها. تفتح لوحة السيرفر للمالك أو لمن يملك صلاحية Discord Administrator، أيّاً كان اسم الرتبة.</p></div><button className="dashboard-refresh" disabled={loading} onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> تحديث القائمة</button></div>
     {reconnect && <ReconnectNotice error={error} onReconnect={login}/>}
     {error && !reconnect && <div className="dashboard-alert" role="alert"><CircleAlert size={19}/><div><b>{accountGuilds.length ? "تعذر تحديث قائمة Discord" : "تعذر تحميل سيرفرات Discord"}</b><p>{error}{accountGuilds.length && lastGuildSyncAt ? ` — بقيت آخر قائمة ناجحة ظاهرة (آخر تحديث ${new Date(lastGuildSyncAt).toLocaleString("ar")}).` : ""}</p><button onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> إعادة المحاولة</button></div></div>}
@@ -219,7 +227,8 @@ export function Dashboard() {
     </section>
     <div className="guild-list-heading"><div><h2>سيرفراتك</h2><p>لوحة السيرفر لا تُفتح إلا بعد تأكيد Discord وجود ATLAS، وبصلاحية المالك أو Administrator.</p></div><div className="guild-filters" role="group" aria-label="تصفية السيرفرات"><button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>الكل</button><button className={filter === "manage" ? "active" : ""} onClick={() => setFilter("manage")}>صلاحية إدارة</button><button className={filter === "member" ? "active" : ""} onClick={() => setFilter("member")}>عضو فقط</button></div></div>
     {loading && sorted.length === 0 ? <div className="dashboard-loading"><LoaderCircle className="spin" size={22}/> جارٍ جلب السيرفرات والتحقق من ATLAS…</div> : sorted.length ? <div className="guild-grid">{sorted.map((guild) => <GuildCard key={guild.id} guild={guild}/>)}</div> : error ? <div className="dashboard-empty" role="status"><Bot size={28}/><b>تعذّر تأكيد قائمة السيرفرات الآن</b><p>لم نتمكن من الوصول إلى Discord. لن نعتبر القائمة فارغة؛ أعد المحاولة بعد قليل.</p><button className="dashboard-button" onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> إعادة المحاولة</button></div> : <div className="dashboard-empty"><Bot size={28}/><b>لم نعثر على سيرفرات ضمن هذا الاختيار</b><p>تأكد من أنك منضم إلى سيرفرات Discord أو جرّب مرشحاً آخر.</p><a href="https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot" target="_blank" rel="noreferrer">إضافة ATLAS إلى سيرفر <ExternalLink size={14}/></a></div>}
-    <section className="poster-status-card"><div><small>اشتراك الحساب · يطبّق على جميع سيرفراتك</small><h2>{accountPlan?.name || "Free"}</h2><p>{accountPlan?.status === "active" && accountPlan.ends_at ? `نشط حتى ${new Date(accountPlan.ends_at).toLocaleDateString("ar")}` : "الخطة المجانية الافتراضية لحسابك."}</p>{planError&&<p role="status">تعذر التحقق من الخطة الآن: {planError}</p>}<Link href="/subscriptions">عرض الخطط</Link> · <Link href="/redeem">استرداد كود</Link></div></section>
+    <section className="poster-status-card"><div><small>اشتراك الحساب · يطبّق على جميع سيرفراتك</small><h2>{accountPlan?.name || "Free"}</h2><p>{accountPlan?.status === "active" && accountPlan.ends_at ? `نشط حتى ${new Date(accountPlan.ends_at).toLocaleDateString("ar")}` : "الخطة المجانية الافتراضية لحسابك."}</p>{planError&&<p role="status">تعذر التحقق من الخطة الآن: {planError}</p>}<Link href="/subscriptions">عرض الخطط</Link> · <button className="dashboard-inline-action" type="button" onClick={() => setDashboardRedeemOpen(true)}>استرداد كود</button></div></section>
+    <RedeemCodeDialog open={dashboardRedeemOpen} onClose={() => { setDashboardRedeemOpen(false); clearRedeemQuery(); }}/>
     <section className="poster-status-card"><div><small>Poster · حساب Discord</small><h2>{poster?.active?"Active":"لا يوجد منشور نشط"}</h2><p>هذا الاستحقاق user-scoped (مرتبط بحساب Discord)، وليس بخطة سيرفر.</p>{poster?.plan&&<p>الخطة: {poster.plan.name} · المنشورات النشطة: {poster.active_post_count}</p>}</div>{posterError&&<p role="status">حالة Poster غير متاحة: {posterError}{/(ترحيل|هجرة|migration|schema)/i.test(posterError) && " — قد يلزم مراجعة ترحيل قاعدة البيانات إذا كان إعداد Poster غير موجود."}</p>}{poster?.posts?.map((post,i)=><p key={post.id||i}>{post.title||"منشور Poster"} {post.url&&<a href={post.url} target="_blank" rel="noreferrer">فتح المنشور</a>}</p>)}</section>
   </DashboardFrame>;
 }
@@ -232,7 +241,10 @@ export function GuildDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [entitlement,setEntitlement]=useState<EntitlementPlan|null>(null);const [entitlementError,setEntitlementError]=useState("");
+  const [guildRedeemOpen,setGuildRedeemOpen]=useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("redeem") === "1") setGuildRedeemOpen(true); }, []);
 
   useEffect(() => {
     const refreshWhenAvailable = () => { if (document.visibilityState === "visible") setReloadKey((value) => value + 1); };
@@ -256,18 +268,19 @@ export function GuildDashboard() {
 
   const login = () => { void beginDiscordLogin(`/dashboard/servers/${encodeURIComponent(guildId)}`).catch((cause) => setError(cause instanceof Error ? cause.message : "تعذر بدء تسجيل الدخول.")); };
   if (auth.loading || !auth.session) return <AuthRequired loading={auth.loading} error={auth.error} onLogin={login}/>;
-  if (loading) return <DashboardFrame session={auth.session} client={auth.client} active="servers"><div className="dashboard-loading page-loading"><LoaderCircle className="spin" size={24}/> جارٍ التحقق من صلاحية الوصول…</div></DashboardFrame>;
+  if (loading) return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setGuildRedeemOpen(true)}><div className="dashboard-loading page-loading"><LoaderCircle className="spin" size={24}/> جارٍ التحقق من صلاحية الوصول…</div></DashboardFrame>;
 
-  return <DashboardFrame session={auth.session} client={auth.client} active="servers">
+  return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setGuildRedeemOpen(true)}>
     <Link className="dashboard-back" href="/dashboard"><ArrowRight size={16}/> الرجوع إلى سيرفراتي</Link>
     {error ? <section className="guild-access-denied"><span><Shield size={25}/></span><small>وصول محدود</small><h1>لا يمكن فتح لوحة هذا السيرفر</h1><p>{error}</p>{error.includes("إعادة ربط") && <button className="dashboard-button" onClick={login}><RefreshCw size={16}/> إعادة ربط Discord</button>}<a className="dashboard-button secondary" href="/dashboard">العودة إلى القائمة</a></section> : guild && <>
       <div className="dashboard-heading"><div><small>مساحة السيرفر</small><h1>{guild.name}</h1><p>تم التحقق من صلاحيتك مباشرة من Discord.</p></div><span className="guild-tag guild-tag-owner">{guild.owner ? <><Crown size={13}/> مالك السيرفر</> : <><Shield size={13}/> Administrator</>}</span></div>
-      <section className="guild-entitlements"><small>اشتراك حسابك · يطبّق على جميع سيرفراتك</small><h2>{entitlement?.name||"Free"}</h2>{entitlementError&&<p role="status">{entitlementError}</p>}{entitlement&&<><h3>صلاحيات الصفحات</h3><EntitlementList values={entitlement.page_entitlements}/><h3>الميزات المتاحة</h3><EntitlementList values={entitlement.feature_entitlements}/></>}<p>يُدار الاشتراك على مستوى حساب ATLAS، لذلك تظهر الخطة نفسها في كل سيرفرات الحساب.</p><Link href="/subscriptions">عرض الخطط <ChevronLeft size={15}/></Link> · <Link href="/redeem">استرداد كود هدية</Link></section><section className="guild-dev-card"><span className="guild-dev-icon"><Bot size={28}/></span><small>لوحة إعدادات ATLAS</small><h2>لوحة قيد التطوير</h2><p>تم تجهيز التحقق من صلاحية الوصول من Discord. إعدادات البوت وأدوات السيرفر ستظهر هنا عند اكتمال ربطها بالخلفية.</p><div><BadgeCheck size={16}/> الوصول للمالك أو لحامل صلاحية Administrator في Discord فقط.</div></section>
+      <section className="guild-entitlements"><small>اشتراك حسابك · يطبّق على جميع سيرفراتك</small><h2>{entitlement?.name||"Free"}</h2>{entitlementError&&<p role="status">{entitlementError}</p>}{entitlement&&<><h3>صلاحيات الصفحات</h3><EntitlementList values={entitlement.page_entitlements}/><h3>الميزات المتاحة</h3><EntitlementList values={entitlement.feature_entitlements}/></>}<p>يُدار الاشتراك على مستوى حساب ATLAS، لذلك تظهر الخطة نفسها في كل سيرفرات الحساب.</p><Link href="/subscriptions">عرض الخطط <ChevronLeft size={15}/></Link> · <button className="dashboard-inline-action" type="button" onClick={() => setGuildRedeemOpen(true)}>استرداد كود هدية</button></section><section className="guild-dev-card"><span className="guild-dev-icon"><Bot size={28}/></span><small>لوحة إعدادات ATLAS</small><h2>لوحة قيد التطوير</h2><p>تم تجهيز التحقق من صلاحية الوصول من Discord. إعدادات البوت وأدوات السيرفر ستظهر هنا عند اكتمال ربطها بالخلفية.</p><div><BadgeCheck size={16}/> الوصول للمالك أو لحامل صلاحية Administrator في Discord فقط.</div></section>
+      <RedeemCodeDialog open={guildRedeemOpen} onClose={() => { setGuildRedeemOpen(false); clearRedeemQuery(); }}/>
     </>}
   </DashboardFrame>;
 }
 
-export function RedeemCodeDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function RedeemCodeDialog({ open, onClose, onRedeemed }: { open: boolean; onClose: () => void; onRedeemed?: () => void }) {
   const auth = useAtlasSession();
   const dialogRef = useRef<HTMLElement | null>(null);
   const [code, setCode] = useState("");
@@ -303,13 +316,18 @@ export function RedeemCodeDialog({ open, onClose }: { open: boolean; onClose: ()
     try {
       const redeemed = await atlasAccountMutation<RedemptionResult>("/api/atlas/dashboard/codes/redeem", { code: code.trim() }, auth.session);
       setResult(redeemed); setCode("");
+      onRedeemed?.();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "تعذر استرداد الرمز."); }
     finally { setBusy(false); }
   };
 
   const startLogin = async () => {
     setLoginBusy(true); setError("");
-    try { await beginDiscordLogin("/subscriptions?redeem=1"); }
+    try {
+      const target = new URL(window.location.href);
+      target.searchParams.set("redeem", "1");
+      await beginDiscordLogin(`${target.pathname}${target.search}${target.hash}`);
+    }
     catch (cause) { setError(cause instanceof Error ? cause.message : "تعذر بدء تسجيل الدخول عبر Discord."); setLoginBusy(false); }
   };
   if (!open) return null;
