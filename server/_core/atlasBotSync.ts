@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import type { Express, Request, Response } from "express";
+import type { Router, Request, Response } from "express";
 
 // Link between the website and the bot. The bot calls /api/atlas/bot/sync; the dashboard reads and writes /bot.
 type Deps = {
@@ -25,7 +25,7 @@ export function cleanSettings(input: unknown, channels: Set<string>, roles: Set<
   return input as Record<string, unknown>;
 }
 
-export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameOrigin }: Deps) {
+export function registerBotSync(app: Router, { db, guildAuth, botInGuild, sameOrigin }: Deps) {
   const fail = (res: Response, status: number, error: string) => res.status(status).json({ error, code: "bot_link" });
   const table = "atlas_bot_guilds";
 
