@@ -11,10 +11,10 @@ export default function BotLinkPanel({ guildId, session }: { guildId: string; se
   const [form, setForm] = useState<Record<string, any>>({});
   const [message, setMessage] = useState("");
   const url = `/api/atlas/dashboard/guilds/${guildId}/bot`;
-  const load = useCallback(() => atlasDashboardRequest<Data>(url, session).then(setData).catch((e) => setMessage(e.message)), [url, session.access_token]);
+  const load = useCallback(() => atlasDashboardRequest<Data>(url, session).then(setData).catch((e) => setMessage(e.message)), [url, session]);
   useEffect(() => { void load(); const timer = setInterval(() => void load(), 15000); return () => clearInterval(timer); }, [load]);
 
-  if (!data?.linked) return <section className="atlas-bot-link"><h2>الربط المباشر بالبوت</h2><p>{message || (data ? "البوت لم يتصل بالموقع بعد. راجع ملف README_AR." : "جارٍ التحميل…")}</p></section>;
+  if (!data?.linked) return <section className="atlas-bot-link"><h2>الربط المباشر بالبوت</h2><p>{message || (data ? "البوت لم يتصل بعد. على جهاز البوت شغّل: python setup_link.py ثم أضف المفتاح الظاهر في Vercel باسم ATLAS_SYNC_SECRET وأعد النشر، ثم شغّل البوت." : "جارٍ التحميل…")}</p></section>;
 
   const value = (key: string) => (key in form ? form[key] : data.settings[key]) ?? "";
   const set = (key: string, v: unknown) => setForm((f) => ({ ...f, [key]: v }));

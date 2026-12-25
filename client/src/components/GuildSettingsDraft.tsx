@@ -6,6 +6,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import "@/styles/guildSettingsDraft.css";
+import { DiscordSelect, discordKinds, type Resources } from "@/components/DiscordSelect";
+import { atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
 import { IMAGE_FIELDS, RANGES, ImageField, RangeField } from "@/components/DraftControls";
 
 type FieldKind = "text" | "number" | "textarea" | "select" | "toggle";
@@ -53,7 +55,16 @@ const defaults: DraftValues = Object.fromEntries(allSections.flatMap((section) =
 function parseDraft(raw: string | null): DraftValues { try { const value = raw ? JSON.parse(raw) : {}; return value && typeof value === "object" && !Array.isArray(value) ? value as DraftValues : {}; } catch { return {}; } }
 function readDraft(storageKey: string): DraftValues { try { return { ...defaults, ...parseDraft(localStorage.getItem(storageKey)) }; } catch { return { ...defaults }; } }
 
-export default function GuildSettingsDraft({ guildId, guildName, accountId }: { guildId: string; guildName: string; accountId: string }) {
+export default function GuildSettingsDraft({ session, guildId, guildName, accountId }: { guildId: string; guildName: string; accountId: string; session: DiscordSession }) {
+  const [resources, setResources] = useState<Resources | null>(null);
+  const [resourceError, setResourceError] = useState("");
+  useEffect(() => {
+    let alive = true;
+    atlasDashboardRequest<Resources>(`/api/atlas/dashboard/guilds/${guildId}/resources`, session)
+      .then((r) => { if (alive) { setResources(r); setResourceError(""); } })
+      .catch((e) => { if (alive) setResourceError(e instanceof Error ? e.message : "تعذر التحميل"); });
+    return () => { alive = false; };
+  }, [guildId, session]);
   const storageKey = `atlas-server-settings-draft:${accountId}:${guildId}`;
   const [sectionId, setSectionId] = useState("overview");
   const [values, setValues] = useState<DraftValues>(() => readDraft(storageKey));
@@ -156,6 +167,8 @@ export default function GuildSettingsDraft({ guildId, guildName, accountId }: { 
           if (field.kind === "toggle") return <label className="atlas-draft-toggle" key={field.id}><span><b>{field.label}</b>{field.hint && <small>{field.hint}</small>}</span><input type="checkbox" checked={Boolean(value)} onChange={(event) => update(field, event)}/><i aria-hidden="true"/></label>;
           const common = { id: `draft-${field.id}`, value: String(value), onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => update(field, event), placeholder: field.placeholder || "أدخل قيمة…" };
           const set = (next: string) => update(field, { target: { value: next } } as ChangeEvent<HTMLInputElement>);
+          const kinds = !field.kind || field.kind === "text" || field.kind === "textarea" ? discordKinds(field.id, field.label) : null;
+          if (kinds) return <DiscordSelect key={key} label={field.label} value={String(value)} multiple={field.kind === "textarea"} kinds={kinds} data={resources} error={resourceError} onChange={set}/>;
           if (IMAGE_FIELDS.has(field.id)) return <ImageField key={key} label={field.label} hint={field.hint} value={String(value)} onChange={set}/>;
           if (field.kind === "number" && RANGES[field.id]) return <RangeField key={key} label={field.label} hint={field.hint} value={String(value)} onChange={set} range={RANGES[field.id]}/>;
           return <label className={`atlas-draft-field${field.kind === "textarea" ? " wide" : ""}`} htmlFor={common.id} key={field.id}><span>{field.label}</span>{field.kind === "textarea" ? <textarea {...common} rows={3}/> : field.kind === "select" ? <select {...common}><option value="">اختر قيمة</option>{[...(field.options || []), ...(value && !field.options?.includes(String(value)) ? [String(value)] : [])].map((option) => <option key={option} value={option}>{option}</option>)}</select> : <input {...common} type={field.kind === "number" ? "number" : "text"}/>}{field.hint && <small>{field.hint}</small>}</label>;

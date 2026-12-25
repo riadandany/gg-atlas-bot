@@ -1,5 +1,5 @@
 import express from "express";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { registerBotSync } from "./_core/atlasBotSync";
 
 it("links dashboard and bot end to end", async () => {
@@ -29,4 +29,19 @@ it("links dashboard and bot end to end", async () => {
     expect((await (await post("/bot/sync", snapshot)).json()).pending[0].settings.welcome_channel).toBe(channel);
     expect((await (await post("/bot/sync", { ...snapshot, applied: [{ guild_id: gid, version: 1 }] })).json()).pending).toEqual([]);
   } finally { server.close(); }
+});
+
+it("lists channels and roles for the pickers", async () => {
+  const gid = "123456789012345678";
+  const real = globalThis.fetch;
+  vi.stubGlobal("fetch", (url: any, init: any) => String(url).startsWith("https://discord.com")
+    ? Promise.resolve(Response.json(String(url).endsWith("channels") ? [{ id: "1", name: "a", type: 0, position: 0 }, { id: "2", name: "t", type: 15, position: 1 }] : [{ id: gid, name: "@everyone", position: 0 }, { id: "3", name: "mod", position: 1 }]))
+    : real(url, init));
+  const app = express();
+  registerBotSync(app, { db: async () => [], guildAuth: async () => ({ guilds: [{ id: gid, can_manage: true }] }), botInGuild: async () => true, sameOrigin: () => true });
+  const server = app.listen(0);
+  try {
+    const data = await (await real(`http://127.0.0.1:${(server.address() as any).port}/api/atlas/dashboard/guilds/${gid}/resources`)).json();
+    expect(data).toEqual({ channels: [{ id: "1", name: "a", type: 0 }], roles: [{ id: "3", name: "mod" }] });
+  } finally { server.close(); vi.unstubAllGlobals(); }
 });

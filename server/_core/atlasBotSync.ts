@@ -56,6 +56,29 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
     return { guild, row, waiting: Boolean(row && row.version > row.applied_version) };
   };
 
+  // Channel and role lists come straight from Discord, so the pickers work even while the bot host is offline.
+  app.get("/api/atlas/dashboard/guilds/:guildId/resources", async (req, res) => {
+    try {
+      const identity = await guildAuth(req, res);
+      if (!identity) return;
+      const guild = identity.guilds.find((g: any) => g.id === req.params.guildId);
+      if (!guild?.can_manage) return fail(res, 403, "صلاحية Administrator مطلوبة");
+      if (!await botInGuild(guild.id, res)) return;
+      const token = process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN;
+      const get = async (part: string) => {
+        const r = await fetch(`https://discord.com/api/v10/guilds/${guild.id}/${part}`, { headers: { Authorization: `Bot ${token}` } });
+        if (!r.ok) throw new Error(`Discord ${r.status}`);
+        return r.json() as Promise<any[]>;
+      };
+      const [channels, roles] = await Promise.all([get("channels"), get("roles")]);
+      res.setHeader("Cache-Control", "no-store");
+      return res.json({
+        channels: channels.filter((c) => [0, 2, 4, 5].includes(c.type)).sort((a, b) => a.position - b.position).map(({ id, name, type }) => ({ id, name, type })),
+        roles: roles.filter((r) => r.id !== guild.id && !r.managed).sort((a, b) => b.position - a.position).map(({ id, name }) => ({ id, name })),
+      });
+    } catch { return fail(res, 503, "تعذر جلب القنوات والرتب من Discord"); }
+  });
+
   app.get("/api/atlas/dashboard/guilds/:guildId/bot", async (req, res) => {
     try {
       const found = await load(req, res);
