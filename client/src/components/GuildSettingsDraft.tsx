@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import {
-  Activity, Bell, Boxes, Bot, ClipboardList, Command, Gamepad2, Gift, Layers3,
+  Activity, Bell, Boxes, Bot, ChevronLeft, ClipboardList, Command, Gamepad2, Gift, Layers3, LayoutDashboard,
   MessageSquareText, Pencil, RefreshCw, RotateCcw, Save, Search, Settings2, ShieldCheck,
   Sparkles, Star, Ticket, Trophy, Users, WandSparkles, X,
   type LucideIcon,
@@ -48,22 +48,18 @@ const sections: Array<{ group: string; items: SectionSpec[] }> = [
 const allSections = sections.flatMap((group) => group.items);
 const defaults: DraftValues = Object.fromEntries(allSections.flatMap((section) => section.groups.flatMap((group) => group.fields.map((field) => [`${section.id}.${field.id}`, field.kind === "toggle" ? false : ""] as const))));
 function parseDraft(raw: string | null): DraftValues { try { const value = raw ? JSON.parse(raw) : {}; return value && typeof value === "object" && !Array.isArray(value) ? value as DraftValues : {}; } catch { return {}; } }
+function readDraft(storageKey: string): DraftValues { try { return { ...defaults, ...parseDraft(localStorage.getItem(storageKey)) }; } catch { return { ...defaults }; } }
 
 export default function GuildSettingsDraft({ guildId, guildName, accountId }: { guildId: string; guildName: string; accountId: string }) {
   const storageKey = `atlas-server-settings-draft:${accountId}:${guildId}`;
-  const [sectionId, setSectionId] = useState("settings");
-  const [values, setValues] = useState<DraftValues>(defaults);
-  const [saved, setSaved] = useState<DraftValues>(defaults);
+  const [sectionId, setSectionId] = useState("overview");
+  const [values, setValues] = useState<DraftValues>(() => readDraft(storageKey));
+  const [saved, setSaved] = useState<DraftValues>(() => readDraft(storageKey));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState("");
-  const [hydrated, setHydrated] = useState(false);
 
-  useEffect(() => {
-    const next = { ...defaults, ...parseDraft(localStorage.getItem(storageKey)) };
-    setValues(next); setSaved(next); setHydrated(true);
-  }, [storageKey]);
-  const dirty = useMemo(() => hydrated && JSON.stringify(values) !== JSON.stringify(saved), [hydrated, values, saved]);
+  const dirty = useMemo(() => JSON.stringify(values) !== JSON.stringify(saved), [values, saved]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
@@ -72,6 +68,7 @@ export default function GuildSettingsDraft({ guildId, guildName, accountId }: { 
   }, [dirty]);
 
   const current = allSections.find((section) => section.id === sectionId) || allSections[0];
+  const isOverview = sectionId === "overview";
   const filtered = sections.map((category) => ({ ...category, items: category.items.filter((item) => !search.trim() || item.label.includes(search.trim()) || item.description.includes(search.trim())) })).filter((category) => category.items.length);
   const update = (field: FieldSpec, event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const value = field.kind === "toggle" ? (event.target as HTMLInputElement).checked : event.target.value;
@@ -88,17 +85,25 @@ export default function GuildSettingsDraft({ guildId, guildName, accountId }: { 
       <button className="atlas-draft-mobile-toggle" type="button" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X size={17}/> : <Settings2 size={17}/>} {current.label}</button>
       <aside className={`atlas-draft-sidebar${mobileOpen ? " is-open" : ""}`}>
         <label className="atlas-draft-search"><Search size={15}/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث عن قسم" aria-label="ابحث عن قسم"/></label>
+        <button className={`atlas-draft-home${isOverview ? " active" : ""}`} type="button" onClick={() => choose("overview")}><LayoutDashboard size={16}/><span>نظرة عامة</span></button>
         {filtered.map((category) => <div className="atlas-draft-nav-group" key={category.group}><small>{category.group}</small>{category.items.map((item) => { const Icon = item.icon; return <button key={item.id} className={item.id === sectionId ? "active" : ""} onClick={() => choose(item.id)}><Icon size={16}/><span>{item.label}</span></button>; })}</div>)}
         <div className="atlas-draft-sidebar-note"><ShieldCheck size={15}/><span>الدخول لهذه الصفحة تحقق مسبقًا من المالك/Administrator ووجود البوت في السيرفر.</span></div>
       </aside>
       <div className="atlas-draft-content">
-        <header className="atlas-draft-heading"><div><span>إعدادات السيرفر · مسودة</span><h3>{current.label}</h3><p>{current.description}</p></div><div className="atlas-draft-heading-actions"><button type="button" onClick={reset}><RotateCcw size={15}/> إعادة ضبط</button></div></header>
+        {isOverview ? <>
+          <header className="atlas-draft-overview-hero"><div><span>لوحة السيرفر</span><h2>{guildName}</h2><p>اختر النظام الذي تريد مراجعته. التغييرات هنا تجريبية ومحفوظة محليًا فقط، ولا ترسل إعدادات إلى Discord.</p></div><div className="atlas-draft-overview-mark"><Bot size={31}/><small>ATLAS</small></div></header>
+          <div className="atlas-draft-overview-stats"><div><b>{allSections.length}</b><span>نظامًا في القائمة</span></div><div><b>{allSections.reduce((sum, item) => sum + item.groups.reduce((groupSum, group) => groupSum + group.fields.length, 0), 0)}</b><span>حقلًا تجريبيًا</span></div><div><b>{Object.values(saved).filter((value) => value !== "" && value !== false).length}</b><span>قيمة محفوظة محليًا</span></div></div>
+          <div className="atlas-draft-overview-title"><div><small>الأقسام</small><h3>أنظمة السيرفر</h3></div><span><i/> واجهة تجريبية</span></div>
+          <div className="atlas-system-grid">{allSections.map((item) => { const Icon = item.icon; const fieldCount = item.groups.reduce((sum, group) => sum + group.fields.length, 0); const configuredCount = item.groups.flatMap((group) => group.fields).filter((field) => { const value = saved[`${item.id}.${field.id}`]; return value !== "" && value !== false && value !== undefined; }).length; return <button className="atlas-system-tile atlas-glare-hover" type="button" key={item.id} onClick={() => choose(item.id)}><span className="atlas-system-icon"><Icon size={20}/></span><span className="atlas-system-copy"><b>{item.label}</b><small>{configuredCount ? `${configuredCount} قيمة محفوظة محليًا` : `${fieldCount} حقلًا تجريبيًا`}</small></span><span className="atlas-system-state">مسودة</span><span className="atlas-system-open">فتح الإعدادات <ChevronLeft size={14}/></span></button>; })}</div>
+        </> : <>
+        <header className="atlas-draft-heading"><div><span>إعدادات السيرفر · مسودة</span><h3>{current.label}</h3><p>{current.description}</p></div><div className="atlas-draft-heading-actions"><button type="button" onClick={() => choose("overview")}><LayoutDashboard size={15}/> كل الأنظمة</button><button type="button" onClick={reset}><RotateCcw size={15}/> إعادة ضبط</button></div></header>
         <div className="atlas-draft-groups">{current.groups.map((group) => <section className="atlas-draft-card" key={group.title}><div className="atlas-draft-card-title"><h4>{group.title}</h4>{group.note && <p>{group.note}</p>}</div><div className="atlas-draft-fields">{group.fields.map((field) => {
           const key = `${sectionId}.${field.id}`; const value = values[key] ?? (field.kind === "toggle" ? false : "");
           if (field.kind === "toggle") return <label className="atlas-draft-toggle" key={field.id}><span><b>{field.label}</b>{field.hint && <small>{field.hint}</small>}</span><input type="checkbox" checked={Boolean(value)} onChange={(event) => update(field, event)}/><i aria-hidden="true"/></label>;
           const common = { id: `draft-${field.id}`, value: String(value), onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => update(field, event), placeholder: field.placeholder || "أدخل قيمة تجريبية…" };
           return <label className={`atlas-draft-field${field.kind === "textarea" ? " wide" : ""}`} htmlFor={common.id} key={field.id}><span>{field.label}</span>{field.kind === "textarea" ? <textarea {...common} rows={3}/> : field.kind === "select" ? <select {...common}><option value="">اختر قيمة</option>{(field.options || []).map((option) => <option key={option} value={option}>{option}</option>)}</select> : <input {...common} type={field.kind === "number" ? "number" : "text"}/>}{field.hint && <small>{field.hint}</small>}</label>;
         })}</div></section>)}</div>
+        </>}
         <div className="atlas-draft-disclaimer"><Bell size={16}/><span>لن يتغير إعداد أي شيء في Discord. يلزم لاحقًا تنفيذ واجهة API آمنة وربطها بمشروع البوت قبل تفعيل الحفظ الحقيقي أو أزرار الإرسال.</span></div>
       </div>
     </div>

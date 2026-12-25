@@ -118,8 +118,6 @@ function ReconnectNotice({ onReconnect, error }: { onReconnect: () => void; erro
   return <div className="dashboard-alert" role="alert"><CircleAlert size={19}/><div><b>يلزم إعادة ربط Discord</b><p>{error || "انتهت صلاحية تفويض Discord. أعد الربط لقراءة قائمة السيرفرات."}</p><button onClick={onReconnect}><RefreshCw size={15}/> إعادة ربط الحساب</button></div></div>;
 }
 
-function EntitlementList({values}:{values:string[]}){return values?.length?<ul>{values.map(value=><li key={value}><code dir="ltr">{value}</code></li>)}</ul>:<p>لا توجد صلاحيات مدرجة.</p>}
-
 function GuildCard({ guild }: { guild: GuildSummary }) {
   const icon = guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128` : "";
   const roleLabel = guild.owner ? "مالك" : guild.is_administrator ? "إداري · Administrator" : "عضو";
@@ -241,7 +239,6 @@ export function GuildDashboard() {
   const [guild, setGuild] = useState<GuildSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [entitlement,setEntitlement]=useState<EntitlementPlan|null>(null);const [entitlementError,setEntitlementError]=useState("");
   const [guildRedeemOpen,setGuildRedeemOpen]=useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -260,8 +257,8 @@ export function GuildDashboard() {
     let alive = true;
     setLoading(true);
     setError("");
-    void atlasDashboardRequest<{guild:GuildSummary;entitlement:EntitlementPlan|null;entitlementError?:string}>(`/api/atlas/dashboard/guilds/${encodeURIComponent(guildId)}/overview`, auth.session)
-      .then((result) => { if (alive) { setGuild(result.guild); setEntitlement(result.entitlement); setEntitlementError(result.entitlementError||""); } })
+    void atlasDashboardRequest<{guild:GuildSummary}>(`/api/atlas/dashboard/guilds/${encodeURIComponent(guildId)}/overview`, auth.session)
+      .then((result) => { if (alive) setGuild(result.guild); })
       .catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : "تعذر التحقق من ملكية السيرفر."); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
@@ -275,7 +272,7 @@ export function GuildDashboard() {
     <Link className="dashboard-back" href="/dashboard"><ArrowRight size={16}/> الرجوع إلى سيرفراتي</Link>
     {error ? <section className="guild-access-denied"><span><Shield size={25}/></span><small>وصول محدود</small><h1>لا يمكن فتح لوحة هذا السيرفر</h1><p>{error}</p>{error.includes("إعادة ربط") && <button className="dashboard-button" onClick={login}><RefreshCw size={16}/> إعادة ربط Discord</button>}<a className="dashboard-button secondary" href="/dashboard">العودة إلى القائمة</a></section> : guild && <>
       <div className="dashboard-heading"><div><small>مساحة السيرفر</small><h1>{guild.name}</h1><p>تم التحقق من صلاحيتك مباشرة من Discord.</p></div><span className="guild-tag guild-tag-owner">{guild.owner ? <><Crown size={13}/> مالك السيرفر</> : <><Shield size={13}/> Administrator</>}</span></div>
-      <section className="guild-entitlements"><small>اشتراك حسابك · يطبّق على جميع سيرفراتك</small><h2>{entitlement?.name||"Free"}</h2>{entitlementError&&<p role="status">{entitlementError}</p>}{entitlement&&<><h3>صلاحيات الصفحات</h3><EntitlementList values={entitlement.page_entitlements}/><h3>الميزات المتاحة</h3><EntitlementList values={entitlement.feature_entitlements}/></>}<p>يُدار الاشتراك على مستوى حساب ATLAS، لذلك تظهر الخطة نفسها في كل سيرفرات الحساب.</p><Link href="/subscriptions">عرض الخطط <ChevronLeft size={15}/></Link> · <button className="dashboard-inline-action" type="button" onClick={() => setGuildRedeemOpen(true)}>استرداد كود هدية</button></section><GuildSettingsDraft guildId={guild.id} guildName={guild.name} accountId={auth.session.user.id}/>
+      <GuildSettingsDraft key={`${auth.session.user.id}:${guild.id}`} guildId={guild.id} guildName={guild.name} accountId={auth.session.user.id}/>
       <RedeemCodeDialog open={guildRedeemOpen} onClose={() => { setGuildRedeemOpen(false); clearRedeemQuery(); }}/>
     </>}
   </DashboardFrame>;
