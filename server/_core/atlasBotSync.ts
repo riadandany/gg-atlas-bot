@@ -1,15 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import type { NextFunction, Request, Response } from "express";
-
-export type AtlasRouteHandler = (req: Request, res: Response, next: NextFunction) => unknown;
-export type AtlasRouteRegistrar = {
-  use: (path: string, ...handlers: AtlasRouteHandler[]) => unknown;
-  get: (path: string, ...handlers: AtlasRouteHandler[]) => unknown;
-  post: (path: string, ...handlers: AtlasRouteHandler[]) => unknown;
-  put: (path: string, ...handlers: AtlasRouteHandler[]) => unknown;
-  patch: (path: string, ...handlers: AtlasRouteHandler[]) => unknown;
-  delete: (path: string, ...handlers: AtlasRouteHandler[]) => unknown;
-};
+import type { Express, Request, Response } from "express";
 
 // Link between the website and the bot. The bot calls /api/atlas/bot/sync; the dashboard reads and writes /bot.
 type Deps = {
@@ -35,7 +25,7 @@ export function cleanSettings(input: unknown, channels: Set<string>, roles: Set<
   return input as Record<string, unknown>;
 }
 
-export function registerBotSync(app: AtlasRouteRegistrar, { db, guildAuth, botInGuild, sameOrigin }: Deps) {
+export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameOrigin }: Deps) {
   const fail = (res: Response, status: number, error: string) => res.status(status).json({ error, code: "bot_link" });
   const table = "atlas_bot_guilds";
 

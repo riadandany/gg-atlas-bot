@@ -1,6 +1,6 @@
-import { registerBotSync, type AtlasRouteRegistrar } from "./atlasBotSync.js";
+import { registerBotSync } from "./atlasBotSync.js";
 import { createHash, createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
-import type { Request, Response, NextFunction } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { parse as parseCookie } from "cookie";
 
 const COOKIE = "atlas_admin";
@@ -538,7 +538,7 @@ async function listGuildsWithBotPresence(guilds: DiscordGuild[]) {
   return guilds.map((guild) => ({ ...guild, atlas_bot_presence: presence.get(guild.id) || "unavailable" }));
 }
 
-export function registerAtlasApi(app: AtlasRouteRegistrar) {
+export function registerAtlasApi(app: Express) {
   registerBotSync(app, { db, guildAuth: dashboardGuildAuth, botInGuild: requireAtlasBotInGuild, sameOrigin });
   app.post("/api/atlas/webhooks/discord-post", async (req, res) => {
     const secret = process.env.ATLAS_DISCORD_WEBHOOK_SECRET || "";
