@@ -1,0 +1,23 @@
+.atlas-feature-icons>div{position:relative}
+.atlas-orbit{position:relative;z-index:4;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:32px;max-width:1240px;margin:40px auto;padding:clamp(24px,5vw,64px);border:1px solid rgba(180,139,58,.28);border-radius:28px;background:linear-gradient(145deg,#fffefa,#f1eee5);color:#211f1a}
+.atlas-orbit-copy{display:flex;flex-direction:column;align-items:flex-start;gap:16px}
+.atlas-orbit-copy img{border-radius:50%}
+.atlas-orbit-copy h2{margin:0;font-size:clamp(26px,3.4vw,42px);line-height:1.35}
+.atlas-orbit-copy p{margin:0;line-height:1.8;opacity:.8}
+html[data-atlas-theme="dark"] .atlas-orbit{background:linear-gradient(145deg,#191714,#211d17);color:#f7f0e2}
+@media(max-width:800px){.atlas-orbit{grid-template-columns:minmax(0,1fr);margin:24px 14px;text-align:center}.atlas-orbit-copy{align-items:center}}
+.atlas-orbit{overflow:hidden}
+.atlas-orbit-copy{min-width:0}
+.atlas-armillary{position:relative;width:min(100%,380px);aspect-ratio:1;margin-inline:auto;transform-style:preserve-3d}
+.atlas-sphere{position:absolute;inset:24%;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 34% 30%,#6f83a2,#1e2c52 28%,#111a36 70%,#080d1f)}
+.atlas-sphere i{position:absolute;inset:0;border:1px solid rgba(223,189,112,.65);border-radius:50%}
+.atlas-sphere i:nth-child(1){transform:scaleX(.66)}
+.atlas-sphere i:nth-child(2){transform:scaleX(.28)}
+.atlas-sphere i:nth-child(3){transform:scaleY(.04)}
+.atlas-sphere i:nth-child(4){inset:22% 6%;border-width:1px 0}
+.atlas-sphere i:nth-child(5){inset:8% 24%;border-width:1px 0}
+.atlas-ring{position:absolute;inset:6%;border-radius:50%;border:7px solid #dfbd70;box-shadow:inset 0 0 0 2px #bd913b,0 0 0 1px #bd913b;animation:atlas-spin 14s linear infinite}
+.atlas-ring:nth-of-type(3){inset:11%;animation-duration:19s;animation-delay:-6s}
+.atlas-ring:nth-of-type(4){inset:2%;animation-duration:24s;animation-delay:-13s}
+@keyframes atlas-spin{from{transform:rotateX(68deg) rotateY(-18deg) rotateZ(0)}50%{transform:rotateX(52deg) rotateY(38deg) rotateZ(180deg)}to{transform:rotateX(68deg) rotateY(-18deg) rotateZ(360deg)}}
+@media(prefers-reduced-motion:reduce){.atlas-ring{animation-play-state:paused}}

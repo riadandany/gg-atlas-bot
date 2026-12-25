@@ -1,0 +1,2 @@
+# اختياري: أوامر الصوت /join /play. يحتاج PyNaCl و FFmpeg.
+discord.py[voice]>=2.7,<3.0

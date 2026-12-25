@@ -7,7 +7,10 @@ import { themeConfig } from "@/config/themeConfig";
 import type { CloudController } from "@/lib/kin/cloud";
 import type { CursorController } from "@/lib/kin/cursor";
 import AtlasPublicPlanTeaser from "@/components/AtlasPublicPlanTeaser";
+import AtlasOrbitShowcase from "@/components/AtlasOrbitShowcase";
+import { ShineBorder } from "@/components/magicui/shine-border";
 import "@/styles/atlas.css";
+import "@/styles/showcase.css";
 
 const botInvite = "https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot";
 const chapters = [
@@ -283,7 +286,8 @@ export default function Home() {
         <div className="atlas-scroll-cue">اسحب للاستكشاف <ArrowDown size={15} /></div>
         <span className="atlas-index">0{i + 1}<i> / 04</i></span>
       </section>)}
-      <section className="atlas-feature-band" id="features-band"><div><img className="atlas-banner-asset" src="/media/atlas/atlas-banner-ar.gif" alt="ATLAS Bot — الشعار والهوية العربية" loading="lazy" decoding="async"/><span>01 — مجتمع ديسكورد</span><h2>بوابة أوضح لإدارة مجتمعك.</h2><p>راجع خطط ATLAS واستحقاقاتها، وتعرّف على صلاحيات الوصول قبل فتح لوحة السيرفر. الإعداد الظاهر هنا لا يثبت وحده تنفيذ البوت للميزة.</p></div><div className="atlas-feature-icons"><div><Bot /><b>مصمم لـ Discord</b><small>إضافة مباشرة للسيرفر</small></div><div><Gauge /><b>صلاحيات مؤكدة</b><small>المالك أو Administrator</small></div><div><Command /><b>خطط واستحقاقات</b><small>وفق بيانات الخطط الحالية</small></div></div></section>
+      <section className="atlas-feature-band" id="features-band"><div><img className="atlas-banner-asset" src="/media/atlas/atlas-banner-ar.gif" alt="ATLAS Bot — الشعار والهوية العربية" loading="lazy" decoding="async"/><span>01 — مجتمع ديسكورد</span><h2>بوابة أوضح لإدارة مجتمعك.</h2><p>راجع خطط ATLAS واستحقاقاتها، وتعرّف على صلاحيات الوصول قبل فتح لوحة السيرفر. الإعداد الظاهر هنا لا يثبت وحده تنفيذ البوت للميزة.</p></div><div className="atlas-feature-icons"><div><ShineBorder /><Bot /><b>مصمم لـ Discord</b><small>إضافة مباشرة للسيرفر</small></div><div><ShineBorder /><Gauge /><b>صلاحيات مؤكدة</b><small>المالك أو Administrator</small></div><div><ShineBorder /><Command /><b>خطط واستحقاقات</b><small>وفق بيانات الخطط الحالية</small></div></div></section>
+      <AtlasOrbitShowcase inviteUrl={botInvite} />
       <section className="atlas-video-section" aria-labelledby="atlas-video-title"><div><p className="atlas-kicker">داخل عالم ATLAS</p><h2 id="atlas-video-title">أدواتٌ عملية، ومجتمعٌ أكثر تنظيماً.</h2><p>شاهد لمحة عن الإشراف والتفاعل والحماية التي يقدمها ATLAS لمجتمعك.</p></div><video controls playsInline preload="metadata" poster="/media/atlas/atlas-ad-poster.jpg" aria-label="فيديو تعريفي عن ATLAS"><source src="/media/atlas/atlas-ad.mp4" type="video/mp4"/>متصفحك لا يدعم تشغيل الفيديو.</video></section>
       <AtlasPublicPlanTeaser />
       <footer className="atlas-footer"><Link href="#top" className="atlas-brand"><img src="/media/atlas/atlas-orbit.webp" alt=""/><span>ATLAS</span><small>BOT</small></Link><span>أدوات عملية لإدارة مجتمعات Discord.</span><nav aria-label="روابط الموقع"><Link href="/features">المزايا</Link><Link href="/subscriptions">الاشتراكات</Link></nav><a href={botInvite} target="_blank" rel="noreferrer">إضافة البوت <ChevronLeft size={16} /></a></footer>

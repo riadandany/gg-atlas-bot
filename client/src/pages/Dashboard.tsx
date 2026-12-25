@@ -5,6 +5,8 @@ import { Link, Redirect, useParams } from "wouter";
 import { applySavedAtlasTheme, atlasAccountMutation, atlasAccountRequest, atlasDashboardMutation, atlasDashboardRequest, atlasGuildInviteUrl, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
 import { readAtlasGuildCache, writeAtlasGuildCache } from "@/lib/atlasGuildCache";
 import "@/styles/dashboard.css";
+import BotLinkPanel from "@/components/BotLinkPanel";
+import DashboardWelcome from "@/components/DashboardWelcome";
 import GuildSettingsDraft from "@/components/GuildSettingsDraft";
 
 type AuthState = {
@@ -109,6 +111,7 @@ function DashboardFrame({ session, client, active, onOpenRedeem, children }: { s
       </div>
     </header>
     <section className="dashboard-content">{children}</section>
+    <nav className="atlas-bottom-nav" aria-label="التنقل السريع"><Link href="/dashboard"><LayoutDashboard size={19}/>الرئيسية</Link><Link href="/subscriptions"><Crown size={19}/>الاشتراكات</Link><button type="button" onClick={onOpenRedeem}><BadgeCheck size={19}/>استرداد كود</button><Link href="/features"><Bot size={19}/>المزايا</Link></nav>
     <footer className="dashboard-footer"><Shield size={14}/> يتم التحقق من عضوية السيرفر وملكيته من Discord عند كل طلب.</footer>
   </main>;
 }
@@ -219,7 +222,7 @@ export function Dashboard() {
 
   if (banReason !== null) return <main className="dashboard-state" dir="rtl"><span className="dashboard-state-icon"><Shield size={25}/></span><h1>حسابك محظور</h1><p>{banReason}</p><button className="dashboard-button" onClick={()=>void auth.client?.auth.signOut().then(()=>location.assign("/"))}><LogOut size={17}/> تسجيل الخروج</button></main>;
   return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setDashboardRedeemOpen(true)}>
-    <div className="dashboard-heading"><div><small>مساحة حسابك</small><h1>لوحة التحكم</h1><p>تظهر هنا السيرفرات التي تنتمي إليها. تفتح لوحة السيرفر للمالك أو لمن يملك صلاحية Discord Administrator، أيّاً كان اسم الرتبة.</p></div><button className="dashboard-refresh" disabled={loading} onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> تحديث القائمة</button></div>
+    <DashboardWelcome name={discordDisplayName(auth.session.user)} guilds={accountGuilds} plan={accountPlan?.name} loading={loading} onRefresh={() => { setError(""); setReloadKey((value) => value + 1); }}/>
     {reconnect && <ReconnectNotice error={error} onReconnect={login}/>}
     {error && !reconnect && <div className="dashboard-alert" role="alert"><CircleAlert size={19}/><div><b>{accountGuilds.length ? "تعذر تحديث قائمة Discord" : "تعذر تحميل سيرفرات Discord"}</b><p>{error}{accountGuilds.length && lastGuildSyncAt ? ` — بقيت آخر قائمة ناجحة ظاهرة (آخر تحديث ${new Date(lastGuildSyncAt).toLocaleString("ar")}).` : ""}</p><button onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> إعادة المحاولة</button></div></div>}
     {usingCachedList && !error && lastGuildSyncAt && <div className="dashboard-alert dashboard-cache-note" role="status"><Shield size={18}/><div><b>قائمة محفوظة لهذا الحساب</b><p>نعرض آخر قائمة ناجحة من {new Date(lastGuildSyncAt).toLocaleString("ar")}. يتم التحقق مجدداً من Discord قبل فتح لوحة أي سيرفر.</p></div></div>}
@@ -286,6 +289,7 @@ export function GuildDashboard() {
     <Link className="dashboard-back" href="/dashboard"><ArrowRight size={16}/> الرجوع إلى سيرفراتي</Link>
     {error ? <section className="guild-access-denied"><span><Shield size={25}/></span><small>{errorCode.includes("rate_limited") || errorCode === "network_error" ? "تعذّر التحقق مؤقتًا" : "وصول محدود"}</small><h1>{errorCode.includes("rate_limited") || errorCode === "network_error" ? "تعذّر التحقق من السيرفر الآن" : "لا يمكن فتح لوحة هذا السيرفر"}</h1><p>{error}</p>{errorCode === "discord_reauth_required" || error.includes("إعادة ربط") ? <button className="dashboard-button" onClick={login}><RefreshCw size={16}/> إعادة ربط Discord</button> : <button className="dashboard-button" onClick={retry}><RefreshCw size={16}/> إعادة المحاولة</button>}<a className="dashboard-button secondary" href="/dashboard">العودة إلى القائمة</a></section> : guild && <>
       <div className="dashboard-heading"><div><small>مساحة السيرفر</small><h1>{guild.name}</h1><p>تم التحقق من صلاحيتك مباشرة من Discord.</p></div><span className="guild-tag guild-tag-owner">{guild.owner ? <><Crown size={13}/> مالك السيرفر</> : <><Shield size={13}/> Administrator</>}</span></div>
+      <BotLinkPanel guildId={guild.id} session={auth.session}/>
       <GuildSettingsDraft key={`${auth.session.user.id}:${guild.id}`} guildId={guild.id} guildName={guild.name} accountId={auth.session.user.id}/>
       <RedeemCodeDialog open={guildRedeemOpen} onClose={() => { setGuildRedeemOpen(false); clearRedeemQuery(); }}/>
     </>}

@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+from urllib.parse import urlparse
+
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from .common import send_error
+
+
+class Music(commands.Cog):
+    """Basic direct-stream player; it intentionally does not scrape streaming platforms."""
+
+    def __init__(self, bot: commands.Bot) -> None:
+        self.bot = bot
+
+    async def _voice_check(self, interaction: discord.Interaction) -> discord.VoiceChannel | discord.StageChannel | None:
+        if not isinstance(interaction.user, discord.Member) or not interaction.user.voice:
+            await send_error(interaction, "ادخل روم صوتي أولاً.")
+            return None
+        return interaction.user.voice.channel
+
+    @app_commands.command(name="join", description="إدخال البوت إلى الروم الصوتي الخاص بك")
+    @app_commands.guild_only()
+    async def join(self, interaction: discord.Interaction) -> None:
+        channel = await self._voice_check(interaction)
+        if channel is None:
+            return
+        await interaction.response.defer()
+        try:
+            voice = interaction.guild.voice_client
+            if voice and voice.is_connected():
+                if voice.channel.id != channel.id:
+                    await voice.move_to(channel)
+            else:
+                await channel.connect()
+        except RuntimeError:
+            return await send_error(interaction, "ميزة الصوت غير مثبتة. ثبّت PyNaCl حسب README_TERMUX.md.")
+        except (discord.Forbidden, discord.HTTPException) as exc:
+            return await send_error(interaction, f"تعذر دخول الروم الصوتي: {type(exc).__name__}.")
+        await interaction.followup.send(f"🔊 دخلت {channel.mention}.")
+
+    @app_commands.command(name="leave", description="إخراج البوت من الروم الصوتي")
+    @app_commands.guild_only()
+    async def leave(self, interaction: discord.Interaction) -> None:
+        voice = interaction.guild.voice_client
+        if not voice:
+            return await interaction.response.send_message("أنا لست في روم صوتي.", ephemeral=True)
+        await voice.disconnect(force=True)
+        await interaction.response.send_message("👋 خرجت من الروم الصوتي.")
+
+    @app_commands.command(name="play", description="تشغيل رابط بث صوتي مباشر يدعمه FFmpeg")
+    @app_commands.guild_only()
+    async def play(self, interaction: discord.Interaction, url: str) -> None:
+        channel = await self._voice_check(interaction)
+        if channel is None:
+            return
+        parsed = urlparse(url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            return await send_error(interaction, "أرسل رابط بث مباشر يبدأ بـ https:// أو http://.")
+        await interaction.response.defer()
+        try:
+            voice = interaction.guild.voice_client or await channel.connect()
+            if voice.channel.id != channel.id:
+                return await interaction.followup.send("يجب أن تكون في نفس الروم الصوتي الموجود فيه البوت.", ephemeral=True)
+            if voice.is_playing() or voice.is_paused():
+                voice.stop()
+            source = discord.FFmpegPCMAudio(url, before_options="-protocol_whitelist http,https,tcp,tls,crypto -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5", options="-vn")
+            voice.play(source)
+            await interaction.followup.send("🎶 بدأ تشغيل رابط البث المباشر.")
+        except RuntimeError:
+            await interaction.followup.send("ميزة الصوت غير مثبتة. ثبّت PyNaCl حسب README_TERMUX.md.", ephemeral=True)
+        except (discord.ClientException, discord.Forbidden, discord.HTTPException, OSError) as exc:
+            await interaction.followup.send(
+                f"تعذر التشغيل ({type(exc).__name__}). تأكد من تثبيت FFmpeg وPyNaCl وأن الرابط بث صوتي مباشر.",
+                ephemeral=True,
+            )
+
+    @app_commands.command(name="stop", description="إيقاف الصوت الحالي")
+    @app_commands.guild_only()
+    async def stop(self, interaction: discord.Interaction) -> None:
+        voice = interaction.guild.voice_client
+        if not voice or not voice.is_playing():
+            return await interaction.response.send_message("لا يوجد صوت يعمل حالياً.", ephemeral=True)
+        voice.stop()
+        await interaction.response.send_message("⏹️ تم إيقاف التشغيل.")
+
+    @app_commands.command(name="pause", description="إيقاف الصوت مؤقتاً")
+    @app_commands.guild_only()
+    async def pause(self, interaction: discord.Interaction) -> None:
+        voice = interaction.guild.voice_client
+        if not voice or not voice.is_playing():
+            return await interaction.response.send_message("لا يوجد صوت يعمل حالياً.", ephemeral=True)
+        voice.pause()
+        await interaction.response.send_message("⏸️ تم الإيقاف المؤقت.")
+
+    @app_commands.command(name="resume", description="استئناف الصوت")
+    @app_commands.guild_only()
+    async def resume(self, interaction: discord.Interaction) -> None:
+        voice = interaction.guild.voice_client
+        if not voice or not voice.is_paused():
+            return await interaction.response.send_message("الصوت ليس متوقفاً مؤقتاً.", ephemeral=True)
+        voice.resume()
+        await interaction.response.send_message("▶️ تم استئناف التشغيل.")
+
+
+async def setup(bot: commands.Bot) -> None:
+    await bot.add_cog(Music(bot))

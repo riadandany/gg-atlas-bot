@@ -1,0 +1,9 @@
+.admin-page-picker{min-width:0;margin:0;padding:14px;border:1px solid rgba(223,189,112,.5);border-radius:16px;grid-column:1/-1}
+.admin-page-picker>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:8px;margin-top:10px}
+.admin-page-picker button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 10px;border:1px solid rgba(223,189,112,.45);border-radius:12px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.admin-page-picker button[aria-pressed="true"]{background:#dfbd70;border-color:#bd913b;color:#211f1a;font-weight:700}
+.admin-page-picker .admin-page-all{min-height:32px;font-size:12px}
+.admin-content .admin-card{border-color:rgba(223,189,112,.5);border-radius:22px;box-shadow:inset 0 3px 0 rgba(223,189,112,.75),0 14px 34px rgba(38,32,21,.08)}
+.admin-sidebar button{border-radius:13px;transition:background .18s,box-shadow .18s}
+.admin-sidebar button.active{box-shadow:inset -3px 0 0 #bd913b}
+.admin-content :is(input,select,textarea):focus-visible{outline:2px solid #bd913b;outline-offset:2px}
