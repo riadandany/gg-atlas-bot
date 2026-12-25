@@ -89,6 +89,10 @@ function DashboardFrame({ session, client, active, onOpenRedeem, children }: { s
     try { sessionStorage.setItem("atlas-exit-notice", "تم تسجيل الخروج من حسابك بأمان."); } catch { /* Storage is optional. */ }
     location.assign("/");
   };
+  const requestLogout = () => {
+    const request = new CustomEvent<() => void>("atlas:before-exit", { detail: () => { void logout(); }, cancelable: true });
+    if (window.dispatchEvent(request)) void logout();
+  };
   return <main className="atlas-dashboard" dir="rtl">
     <header className="dashboard-topbar">
       <Link href="/" className="dashboard-brand"><img src="/media/atlas/atlas-orbit.webp" alt=""/><span>ATLAS</span><small>CONTROL</small></Link>
@@ -101,7 +105,7 @@ function DashboardFrame({ session, client, active, onOpenRedeem, children }: { s
         <button className="dashboard-account-trigger" aria-haspopup="menu" aria-expanded={accountOpen} onClick={() => {setAccountOpen(!accountOpen);setNoticeOpen(false)}}>
           <span className="dashboard-avatar">{avatar ? <img src={avatar} alt=""/> : name.slice(0, 1)}</span><span>{name}</span><ChevronLeft size={15}/>
         </button>
-        {accountOpen && <div className="dashboard-account-menu" role="menu"><strong>{name}</strong><small>{user.email || "حساب Discord متصل"}</small><button role="menuitem" onClick={() => void logout()}><LogOut size={15}/> تسجيل الخروج من ATLAS</button></div>}
+        {accountOpen && <div className="dashboard-account-menu" role="menu"><strong>{name}</strong><small>{user.email || "حساب Discord متصل"}</small><button role="menuitem" onClick={requestLogout}><LogOut size={15}/> تسجيل الخروج من ATLAS</button></div>}
       </div>
     </header>
     <section className="dashboard-content">{children}</section>
@@ -157,7 +161,7 @@ export function Dashboard() {
     const refreshWhenAvailable = () => {
       if (document.visibilityState !== "visible") return;
       const now = Date.now();
-      if (now - lastAutomaticRefresh < 7000) return;
+      if (now - lastAutomaticRefresh < 30000) return;
       lastAutomaticRefresh = now;
       setReloadKey((value) => value + 1);
     };
@@ -239,13 +243,21 @@ export function GuildDashboard() {
   const [guild, setGuild] = useState<GuildSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
   const [guildRedeemOpen,setGuildRedeemOpen]=useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => { if (new URLSearchParams(window.location.search).get("redeem") === "1") setGuildRedeemOpen(true); }, []);
 
   useEffect(() => {
-    const refreshWhenAvailable = () => { if (document.visibilityState === "visible") setReloadKey((value) => value + 1); };
+    let lastAutomaticRefresh = Date.now();
+    const refreshWhenAvailable = () => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastAutomaticRefresh < 30000) return;
+      lastAutomaticRefresh = now;
+      setReloadKey((value) => value + 1);
+    };
     window.addEventListener("online", refreshWhenAvailable);
     window.addEventListener("focus", refreshWhenAvailable);
     document.addEventListener("visibilitychange", refreshWhenAvailable);
@@ -257,20 +269,22 @@ export function GuildDashboard() {
     let alive = true;
     setLoading(true);
     setError("");
+    setErrorCode("");
     void atlasDashboardRequest<{guild:GuildSummary}>(`/api/atlas/dashboard/guilds/${encodeURIComponent(guildId)}/overview`, auth.session)
       .then((result) => { if (alive) setGuild(result.guild); })
-      .catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : "تعذر التحقق من ملكية السيرفر."); })
+      .catch((cause) => { if (alive) { setError(cause instanceof Error ? cause.message : "تعذر التحقق من ملكية السيرفر."); setErrorCode(typeof (cause as { code?: unknown })?.code === "string" ? String((cause as { code: string }).code) : ""); } })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [guildId, auth.session?.access_token, auth.session?.provider_token, reloadKey]);
 
   const login = () => { void beginDiscordLogin(`/dashboard/servers/${encodeURIComponent(guildId)}`).catch((cause) => setError(cause instanceof Error ? cause.message : "تعذر بدء تسجيل الدخول.")); };
+  const retry = () => { setError(""); setErrorCode(""); setReloadKey((value) => value + 1); };
   if (auth.loading || !auth.session) return <AuthRequired loading={auth.loading} error={auth.error} onLogin={login}/>;
   if (loading) return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setGuildRedeemOpen(true)}><div className="dashboard-loading page-loading"><LoaderCircle className="spin" size={24}/> جارٍ التحقق من صلاحية الوصول…</div></DashboardFrame>;
 
   return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setGuildRedeemOpen(true)}>
     <Link className="dashboard-back" href="/dashboard"><ArrowRight size={16}/> الرجوع إلى سيرفراتي</Link>
-    {error ? <section className="guild-access-denied"><span><Shield size={25}/></span><small>وصول محدود</small><h1>لا يمكن فتح لوحة هذا السيرفر</h1><p>{error}</p>{error.includes("إعادة ربط") && <button className="dashboard-button" onClick={login}><RefreshCw size={16}/> إعادة ربط Discord</button>}<a className="dashboard-button secondary" href="/dashboard">العودة إلى القائمة</a></section> : guild && <>
+    {error ? <section className="guild-access-denied"><span><Shield size={25}/></span><small>{errorCode.includes("rate_limited") || errorCode === "network_error" ? "تعذّر التحقق مؤقتًا" : "وصول محدود"}</small><h1>{errorCode.includes("rate_limited") || errorCode === "network_error" ? "تعذّر التحقق من السيرفر الآن" : "لا يمكن فتح لوحة هذا السيرفر"}</h1><p>{error}</p>{errorCode === "discord_reauth_required" || error.includes("إعادة ربط") ? <button className="dashboard-button" onClick={login}><RefreshCw size={16}/> إعادة ربط Discord</button> : <button className="dashboard-button" onClick={retry}><RefreshCw size={16}/> إعادة المحاولة</button>}<a className="dashboard-button secondary" href="/dashboard">العودة إلى القائمة</a></section> : guild && <>
       <div className="dashboard-heading"><div><small>مساحة السيرفر</small><h1>{guild.name}</h1><p>تم التحقق من صلاحيتك مباشرة من Discord.</p></div><span className="guild-tag guild-tag-owner">{guild.owner ? <><Crown size={13}/> مالك السيرفر</> : <><Shield size={13}/> Administrator</>}</span></div>
       <GuildSettingsDraft key={`${auth.session.user.id}:${guild.id}`} guildId={guild.id} guildName={guild.name} accountId={auth.session.user.id}/>
       <RedeemCodeDialog open={guildRedeemOpen} onClose={() => { setGuildRedeemOpen(false); clearRedeemQuery(); }}/>

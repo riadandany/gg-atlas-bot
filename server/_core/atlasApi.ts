@@ -527,7 +527,8 @@ async function listGuildsWithBotPresence(guilds: DiscordGuild[]) {
           }
         }
       };
-      await Promise.all(Array.from({ length: Math.min(6, manageable.length) }, () => worker()));
+      // Keep the per-user burst modest; Discord may rate-limit a batch of guild checks.
+      await Promise.all(Array.from({ length: Math.min(2, manageable.length) }, () => worker()));
     }
   } catch (error) {
     console.warn("ATLAS bot presence list unavailable", { stage: "network", error_name: error instanceof Error ? error.name : "unknown" });
