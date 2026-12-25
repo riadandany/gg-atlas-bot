@@ -438,6 +438,7 @@ async function dashboardGuildAuth(req: Request, res: Response): Promise<{ guilds
 async function requireAtlasBotInGuild(guildId: string, res: Response): Promise<boolean> {
   const botToken = process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN;
   if (!botToken) {
+    console.warn("ATLAS bot presence verification failed", { stage: "token_configuration", configured: false });
     res.status(503).json({ error: "تعذر التحقق من وجود بوت ATLAS؛ أضف DISCORD_BOT_TOKEN في إعدادات Vercel ثم أعد النشر. الوصول إلى لوحة السيرفر معطّل حتى ينجح التحقق.", code: "bot_presence_unconfigured" });
     return false;
   }
@@ -446,11 +447,13 @@ async function requireAtlasBotInGuild(guildId: string, res: Response): Promise<b
       headers: { Authorization: `Bot ${botToken}` },
     });
     if (!identityResponse.ok) {
+      console.warn("ATLAS bot presence verification failed", { stage: "bot_identity", discord_status: identityResponse.status });
       res.status(503).json({ error: "تعذر التحقق من هوية بوت ATLAS. تحقّق من سر البوت في Vercel؛ أُغلق الوصول احتياطياً.", code: "bot_presence_unavailable" });
       return false;
     }
     const botIdentity = await identityResponse.json().catch(() => null);
     if (botIdentity?.id !== "1584606026991403131") {
+      console.warn("ATLAS bot presence verification failed", { stage: "bot_identity_mismatch", discord_status: identityResponse.status });
       res.status(503).json({ error: "سر Discord المضبوط لا يعود إلى بوت ATLAS المتوقع؛ أُغلق الوصول احتياطياً.", code: "bot_presence_unavailable" });
       return false;
     }
@@ -462,16 +465,19 @@ async function requireAtlasBotInGuild(guildId: string, res: Response): Promise<b
       return false;
     }
     if (!response.ok) {
+      console.warn("ATLAS bot presence verification failed", { stage: "guild_membership", discord_status: response.status });
       res.status(503).json({ error: "تعذر التحقق من عضوية بوت ATLAS في Discord. تحقّق من صلاحية سر البوت ثم أعد المحاولة.", code: response.status === 429 ? "bot_presence_rate_limited" : "bot_presence_unavailable" });
       return false;
     }
     const guild = await response.json().catch(() => null);
     if (guild?.id !== guildId) {
+      console.warn("ATLAS bot presence verification failed", { stage: "guild_identity_mismatch", discord_status: response.status });
       res.status(503).json({ error: "لم يُرجع Discord هوية السيرفر المتوقعة؛ أُغلق الوصول احتياطياً.", code: "bot_presence_unavailable" });
       return false;
     }
     return true;
-  } catch {
+  } catch (error) {
+    console.warn("ATLAS bot presence verification failed", { stage: "network", error_name: error instanceof Error ? error.name : "unknown" });
     res.status(503).json({ error: "تعذر الاتصال بـ Discord للتحقق من وجود بوت ATLAS؛ أُغلق الوصول احتياطياً.", code: "bot_presence_unavailable" });
     return false;
   }
@@ -485,6 +491,7 @@ async function listGuildsWithBotPresence(guilds: DiscordGuild[]) {
 
   const botToken = process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN;
   if (!botToken) {
+    console.warn("ATLAS bot presence list unavailable", { stage: "token_configuration", configured: false });
     for (const guild of manageable) presence.set(guild.id, "unavailable");
     return guilds.map((guild) => ({ ...guild, atlas_bot_presence: presence.get(guild.id)! }));
   }
@@ -493,6 +500,7 @@ async function listGuildsWithBotPresence(guilds: DiscordGuild[]) {
     const identity = await fetch("https://discord.com/api/v10/users/@me", { headers: { Authorization: `Bot ${botToken}` } });
     const bot = identity.ok ? await identity.json().catch(() => null) : null;
     if (bot?.id !== "1584606026991403131") {
+      console.warn("ATLAS bot presence list unavailable", { stage: identity.ok ? "bot_identity_mismatch" : "bot_identity", discord_status: identity.status });
       for (const guild of manageable) presence.set(guild.id, "unavailable");
     } else {
       let cursor = 0;
@@ -504,19 +512,25 @@ async function listGuildsWithBotPresence(guilds: DiscordGuild[]) {
               headers: { Authorization: `Bot ${botToken}` },
             });
             if (response.status === 404) presence.set(guild.id, "absent");
-            else if (!response.ok) presence.set(guild.id, "unavailable");
+            else if (!response.ok) {
+              console.warn("ATLAS bot presence list unavailable", { stage: "guild_membership", discord_status: response.status });
+              presence.set(guild.id, "unavailable");
+            }
             else {
               const result = await response.json().catch(() => null);
+              if (result?.id !== guild.id) console.warn("ATLAS bot presence list unavailable", { stage: "guild_identity_mismatch", discord_status: response.status });
               presence.set(guild.id, result?.id === guild.id ? "present" : "unavailable");
             }
-          } catch {
+          } catch (error) {
+            console.warn("ATLAS bot presence list unavailable", { stage: "network", error_name: error instanceof Error ? error.name : "unknown" });
             presence.set(guild.id, "unavailable");
           }
         }
       };
       await Promise.all(Array.from({ length: Math.min(6, manageable.length) }, () => worker()));
     }
-  } catch {
+  } catch (error) {
+    console.warn("ATLAS bot presence list unavailable", { stage: "network", error_name: error instanceof Error ? error.name : "unknown" });
     for (const guild of manageable) presence.set(guild.id, "unavailable");
   }
   return guilds.map((guild) => ({ ...guild, atlas_bot_presence: presence.get(guild.id) || "unavailable" }));

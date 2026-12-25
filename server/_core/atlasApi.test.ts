@@ -357,6 +357,19 @@ describe("ATLAS dashboard guild access", () => {
     expect(result.body.code).toBe("bot_presence_unavailable");
     expect(result.body).not.toHaveProperty("name");
   });
+
+  it("logs only a safe verification stage and status without tokens or guild identifiers", async () => {
+    const logged = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal("fetch", dashboardFetch({ botGuildStatus: 429 }));
+    const result = await dashboard("/api/atlas/dashboard/guilds/owned", dashboardHeaders);
+    expect(result.status).toBe(503);
+    expect(result.body.code).toBe("bot_presence_rate_limited");
+    expect(logged).toHaveBeenCalledWith("ATLAS bot presence verification failed", { stage: "guild_membership", discord_status: 429 });
+    const serializedLogs = JSON.stringify(logged.mock.calls);
+    expect(serializedLogs).not.toContain("test-bot-token");
+    expect(serializedLogs).not.toContain("discord-token-never-log");
+    expect(serializedLogs).not.toContain("owned");
+  });
 });
 
 
