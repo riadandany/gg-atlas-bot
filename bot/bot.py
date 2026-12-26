@@ -75,6 +75,16 @@ EXTENSIONS = (
     "cogs.automation",
     "cogs.site_sync",
     "cogs.onboarding",
+    "cogs.streaks",
+    "cogs.prison",
+    "cogs.autoreact",
+    "cogs.counter",
+    "cogs.schedule",
+    "cogs.birthdays",
+    "cogs.season",
+    "cogs.emergency",
+    "cogs.waiting_room",
+    "cogs.voice_speaker",
 )
 
 

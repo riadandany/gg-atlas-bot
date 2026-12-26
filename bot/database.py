@@ -47,6 +47,21 @@ DEFAULTS: dict[str, Any] = {
     "starboard_channel": None,
     "starboard_threshold": 3,
     "ai_channel_id": None,
+    "streak_channel": None,
+    "prison_role": None,
+    "prison_channel": None,
+    "prison_appeal_channel": None,
+    "warn_jail_threshold": 3,
+    "warn_jail_minutes": 60,
+    "member_counter_channel": None,
+    "birthday_channel": None,
+    "birthday_role": None,
+    "season_enabled": False,
+    "season_channel": None,
+    "season_prize": 5000,
+    "season_last_month": None,
+    "emergency_active": False,
+    "waiting_room_enabled": True,
 }
 
 SCHEMA = """
@@ -180,6 +195,61 @@ CREATE TABLE IF NOT EXISTS starboard_posts (
     starboard_message_id INTEGER NOT NULL,
     stars INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS streaks (
+    guild_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    current INTEGER NOT NULL DEFAULT 0,
+    best INTEGER NOT NULL DEFAULT 0,
+    last_day TEXT,
+    shields INTEGER NOT NULL DEFAULT 0,
+    lost INTEGER NOT NULL DEFAULT 0,
+    lost_day TEXT,
+    PRIMARY KEY (guild_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_streaks_rank ON streaks(guild_id, current DESC);
+CREATE TABLE IF NOT EXISTS prison_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    phrase TEXT NOT NULL,
+    minutes INTEGER NOT NULL DEFAULT 0,
+    created REAL NOT NULL,
+    UNIQUE (guild_id, phrase)
+);
+CREATE TABLE IF NOT EXISTS prisoners (
+    guild_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    roles_json TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    jailed_at REAL NOT NULL,
+    release_at REAL,
+    PRIMARY KEY (guild_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS autoreact (
+    guild_id INTEGER NOT NULL,
+    channel_id INTEGER NOT NULL,
+    emoji TEXT NOT NULL,
+    PRIMARY KEY (guild_id, channel_id, emoji)
+);
+CREATE TABLE IF NOT EXISTS scheduled_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    channel_id INTEGER NOT NULL,
+    message TEXT NOT NULL,
+    hour INTEGER NOT NULL,
+    minute INTEGER NOT NULL,
+    repeat TEXT NOT NULL DEFAULT 'once',
+    weekday INTEGER NOT NULL DEFAULT 0,
+    next_run REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_scheduled_due ON scheduled_messages(next_run);
+CREATE TABLE IF NOT EXISTS birthdays (
+    guild_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    day INTEGER NOT NULL,
+    month INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_birthdays_date ON birthdays(month, day);
 CREATE INDEX IF NOT EXISTS idx_xp_rank ON xp(guild_id, xp DESC);
 CREATE INDEX IF NOT EXISTS idx_economy_rank ON economy(guild_id, balance DESC);
 CREATE INDEX IF NOT EXISTS idx_warnings_user ON warnings(guild_id, user_id);

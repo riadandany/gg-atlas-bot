@@ -45,6 +45,9 @@ class VoiceGreeter(commands.Cog):
     ) -> None:
         if not ENABLED or member.bot:
             return
+        # غرفة الانتظار تملك اتصال البوت الصوتي في هذا السيرفر؛ الترحيب العام يتعارض معها.
+        if await self.bot.db.get(member.guild.id, "prison_channel") and await self.bot.db.get(member.guild.id, "waiting_room_enabled"):
+            return
         # نتجاهل كتم/فك كتم وغيرها؛ نهتم فقط بالدخول لروم صوتي.
         if after.channel is None or before.channel == after.channel:
             return

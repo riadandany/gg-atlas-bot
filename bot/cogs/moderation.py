@@ -133,8 +133,15 @@ class Moderation(commands.Cog):
             "SELECT COUNT(*) AS total FROM warnings WHERE guild_id=? AND user_id=?",
             (interaction.guild.id, member.id),
         )
+        jailed_note = ""
+        threshold = int(await self.bot.db.get(interaction.guild.id, "warn_jail_threshold") or 0)
+        prison = self.bot.get_cog("Prison")
+        if threshold and prison is not None and total["total"] >= threshold:
+            minutes = int(await self.bot.db.get(interaction.guild.id, "warn_jail_minutes") or 60)
+            error = await prison.jail(interaction.guild, member, minutes, f"وصل {total['total']} تحذيرات")
+            jailed_note = "\n🚔 تم سجنه تلقائياً بسبب عدد التحذيرات." if error is None else f"\n⚠️ ما قدرت أسجنه: {error}"
         await interaction.response.send_message(
-            f"⚠️ تم تسجيل تحذير على {member.mention}. إجمالي التحذيرات المسجلة: **{total['total']}**.",
+            f"⚠️ تم تسجيل تحذير على {member.mention}. إجمالي التحذيرات المسجلة: **{total['total']}**.{jailed_note}",
             ephemeral=True,
         )
         await log_event(self.bot, interaction.guild, f"⚠️ تحذير {member} بواسطة {interaction.user}: {reason}")
