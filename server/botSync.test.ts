@@ -1,6 +1,6 @@
 import express from "express";
 import { expect, it, vi } from "vitest";
-import { registerBotSync } from "./_core/atlasBotSync";
+import { registerBotAdmin, registerBotSync } from "./_core/atlasBotSync";
 
 it("links dashboard and bot end to end", async () => {
   const gid = "123456789012345678", channel = "223456789012345678", secret = "s".repeat(40);
@@ -35,13 +35,30 @@ it("lists channels and roles for the pickers", async () => {
   const gid = "123456789012345678";
   const real = globalThis.fetch;
   vi.stubGlobal("fetch", (url: any, init: any) => String(url).startsWith("https://discord.com")
-    ? Promise.resolve(Response.json(String(url).endsWith("channels") ? [{ id: "1", name: "a", type: 0, position: 0 }, { id: "2", name: "t", type: 15, position: 1 }] : [{ id: gid, name: "@everyone", position: 0 }, { id: "3", name: "mod", position: 1 }]))
+    ? Promise.resolve(Response.json(String(url).endsWith("emojis") ? [] : String(url).endsWith("channels") ? [{ id: "1", name: "a", type: 0, position: 0 }, { id: "2", name: "t", type: 15, position: 1 }] : [{ id: gid, name: "@everyone", position: 0 }, { id: "3", name: "mod", position: 1 }]))
     : real(url, init));
   const app = express();
   registerBotSync(app, { db: async () => [], guildAuth: async () => ({ guilds: [{ id: gid, can_manage: true }] }), botInGuild: async () => true, sameOrigin: () => true });
   const server = app.listen(0);
   try {
     const data = await (await real(`http://127.0.0.1:${(server.address() as any).port}/api/atlas/dashboard/guilds/${gid}/resources`)).json();
-    expect(data).toEqual({ channels: [{ id: "1", name: "a", type: 0 }], roles: [{ id: "3", name: "mod" }] });
+    expect(data).toEqual({ channels: [{ id: "1", name: "a", type: 0 }], roles: [{ id: "3", name: "mod" }], emojis: [] });
   } finally { server.close(); vi.unstubAllGlobals(); }
+});
+
+it("admin saves bot status and the bot receives it", async () => {
+  process.env.ATLAS_SYNC_SECRET = "s".repeat(40);
+  let row: any;
+  const db = async (_p: string, init?: RequestInit) => { if (init?.method === "POST") row = JSON.parse(String(init.body))[0]; return row ? [row] : []; };
+  const app = express(); app.use(express.json());
+  const pass = (_q: any, _s: any, next: any) => next();
+  registerBotAdmin(app, { db, auth: pass, allow: () => pass, sameOrigin: () => true });
+  registerBotSync(app, { db, guildAuth: async () => null, botInGuild: async () => true, sameOrigin: () => true });
+  const server = app.listen(0);
+  const post = (path: string, body: unknown) => fetch(`http://127.0.0.1:${(server.address() as any).port}/api/atlas/${path}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${"s".repeat(40)}` }, body: JSON.stringify(body) });
+  try {
+    expect((await post("admin/bot-profile", { config: { status: "nope" } })).status).toBe(400);
+    expect((await post("admin/bot-profile", { config: { status: "idle" } })).status).toBe(200);
+    expect((await (await post("bot/sync", { guilds: [] })).json()).global).toEqual({ status: "idle" });
+  } finally { server.close(); }
 });

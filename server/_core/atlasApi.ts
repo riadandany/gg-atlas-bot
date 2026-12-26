@@ -1,4 +1,4 @@
-import { registerBotSync } from "./atlasBotSync.js";
+import { registerBotAdmin, registerBotSync } from "./atlasBotSync.js";
 import { createHash, createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response, NextFunction } from "express";
 import { parse as parseCookie } from "cookie";
@@ -539,6 +539,7 @@ async function listGuildsWithBotPresence(guilds: DiscordGuild[]) {
 }
 
 export function registerAtlasApi(app: Express) {
+  registerBotAdmin(app, { db, auth, allow, sameOrigin });
   registerBotSync(app, { db, guildAuth: dashboardGuildAuth, botInGuild: requireAtlasBotInGuild, sameOrigin });
   app.post("/api/atlas/webhooks/discord-post", async (req, res) => {
     const secret = process.env.ATLAS_DISCORD_WEBHOOK_SECRET || "";

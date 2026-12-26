@@ -1,7 +1,8 @@
 import { X } from "lucide-react";
 import "@/styles/discordSelect.css";
 
-export type Resources = { channels: { id: string; name: string; type: number }[]; roles: { id: string; name: string }[] };
+export type Resources = { channels: { id: string; name: string; type: number }[]; roles: { id: string; name: string }[]; emojis?: Emoji[] };
+export type Emoji = { id: string; name: string; animated: boolean };
 
 /** Which Discord lists a settings field needs, or null for an ordinary field. */
 export function discordKinds(id: string, label: string) {

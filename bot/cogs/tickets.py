@@ -287,6 +287,10 @@ class TicketPanelView(discord.ui.View):
             for index, (_key, info) in enumerate(entries):
                 self.add_item(TicketTypeButton(index, info[0], type_icon(info), button_style))
         style_view(self)
+        if style in ("buttons", "embed_buttons"):
+            for child, (_key, info) in zip(self.children, entries):
+                if len(info) > 4 and isinstance(child, TicketTypeButton):
+                    child.item.style = getattr(discord.ButtonStyle, info[4], child.item.style)
 
     @discord.ui.select(
         custom_id="ameer:ticket:type",
@@ -419,6 +423,24 @@ class TicketPanelView(discord.ui.View):
             return
         await interaction.followup.send(f"✅ تم فتح تذكرتك: {channel.mention}", ephemeral=True)
         await log_event(self.bot, guild, f"🎫 فتح {interaction.user.mention} تذكرة جديدة: {channel.mention}.")
+
+
+async def publish_panel(bot: commands.Bot, channel: discord.TextChannel) -> None:
+    """Posts the ticket panel designed in the website."""
+    guild = channel.guild
+    custom = await bot.db.get(guild.id, "panel") or {}
+    style = custom.get("style") if custom.get("style") in ("menu", "buttons", "embed_buttons") else "menu"
+    types = await get_types(bot, guild.id)
+    try:
+        color = int(str(custom.get("color") or "C9A84C").lstrip("#"), 16)
+    except ValueError:
+        color = 0xC9A84C
+    embed = make_embed(custom.get("title") or "مركز الدعم الفني", custom.get("text") or "اختر نوع التذكرة بالأسفل.", color)
+    if custom.get("image"):
+        embed.set_image(url=custom["image"])
+    if guild.icon:
+        embed.set_thumbnail(url=guild.icon.url)
+    await channel.send(embed=embed, view=TicketPanelView(bot, types, style))
 
 
 class CloseModal(discord.ui.Modal, title="تأكيد إغلاق التذكرة"):

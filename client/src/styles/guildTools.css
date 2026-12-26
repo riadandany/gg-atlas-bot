@@ -1,0 +1,38 @@
+.atlas-guild-tabs{min-width:0}
+.atlas-guild-tabs>[role=tablist]{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;padding:6px;margin-bottom:14px;border:1px solid #dfbd70;border-radius:16px;background:#fffefa}
+.atlas-guild-tabs>[role=tablist] button{min-height:44px;border:0;border-radius:11px;background:none;color:#211f1a;font:inherit;font-size:14px;cursor:pointer}
+.atlas-guild-tabs>[role=tablist] button[aria-selected=true]{background:#dfbd70;font-weight:700}
+.atlas-tool-card{display:flex;flex-direction:column;gap:14px;padding:clamp(16px,3vw,28px);border:1px solid #dfbd70;border-radius:22px;background:#fffefa;color:#211f1a}
+.atlas-tool-card h2,.atlas-tool-card p{margin:0}
+.atlas-tool-card label{display:flex;flex-direction:column;gap:7px}
+.atlas-tool-card :is(input,textarea),.atlas-editor textarea{width:100%;padding:11px;border:1px solid #e6ddc9;border-radius:12px;background:#fffefa;color:#211f1a;font:inherit;font-size:16px}
+.atlas-tool-actions{display:flex;flex-wrap:wrap;gap:10px}
+.atlas-tool-actions button{flex:1 1 140px;min-height:46px;border:1px solid #211f1a;border-radius:13px;background:#211f1a;color:#fffefa;cursor:pointer}
+.atlas-tool-actions button.ghost{background:none;color:#211f1a}
+.atlas-tool-actions button:disabled{opacity:.45}
+.atlas-identity-preview{display:flex;gap:12px;align-items:center;padding:14px;border-radius:16px;background:#313338;color:#fff}
+.atlas-identity-preview :is(img,span){width:64px;height:64px;flex:none;border-radius:50%;display:grid;place-items:center;background:#dfbd70;color:#211f1a}
+.atlas-identity-preview div{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.atlas-editor{display:flex;flex-direction:column;gap:8px;min-width:0}
+.atlas-editor-tools,.atlas-editor-menu{display:flex;flex-wrap:wrap;gap:6px}
+.atlas-editor-menu{max-height:170px;overflow-y:auto;padding:8px;border:1px solid #dfbd70;border-radius:12px}
+.atlas-editor :is(.atlas-editor-tools,.atlas-editor-menu) button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:40px;min-height:38px;padding:6px 10px;border:1px solid #dfbd70;border-radius:10px;background:#fffefa;color:#211f1a;font:inherit;cursor:pointer}
+.atlas-discord-preview{padding:12px 14px;border-radius:14px;background:#313338;color:#f2f3f5}
+.atlas-discord-preview em{font-size:10px;font-style:normal;padding:1px 5px;border-radius:4px;background:#5865f2}
+.atlas-discord-preview p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.atlas-discord-preview img{display:inline;vertical-align:middle}
+@media(max-width:600px){.atlas-bot-grid{grid-template-columns:minmax(0,1fr)}.atlas-bot-link>button{width:100%;min-height:48px}}
+.atlas-admin-bot{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;align-items:start;min-width:0}
+.atlas-admin-bot>[role=status]{grid-column:1/-1}
+.atlas-tool-card select{width:100%;min-height:46px;padding:10px;border:1px solid #e6ddc9;border-radius:12px;background:#fffefa;color:#211f1a;font:inherit}
+.atlas-studio{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;align-items:start}
+.atlas-ticket-type{display:grid;grid-template-columns:48px minmax(0,1fr) 44px;gap:8px;padding:10px;border:1px solid #e6ddc9;border-radius:14px}
+.atlas-ticket-type>.wide,.atlas-emoji-grid,.atlas-swatches{grid-column:1/-1}
+.atlas-ticket-type button,.atlas-add-type{min-height:42px;border:1px solid #dfbd70;border-radius:11px;background:#fffefa;color:#211f1a;cursor:pointer}
+.atlas-emoji-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px;max-height:180px;overflow-y:auto}
+.atlas-swatches{display:flex;gap:10px}
+.atlas-swatches button{width:42px;border-width:3px;border-color:transparent}
+.atlas-swatches button[aria-pressed=true]{border-color:#dfbd70;box-shadow:0 0 0 2px #211f1a}
+.atlas-preview-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.atlas-preview-buttons span{display:inline-flex;gap:6px;align-items:center;padding:8px 14px;border-radius:8px;color:#fff}
+.atlas-discord-preview select{margin-top:10px}

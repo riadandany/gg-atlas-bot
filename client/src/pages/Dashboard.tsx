@@ -5,6 +5,9 @@ import { Link, Redirect, useParams } from "wouter";
 import { applySavedAtlasTheme, atlasAccountMutation, atlasAccountRequest, atlasDashboardMutation, atlasDashboardRequest, atlasGuildInviteUrl, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
 import { readAtlasGuildCache, writeAtlasGuildCache } from "@/lib/atlasGuildCache";
 import "@/styles/dashboard.css";
+import TicketStudio from "@/components/TicketStudio";
+import GuildTabs from "@/components/GuildTabs";
+import GuildIdentityCard from "@/components/GuildIdentityCard";
 import BotLinkPanel from "@/components/BotLinkPanel";
 import DashboardWelcome from "@/components/DashboardWelcome";
 import GuildSettingsDraft from "@/components/GuildSettingsDraft";
@@ -289,8 +292,7 @@ export function GuildDashboard() {
     <Link className="dashboard-back" href="/dashboard"><ArrowRight size={16}/> الرجوع إلى سيرفراتي</Link>
     {error ? <section className="guild-access-denied"><span><Shield size={25}/></span><small>{errorCode.includes("rate_limited") || errorCode === "network_error" ? "تعذّر التحقق مؤقتًا" : "وصول محدود"}</small><h1>{errorCode.includes("rate_limited") || errorCode === "network_error" ? "تعذّر التحقق من السيرفر الآن" : "لا يمكن فتح لوحة هذا السيرفر"}</h1><p>{error}</p>{errorCode === "discord_reauth_required" || error.includes("إعادة ربط") ? <button className="dashboard-button" onClick={login}><RefreshCw size={16}/> إعادة ربط Discord</button> : <button className="dashboard-button" onClick={retry}><RefreshCw size={16}/> إعادة المحاولة</button>}<a className="dashboard-button secondary" href="/dashboard">العودة إلى القائمة</a></section> : guild && <>
       <div className="dashboard-heading"><div><small>مساحة السيرفر</small><h1>{guild.name}</h1><p>تم التحقق من صلاحيتك مباشرة من Discord.</p></div><span className="guild-tag guild-tag-owner">{guild.owner ? <><Crown size={13}/> مالك السيرفر</> : <><Shield size={13}/> Administrator</>}</span></div>
-      <BotLinkPanel guildId={guild.id} session={auth.session}/>
-      <GuildSettingsDraft session={auth.session} key={`${auth.session.user.id}:${guild.id}`} guildId={guild.id} guildName={guild.name} accountId={auth.session.user.id}/>
+      <GuildTabs key={guild.id} tabs={[["البوت والرسائل", <BotLinkPanel guildId={guild.id} session={auth.session} server={guild.name}/>], ["هوية البوت", <GuildIdentityCard guildId={guild.id} session={auth.session}/>], ["التذاكر", <TicketStudio guildId={guild.id} session={auth.session}/>], ["كل الأنظمة", <GuildSettingsDraft session={auth.session} key={`${auth.session.user.id}:${guild.id}`} guildId={guild.id} guildName={guild.name} accountId={auth.session.user.id}/>]]}/>
       <RedeemCodeDialog open={guildRedeemOpen} onClose={() => { setGuildRedeemOpen(false); clearRedeemQuery(); }}/>
     </>}
   </DashboardFrame>;

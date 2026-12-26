@@ -1,3 +1,5 @@
+import MessageEditor from "@/components/MessageEditor";
+import type { Emoji } from "@/components/DiscordSelect";
 import { useCallback, useEffect, useState } from "react";
 import { atlasDashboardMutation, atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
 import "@/styles/botLink.css";
@@ -6,10 +8,12 @@ type Item = { id: string; name: string };
 type Data = { linked: boolean; online?: boolean; waiting?: boolean; channels: Item[]; roles: Item[]; settings: Record<string, any> };
 const CHANNELS = [["welcome_channel", "قناة الترحيب"], ["goodbye_channel", "قناة المغادرة"], ["log_channel", "قناة السجلات"], ["suggest_channel", "قناة الاقتراحات"], ["level_up_channel", "قناة المستويات"], ["starboard_channel", "لوحة النجوم"]];
 
-export default function BotLinkPanel({ guildId, session }: { guildId: string; session: DiscordSession }) {
+export default function BotLinkPanel({ guildId, session, server }: { guildId: string; session: DiscordSession; server: string }) {
   const [data, setData] = useState<Data | null>(null);
   const [form, setForm] = useState<Record<string, any>>({});
   const [message, setMessage] = useState("");
+  const [emojis, setEmojis] = useState<Emoji[]>([]);
+  useEffect(() => { atlasDashboardRequest<{ emojis: Emoji[] }>(`/api/atlas/dashboard/guilds/${guildId}/resources`, session).then((r) => setEmojis(r.emojis || [])).catch(() => setEmojis([])); }, [guildId, session.access_token]);
   const url = `/api/atlas/dashboard/guilds/${guildId}/bot`;
   const load = useCallback(() => atlasDashboardRequest<Data>(url, session).then(setData).catch((e) => setMessage(e.message)), [url, session]);
   useEffect(() => { void load(); const timer = setInterval(() => void load(), 15000); return () => clearInterval(timer); }, [load]);
@@ -29,7 +33,7 @@ export default function BotLinkPanel({ guildId, session }: { guildId: string; se
     <h2>الربط المباشر بالبوت <small>{data.online ? "🟢 متصل" : "🔴 غير متصل"}{data.waiting && " · بانتظار التطبيق"}</small></h2>
     <p>هذه الإعدادات تصل إلى البوت. الأقسام الأخرى بالأسفل ما زالت تُحفظ على جهازك فقط.</p>
     <div className="atlas-bot-grid">{CHANNELS.map((c) => select(c, data.channels, "# "))}{select(["autorole_id", "الرتبة التلقائية"], data.roles, "@ ")}
-      {[["welcome_text", "رسالة الترحيب"], ["goodbye_text", "رسالة المغادرة"]].map(([key, label]) => <label key={key}>{label}<textarea rows={3} maxLength={1500} placeholder="أهلاً {user} في {server}! أنت العضو {count}" value={value(key)} onChange={(e) => set(key, e.target.value)} /></label>)}
+      {[["welcome_text", "رسالة الترحيب"], ["goodbye_text", "رسالة المغادرة"]].map(([key, label]) => <MessageEditor key={key} label={label} variables server={server} emojis={emojis} value={String(value(key))} onChange={(v) => set(key, v)} />)}
       <label>عدد النجوم المطلوب: {value("starboard_threshold") || 3}<input type="range" min={1} max={50} value={value("starboard_threshold") || 3} onChange={(e) => set("starboard_threshold", Number(e.target.value))} /></label>
       <label className="atlas-bot-check"><input type="checkbox" checked={Boolean(value("welcome_image"))} onChange={(e) => set("welcome_image", e.target.checked)} />بطاقة ترحيب بالصورة</label>
     </div>

@@ -8,10 +8,20 @@ import aiohttp
 import discord
 from discord.ext import commands, tasks
 
+from cogs.tickets import TICKET_TYPES, publish_panel
+
 log = logging.getLogger("ameer.site_sync")
 CHANNEL_KEYS = ("welcome_channel", "goodbye_channel", "log_channel", "suggest_channel", "level_up_channel", "starboard_channel")
 TEXT_KEYS = ("welcome_text", "goodbye_text")
 KEYS = (*CHANNEL_KEYS, *TEXT_KEYS, "autorole_id", "welcome_image", "starboard_threshold")
+
+
+async def set_presence(bot: commands.Bot, fallback: str = "/help • ATLAS ULTRA") -> None:
+    """Apply the status chosen in the website's admin panel."""
+    config = await bot.db.get(0, "atlas_global") or {}
+    kind = getattr(discord.ActivityType, config.get("presence_type") or "watching", discord.ActivityType.watching)
+    status = getattr(discord.Status, config.get("status") or "online", discord.Status.online)
+    await bot.change_presence(status=status, activity=discord.Activity(type=kind, name=config.get("presence_text") or fallback))
 
 
 class SiteSync(commands.Cog):
@@ -44,6 +54,14 @@ class SiteSync(commands.Cog):
         current = {key: data.get(key) for key in KEYS}
         for key in (*CHANNEL_KEYS, "autorole_id"):
             current[key] = str(current[key]) if current[key] else None
+        panel = data.get("panel") or {}
+        current["panel"] = {k: panel.get(k) or "" for k in ("title", "text", "image")}
+        current["panel"]["style"] = panel.get("style") if panel.get("style") in ("buttons", "embed_buttons") else "menu"
+        current["ticket_types"] = [{"key": k, "name": v[0], "emoji": v[2], "desc": v[3], "color": v[4] if len(v) > 4 else "secondary"}
+                                   for k, v in list((data.get("ticket_types") or TICKET_TYPES).items())[:25]]
+        current["ticket_welcome"] = data.get("ticket_welcome") or ""
+        for key in ("ticket_category", "ticket_support_role", "ticket_log_channel"):
+            current[key] = str(data[key]) if data.get(key) else None
         return {
             "guild_id": str(guild.id),
             "channels": [{"id": str(c.id), "name": c.name} for c in guild.text_channels],
@@ -51,7 +69,35 @@ class SiteSync(commands.Cog):
             "current": current,
         }
 
+    async def apply_tickets(self, guild: discord.Guild, settings: dict) -> None:
+        db = self.bot.db
+        if "panel" in settings:
+            await db.set(guild.id, "panel", {**(await db.get(guild.id, "panel") or {}), **settings["panel"]})
+        if settings.get("ticket_types"):
+            old = await db.get(guild.id, "ticket_types") or TICKET_TYPES
+            await db.set(guild.id, "ticket_types", {
+                t["key"]: [t["name"], old[t["key"]][1] if t["key"] in old and old[t["key"]][2] == t["emoji"] else "",
+                           t["emoji"] or "🎫", t["desc"], t["color"]] for t in settings["ticket_types"]})
+        if "ticket_welcome" in settings:
+            await db.set(guild.id, "ticket_welcome", str(settings["ticket_welcome"])[:1500])
+        lookups = {"ticket_category": lambda i: isinstance(guild.get_channel(i), discord.CategoryChannel),
+                   "ticket_log_channel": lambda i: isinstance(guild.get_channel(i), discord.TextChannel),
+                   "ticket_support_role": lambda i: guild.get_role(i) is not None}
+        for key, exists in lookups.items():
+            if key in settings:
+                value = int(settings[key]) if settings[key] else None
+                if value is None or exists(value):
+                    await db.set(guild.id, key, value)
+        if settings.get("panel_publish"):
+            channel = guild.get_channel(int(settings["panel_publish"]))
+            if isinstance(channel, discord.TextChannel):
+                try:
+                    await publish_panel(self.bot, channel)
+                except discord.HTTPException:
+                    log.exception("Could not publish the ticket panel")
+
     async def apply(self, guild: discord.Guild, settings: dict) -> None:
+        await self.apply_tickets(guild, settings)
         for key, value in settings.items():
             if key not in KEYS:
                 continue
@@ -85,7 +131,12 @@ class SiteSync(commands.Cog):
                     if response.status != 200:
                         log.warning("Website sync failed: HTTP %s", response.status)
                         return
-                    pending = (await response.json()).get("pending", [])
+                    data = await response.json()
+                    pending = data.get("pending", [])
+                shared = data.get("global") or {}
+                if shared != (await self.bot.db.get(0, "atlas_global") or {}):
+                    await self.bot.db.set(0, "atlas_global", shared)
+                    await set_presence(self.bot)
                 for item in applied:
                     self.applied.pop(item["guild_id"], None)
                 for item in pending:

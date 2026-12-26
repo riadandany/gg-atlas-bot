@@ -6,6 +6,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import "@/styles/guildSettingsDraft.css";
+import MessageEditor from "@/components/MessageEditor";
 import { DiscordSelect, discordKinds, type Resources } from "@/components/DiscordSelect";
 import { atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
 import { IMAGE_FIELDS, RANGES, ImageField, RangeField } from "@/components/DraftControls";
@@ -169,9 +170,10 @@ export default function GuildSettingsDraft({ session, guildId, guildName, accoun
           const set = (next: string) => update(field, { target: { value: next } } as ChangeEvent<HTMLInputElement>);
           const kinds = !field.kind || field.kind === "text" || field.kind === "textarea" ? discordKinds(field.id, field.label) : null;
           if (kinds) return <DiscordSelect key={key} label={field.label} value={String(value)} multiple={field.kind === "textarea"} kinds={kinds} data={resources} error={resourceError} onChange={set}/>;
+          if (field.kind === "textarea" || ((!field.kind || field.kind === "text") && /رسالة|وصف|عنوان|اسم|نص/.test(field.label))) return <MessageEditor key={key} label={field.label} value={String(value)} emojis={resources?.emojis} onChange={set}/>;
           if (IMAGE_FIELDS.has(field.id)) return <ImageField key={key} label={field.label} hint={field.hint} value={String(value)} onChange={set}/>;
           if (field.kind === "number" && RANGES[field.id]) return <RangeField key={key} label={field.label} hint={field.hint} value={String(value)} onChange={set} range={RANGES[field.id]}/>;
-          return <label className={`atlas-draft-field${field.kind === "textarea" ? " wide" : ""}`} htmlFor={common.id} key={field.id}><span>{field.label}</span>{field.kind === "textarea" ? <textarea {...common} rows={3}/> : field.kind === "select" ? <select {...common}><option value="">اختر قيمة</option>{[...(field.options || []), ...(value && !field.options?.includes(String(value)) ? [String(value)] : [])].map((option) => <option key={option} value={option}>{option}</option>)}</select> : <input {...common} type={field.kind === "number" ? "number" : "text"}/>}{field.hint && <small>{field.hint}</small>}</label>;
+          return <label className="atlas-draft-field" htmlFor={common.id} key={field.id}><span>{field.label}</span>{field.kind === "select" ? <select {...common}><option value="">اختر قيمة</option>{[...(field.options || []), ...(value && !field.options?.includes(String(value)) ? [String(value)] : [])].map((option) => <option key={option} value={option}>{option}</option>)}</select> : <input {...common} type={field.kind === "number" ? "number" : "text"}/>}{field.hint && <small>{field.hint}</small>}</label>;
         })}</div></section>)}</div>
         </>}
       </div>

@@ -74,6 +74,7 @@ EXTENSIONS = (
     "cogs.voice_greeter",
     "cogs.automation",
     "cogs.site_sync",
+    "cogs.onboarding",
 )
 
 
@@ -192,15 +193,19 @@ class AtlasBot(commands.Bot):
 bot = AtlasBot()
 
 
+from cogs.site_sync import set_presence  # noqa: E402
+
+
 @bot.event
 async def on_ready() -> None:
     await emojis.load(bot)
     if bot.user:
         log.info("Logged in as %s (%s)", bot.user, bot.user.id)
         presence_text = "⚠️ Check startup logs" if bot.extension_failures else "/help • ATLAS ULTRA"
-        await bot.change_presence(
-            activity=discord.Activity(type=discord.ActivityType.watching, name=presence_text)
-        )
+        if bot.extension_failures:
+            await bot.change_presence(activity=discord.Activity(type=discord.ActivityType.watching, name=presence_text))
+        else:
+            await set_presence(bot, presence_text)
 
 
 @bot.tree.error

@@ -11,6 +11,11 @@ type Deps = {
 const CHANNEL_KEYS = ["welcome_channel", "goodbye_channel", "log_channel", "suggest_channel", "level_up_channel", "starboard_channel"];
 const isId = (v: unknown): v is string => typeof v === "string" && /^\d{17,20}$/.test(v);
 
+const short = (v: unknown, max: number) => typeof v === "string" && v.length <= max;
+const isPanel = (p: any) => Boolean(p) && short(p.title, 256) && short(p.text, 2000) && (p.image === "" || (short(p.image, 500) && p.image.startsWith("https://"))) && ["menu", "buttons", "embed_buttons"].includes(p.style);
+const isTypes = (list: any) => Array.isArray(list) && list.length >= 1 && list.length <= 25 && new Set(list.map((t: any) => t?.key)).size === list.length
+  && list.every((t: any) => /^[a-z0-9_]{1,30}$/.test(t?.key) && short(t.name, 80) && t.name.trim() && short(t.emoji, 64) && short(t.desc, 100) && ["primary", "secondary", "success", "danger"].includes(t.color));
+
 export function cleanSettings(input: unknown, channels: Set<string>, roles: Set<string>) {
   if (!input || typeof input !== "object") return null;
   for (const [key, v] of Object.entries(input)) {
@@ -19,6 +24,12 @@ export function cleanSettings(input: unknown, channels: Set<string>, roles: Set<
       : key === "welcome_text" || key === "goodbye_text" ? typeof v === "string" && v.length <= 1500
       : key === "welcome_image" ? typeof v === "boolean"
       : key === "starboard_threshold" ? Number.isInteger(v) && Number(v) >= 1 && Number(v) <= 50
+      : key === "panel" ? isPanel(v)
+      : key === "ticket_types" ? isTypes(v)
+      : key === "ticket_welcome" ? typeof v === "string" && v.length <= 1500
+      : key === "ticket_category" ? v === null || isId(v)
+      : key === "ticket_support_role" ? v === null || roles.has(v as string)
+      : key === "ticket_log_channel" || key === "panel_publish" ? v === null || channels.has(v as string)
       : false;
     if (!ok) return null;
   }
@@ -42,7 +53,8 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
       const rows = (req.body?.guilds || []).slice(0, 10).filter((g: any) => isId(g.guild_id))
         .map((g: any) => ({ guild_id: g.guild_id, channels: g.channels, roles: g.roles, current: g.current, seen_at }));
       const saved = rows.length ? await db(`${table}?on_conflict=guild_id`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify(rows) }) : [];
-      return res.json({ pending: saved.filter((r: any) => r.version > r.applied_version).map((r: any) => ({ guild_id: r.guild_id, version: r.version, settings: r.pending })) });
+      const shared = (await db(`${table}?guild_id=eq.global&select=current`))?.[0]?.current || {};
+      return res.json({ global: shared, pending: saved.filter((r: any) => r.version > r.applied_version).map((r: any) => ({ guild_id: r.guild_id, version: r.version, settings: r.pending })) });
     } catch { return fail(res, 503, "sync unavailable"); }
   });
 
@@ -70,13 +82,35 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
         if (!r.ok) throw new Error(`Discord ${r.status}`);
         return r.json() as Promise<any[]>;
       };
-      const [channels, roles] = await Promise.all([get("channels"), get("roles")]);
+      const [channels, roles, emojis] = await Promise.all([get("channels"), get("roles"), get("emojis")]);
       res.setHeader("Cache-Control", "no-store");
       return res.json({
         channels: channels.filter((c) => [0, 2, 4, 5].includes(c.type)).sort((a, b) => a.position - b.position).map(({ id, name, type }) => ({ id, name, type })),
         roles: roles.filter((r) => r.id !== guild.id && !r.managed).sort((a, b) => b.position - a.position).map(({ id, name }) => ({ id, name })),
+        emojis: emojis.map(({ id, name, animated }) => ({ id, name, animated: Boolean(animated) })),
       });
     } catch { return fail(res, 503, "تعذر جلب القنوات والرتب من Discord"); }
+  });
+
+  // The bot's name, avatar and bio inside one server only.
+  app.post("/api/atlas/dashboard/guilds/:guildId/identity", async (req, res) => {
+    if (!sameOrigin(req)) return fail(res, 403, "طلب غير مسموح");
+    try {
+      const identity = await guildAuth(req, res);
+      if (!identity) return;
+      const guild = identity.guilds.find((g: any) => g.id === req.params.guildId);
+      if (!guild?.can_manage) return fail(res, 403, "صلاحية Administrator مطلوبة");
+      if (!await botInGuild(guild.id, res)) return;
+      const { nick, bio, avatar } = req.body || {};
+      const text = (v: unknown, max: number) => v === undefined || v === null || (typeof v === "string" && v.length <= max);
+      if (!text(nick, 32) || !text(bio, 190) || !(avatar === undefined || avatar === null || (typeof avatar === "string" && avatar.length < 90_000 && /^data:image\/(png|jpeg|gif);base64,/.test(avatar)))) return fail(res, 400, "قيمة غير صالحة");
+      const r = await fetch(`https://discord.com/api/v10/guilds/${guild.id}/members/@me`, {
+        method: "PATCH", headers: { Authorization: `Bot ${process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ nick, bio, avatar }),
+      });
+      if (!r.ok) return fail(res, 502, r.status === 429 ? "محاولات كثيرة، انتظر قليلاً" : r.status === 403 ? "البوت يحتاج صلاحية تغيير اللقب" : `رفض Discord الطلب (${r.status})`);
+      return res.json({ ok: true });
+    } catch { return fail(res, 503, "تعذر الوصول إلى Discord"); }
   });
 
   app.get("/api/atlas/dashboard/guilds/:guildId/bot", async (req, res) => {
@@ -102,5 +136,50 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
       await db(`${table}?guild_id=eq.${guild.id}`, { method: "PATCH", body: JSON.stringify({ pending: { ...(waiting ? row.pending : {}), ...clean }, version: row.version + 1 }) });
       return res.json({ ok: true });
     } catch { return fail(res, 503, "تعذر الحفظ"); }
+  });
+}
+
+const CONFIG: Record<string, (v: string) => boolean> = {
+  presence_type: (v) => ["watching", "playing", "listening", "competing"].includes(v),
+  status: (v) => ["online", "idle", "dnd", "invisible"].includes(v),
+  presence_text: (v) => v.length <= 128,
+  join_title: (v) => v.length <= 200,
+  join_text: (v) => v.length <= 1500,
+  join_image: (v) => v === "" || (v.length <= 500 && v.startsWith("https://")),
+};
+
+/** Owner tools: the bot's global profile, its status and the message sent to whoever adds it. */
+export function registerBotAdmin(app: Express, { db, auth, allow, sameOrigin }: { db: Deps["db"]; auth: any; allow: (p: any) => any; sameOrigin: Deps["sameOrigin"] }) {
+  const discord = (path: string, body?: object) => fetch(`https://discord.com/api/v10/${path}`, {
+    method: body ? "PATCH" : "GET",
+    headers: { Authorization: `Bot ${process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" },
+    body: body && JSON.stringify(body),
+  });
+  const saved = async () => (await db("atlas_bot_guilds?guild_id=eq.global&select=current"))?.[0]?.current || {};
+
+  app.get("/api/atlas/admin/bot-profile", auth, allow("settings:read"), async (_req, res) => {
+    try {
+      const [user, application, config] = await Promise.all([discord("users/@me").then((r) => r.json()), discord("applications/@me").then((r) => r.json()), saved()]);
+      return res.json({ username: user.username || "", avatarUrl: user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=256` : "", description: application.description || "", config });
+    } catch { return res.status(503).json({ error: "تعذر تحميل بيانات البوت" }); }
+  });
+
+  app.post("/api/atlas/admin/bot-profile", auth, allow("settings:write"), async (req, res) => {
+    const bad = (status: number, error: string) => res.status(status).json({ error });
+    if (!sameOrigin(req)) return bad(403, "طلب غير مسموح");
+    const { username, avatar, description, config } = req.body || {};
+    if (username !== undefined && !(typeof username === "string" && username.length >= 2 && username.length <= 32)) return bad(400, "الاسم من 2 إلى 32 حرفاً");
+    if (avatar !== undefined && !(typeof avatar === "string" && avatar.length < 90_000 && /^data:image\/(png|jpeg);base64,/.test(avatar))) return bad(400, "صورة غير صالحة");
+    if (description !== undefined && !(typeof description === "string" && description.length <= 400)) return bad(400, "الوصف حتى 400 حرف");
+    if (config !== undefined && !Object.entries(config || {}).every(([k, v]) => typeof v === "string" && Object.hasOwn(CONFIG, k) && CONFIG[k](v))) return bad(400, "إعداد غير صالح");
+    try {
+      if (username !== undefined || avatar !== undefined) {
+        const r = await discord("users/@me", { username, avatar });
+        if (!r.ok) return bad(502, "رفض Discord الاسم أو الصورة (الاسم يتغير مرتين بالساعة فقط)");
+      }
+      if (description !== undefined && !(await discord("applications/@me", { description })).ok) return bad(502, "رفض Discord الوصف");
+      if (config !== undefined) await db("atlas_bot_guilds?on_conflict=guild_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify([{ guild_id: "global", current: { ...(await saved()), ...config } }]) });
+      return res.json({ ok: true });
+    } catch { return bad(503, "تعذر الحفظ"); }
   });
 }
