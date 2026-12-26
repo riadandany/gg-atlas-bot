@@ -11,7 +11,7 @@ CATEGORY_BY_COG = {
     "Moderation": ("🛡️", "الإدارة والإشراف"),
     "Security": ("🔐", "الحماية"),
     "Community": ("🌟", "المجتمع والتفاعل"),
-    "Economy": ("🪙", "الاقتصاد والألعاب"),
+    "Economy": ("🪙", "الاقتصاد"),
     "Tickets": ("🎫", "التذاكر"),
     "Verification": ("✅", "التحقق والتقديمات"),
     "Applications": ("✅", "التحقق والتقديمات"),
@@ -21,7 +21,7 @@ CATEGORY_BY_COG = {
     "WelcomeEvents": ("👋", "الترحيب والمغادرة"),
     "Music": ("🎵", "الصوت"),
     "Studio": ("🏷️", "الرتب والمتجر والتصميم"),
-    "Extras": ("🎲", "المرح والتذكيرات"),
+    "Extras": ("⏰", "التذكيرات والأدوات الإضافية"),
     "Afk": ("💤", "الغياب والتواصل"),
     "Starboard": ("⭐", "لوحة النجوم"),
     "Streaks": ("🔥", "الستريك"),
@@ -40,12 +40,40 @@ CATEGORY_BY_COG = {
 
 
 def build_groups(command_list) -> dict[str, tuple[str, list[str]]]:
+    """يبني الدليل من الأوامر الفعلية، ويدعم مجموعات وأوامر فرعية بأي عمق."""
     groups: dict[str, tuple[str, list[str]]] = {}
-    for command in sorted(command_list, key=lambda c: c.name):
+    root_categories = {
+        "prison": "Prison",
+        "autoreact": "AutoReact",
+        "waitroom": "WaitingRoom",
+    }
+
+    def walk(command, prefix: str = "", inherited_cog: str | None = None) -> None:
+        command_name = f"{prefix} {command.name}".strip()
         binding = getattr(command, "binding", None)
-        emoji, label = CATEGORY_BY_COG.get(type(binding).__name__, ("🧩", "أخرى"))
-        groups.setdefault(label, (emoji, []))[1].append(f"`/{command.name}` — {command.description}")
+        cog_name = type(binding).__name__ if binding is not None else inherited_cog
+        children = getattr(command, "commands", None)
+        if children:
+            for child in sorted(children, key=lambda item: item.name):
+                walk(child, command_name, cog_name)
+            return
+
+        emoji, label = CATEGORY_BY_COG.get(cog_name or "", ("🧩", "أخرى"))
+        description = command.description or "بدون وصف"
+        groups.setdefault(label, (emoji, []))[1].append(f"`/{command_name}` — {description}")
+
+    for command in sorted(command_list, key=lambda item: item.name):
+        root_name = command.name
+        walk(command, inherited_cog=root_categories.get(root_name))
     return groups
+
+
+def count_leaf_commands(command_list) -> int:
+    total = 0
+    for command in command_list:
+        children = getattr(command, "commands", None)
+        total += count_leaf_commands(children) if children else 1
+    return total
 
 
 def overview_embed(bot: commands.Bot, groups: dict, total: int) -> discord.Embed:
@@ -55,7 +83,12 @@ def overview_embed(bot: commands.Bot, groups: dict, total: int) -> discord.Embed
         "اختر قسماً من القائمة لعرض الأوامر المتاحة وشرحها.",
         BRAND,
     )
-    lines = [f"{emoji} **{label}** — {len(items)} أمر" for label, (emoji, items) in groups.items()]
+    priority = ["السجن والعقوبات", "الستريك", "التفاعل التلقائي", "غرفة الانتظار الصوتية"]
+    ordered_groups = sorted(
+        groups.items(),
+        key=lambda item: (priority.index(item[0]) if item[0] in priority else len(priority), item[0]),
+    )
+    lines = [f"{emoji} **{label}** — {len(items)} أمر" for label, (emoji, items) in ordered_groups]
     embed.add_field(name="الأقسام", value="\n".join(lines)[:1024], inline=False)
     embed.add_field(name="نظرة عامة", value=f"**{total}** أمر · **{len(bot.guilds)}** سيرفر", inline=False)
     if bot.user:
@@ -88,7 +121,13 @@ class HelpView(discord.ui.View):
         self.groups = groups
         self.total = total
         options = [discord.SelectOption(label="الرئيسية", value="__home__", emoji="✦", description="نظرة عامة على البوت")]
-        for label, (emoji, items) in list(groups.items())[:24]:
+        # Keep the requested core systems visible even when the bot has many categories.
+        priority = ["السجن والعقوبات", "الستريك", "التفاعل التلقائي", "غرفة الانتظار الصوتية"]
+        ordered_groups = sorted(
+            groups.items(),
+            key=lambda item: (priority.index(item[0]) if item[0] in priority else len(priority), item[0]),
+        )
+        for label, (emoji, items) in ordered_groups[:24]:
             options.append(discord.SelectOption(label=label[:100], value=label, emoji=emoji, description=f"{len(items)} أمر"))
         select = discord.ui.Select(placeholder="اختر قسماً لعرض أوامره", options=options)
 
@@ -111,9 +150,9 @@ class Help(commands.Cog):
 
     @app_commands.command(name="help", description="عرض دليل أوامر ATLAS BOT ULTRA")
     async def help_command(self, interaction: discord.Interaction) -> None:
-        commands_list = [c for c in self.bot.tree.get_commands() if isinstance(c, app_commands.Command)]
+        commands_list = self.bot.tree.get_commands()
         groups = build_groups(commands_list)
-        total = len(commands_list)
+        total = count_leaf_commands(commands_list)
         view = HelpView(self.bot, groups, total)
         await interaction.response.send_message(embed=overview_embed(self.bot, groups, total), view=view, ephemeral=True)
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import ctypes.util
 import hashlib
 import json
 import logging
@@ -30,6 +31,25 @@ logging.basicConfig(
 )
 log = logging.getLogger("ameer")
 emojis.install()
+
+
+def _load_opus() -> None:
+    """Load system libopus before voice cogs inspect readiness or start playback."""
+    if discord.opus.is_loaded():
+        return
+    library = ctypes.util.find_library("opus")
+    if not library:
+        log.warning("libopus was not found; Discord voice playback will be unavailable.")
+        return
+    try:
+        discord.opus.load_opus(library)
+    except (OSError, discord.opus.OpusNotLoaded):
+        log.exception("Could not load libopus from %s; Discord voice playback may fail.", library)
+    else:
+        log.info("Loaded libopus from %s.", library)
+
+
+_load_opus()
 
 
 def _owner_id() -> int:
@@ -165,8 +185,11 @@ class AtlasBot(commands.Bot):
         except OSError:
             log.exception("Could not read the slash-command sync marker; continuing with a safe sync.")
             previous = ""
-        if not forced and signature and signature == previous:
-            log.info("Slash commands unchanged; skipping sync (set FORCE_COMMAND_SYNC=true to force).")
+        # Version the marker so this release performs one safe sync even if an older
+        # marker claims the remote command tree is current.
+        marker_value = f"atlas-command-schema-v2:{signature}" if signature else ""
+        if not forced and marker_value and marker_value == previous:
+            log.info("Slash commands unchanged and already synced for this schema; skipping sync.")
             return
         try:
             synced = await self.tree.sync()
@@ -176,7 +199,7 @@ class AtlasBot(commands.Bot):
         log.info("Synced %s application commands", len(synced))
         if signature:
             try:
-                self._sync_marker.write_text(signature, encoding="utf-8")
+                self._sync_marker.write_text(marker_value or signature, encoding="utf-8")
             except OSError:
                 log.exception("Commands synced, but the local sync marker could not be saved")
 

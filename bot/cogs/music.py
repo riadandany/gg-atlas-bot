@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import os
+import shutil
+from pathlib import Path
 from urllib.parse import urlparse
 
 import discord
@@ -7,6 +10,15 @@ from discord import app_commands
 from discord.ext import commands
 
 from .common import send_error
+
+FFMPEG_CONFIG = os.getenv("FFMPEG_PATH", "").strip()
+
+
+def ffmpeg_path() -> str | None:
+    if FFMPEG_CONFIG:
+        configured = Path(FFMPEG_CONFIG)
+        return str(configured) if configured.is_file() else shutil.which(FFMPEG_CONFIG)
+    return shutil.which("ffmpeg")
 
 
 class Music(commands.Cog):
@@ -30,13 +42,13 @@ class Music(commands.Cog):
         await interaction.response.defer()
         try:
             voice = interaction.guild.voice_client
-            if voice and voice.is_connected():
+            if voice is not None and voice.is_connected():
                 if voice.channel.id != channel.id:
                     await voice.move_to(channel)
             else:
                 await channel.connect()
-        except RuntimeError:
-            return await send_error(interaction, "ميزة الصوت غير مثبتة. ثبّت PyNaCl حسب README_TERMUX.md.")
+        except (RuntimeError, discord.opus.OpusNotLoaded) as exc:
+            return await send_error(interaction, "مكتبات الصوت غير مثبتة على الاستضافة. أعد تثبيت متطلبات requirements.txt وتأكد من وجود libopus.")
         except (discord.Forbidden, discord.HTTPException) as exc:
             return await send_error(interaction, f"تعذر دخول الروم الصوتي: {type(exc).__name__}.")
         await interaction.followup.send(f"🔊 دخلت {channel.mention}.")
@@ -59,18 +71,30 @@ class Music(commands.Cog):
         parsed = urlparse(url)
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             return await send_error(interaction, "أرسل رابط بث مباشر يبدأ بـ https:// أو http://.")
+        ffmpeg = ffmpeg_path()
+        if not ffmpeg:
+            return await send_error(interaction, "FFmpeg غير مثبت على الاستضافة؛ يلزم تثبيته لتشغيل الروابط.")
+        if not discord.opus.is_loaded():
+            return await send_error(interaction, "مكتبات الصوت غير مكتملة على الاستضافة؛ تحقق من PyNaCl وlibopus.")
         await interaction.response.defer()
         try:
-            voice = interaction.guild.voice_client or await channel.connect()
+            voice = interaction.guild.voice_client
+            if voice is None or not voice.is_connected():
+                voice = await channel.connect()
             if voice.channel.id != channel.id:
                 return await interaction.followup.send("يجب أن تكون في نفس الروم الصوتي الموجود فيه البوت.", ephemeral=True)
             if voice.is_playing() or voice.is_paused():
                 voice.stop()
-            source = discord.FFmpegPCMAudio(url, before_options="-protocol_whitelist http,https,tcp,tls,crypto -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5", options="-vn")
+            source = discord.FFmpegPCMAudio(
+                url,
+                executable=ffmpeg,
+                before_options="-protocol_whitelist http,https,tcp,tls,crypto -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5",
+                options="-vn",
+            )
             voice.play(source)
             await interaction.followup.send("🎶 بدأ تشغيل رابط البث المباشر.")
-        except RuntimeError:
-            await interaction.followup.send("ميزة الصوت غير مثبتة. ثبّت PyNaCl حسب README_TERMUX.md.", ephemeral=True)
+        except (RuntimeError, discord.opus.OpusNotLoaded):
+            await interaction.followup.send("مكتبات الصوت غير مثبتة على الاستضافة. ثبّت متطلبات الصوت وlibopus.", ephemeral=True)
         except (discord.ClientException, discord.Forbidden, discord.HTTPException, OSError) as exc:
             await interaction.followup.send(
                 f"تعذر التشغيل ({type(exc).__name__}). تأكد من تثبيت FFmpeg وPyNaCl وأن الرابط بث صوتي مباشر.",

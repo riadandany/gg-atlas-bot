@@ -300,6 +300,8 @@ class Prison(commands.Cog):
         else:
             await wait.edit(overwrites=overwrites, reason="إعداد السجن")
         await self.bot.db.set(guild.id, "prison_channel", wait.id)
+        # إعداد السجن ينشئ غرفة الانتظار ويشغّل الترحيب الصوتي معها تلقائياً.
+        await self.bot.db.set(guild.id, "waiting_room_enabled", True)
 
         hidden = 0
         for channel in guild.channels:
@@ -312,12 +314,28 @@ class Prison(commands.Cog):
                 continue
             await asyncio.sleep(0.3)  # تفادي حدود ديسكورد على تعديل الرومات
 
+        waiting_cog = self.bot.get_cog("WaitingRoom")
+        voice_ready = False
+        voice_problem = ""
+        if waiting_cog is not None:
+            try:
+                voice_ready = await waiting_cog.ensure_connected(guild)
+                if not voice_ready:
+                    voice_problem = "\n⚠️ تم تجهيز الروم، لكن البوت لم يتصل. راجع /waitroom status."
+            except Exception as exc:
+                voice_problem = f"\n⚠️ تعذر اتصال الصوت: {type(exc).__name__}. راجع /waitroom status."
+                log.exception("Could not connect waiting room after prison setup in guild %s", guild.id)
+        else:
+            voice_problem = "\n⚠️ نظام الصوت لم يُحمّل. راجع سجل تشغيل البوت."
+
         await interaction.followup.send(
             embed=make_embed(
                 f"{e('lock')} تم تجهيز السجن",
                 f"**الرتبة:** {role.mention}\n**الروم:** {wait.mention}\n"
-                f"**رومات مخفية:** {hidden}\n\nالرومات الجديدة راح تنخفي تلقائياً عن السجناء.",
-                SUCCESS,
+                f"**رومات مخفية:** {hidden}\n"
+                f"**الترحيب الصوتي:** {'متصل ✅' if voice_ready else 'بحاجة إلى فحص ⚠️'}"
+                f"{voice_problem}\n\nالرومات الجديدة راح تنخفي تلقائياً عن السجناء.",
+                SUCCESS if voice_ready else WARNING,
             ),
             ephemeral=True,
         )
