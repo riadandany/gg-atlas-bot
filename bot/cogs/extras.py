@@ -25,7 +25,7 @@ EIGHT_BALL = [
 ]
 
 
-class Extras(commands.Cog):
+class Extras(commands.GroupCog, group_name="fun", group_description="أوامر الترفيه والاختيار والتذكير"):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
 
