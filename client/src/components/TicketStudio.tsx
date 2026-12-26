@@ -7,7 +7,7 @@ import "@/styles/guildTools.css";
 
 const COLORS = [["primary", "أزرق", "#5865f2"], ["secondary", "رمادي", "#4e5058"], ["success", "أخضر", "#248046"], ["danger", "أحمر", "#da373c"]];
 const COMMON = "🎫 ⚙️ 🛡️ 🪙 💬 ❓ 📝 🎁 👑 🚨 🤝 💳".split(" ");
-const START = { panel: { title: "مركز الدعم", text: "اختر نوع التذكرة بالأسفل.", image: "", style: "buttons" }, ticket_types: [{ key: "support", name: "دعم فني", emoji: "⚙️", desc: "مشكلة أو مساعدة", color: "primary" }, { key: "report", name: "شكوى أو بلاغ", emoji: "🛡️", desc: "الإبلاغ عن عضو", color: "danger" }], ticket_welcome: "أهلاً {user}! اكتب تفاصيل طلبك هنا.", ticket_category: "", ticket_support_role: "", ticket_log_channel: "" };
+const START = { panel: { title: "مركز الدعم", text: "اختر نوع التذكرة بالأسفل.", image: "", style: "buttons" }, ticket_types: [{ key: "support", name: "دعم فني", emoji: "⚙️", desc: "مشكلة أو مساعدة", color: "primary" }, { key: "report", name: "شكوى أو بلاغ", emoji: "🛡️", desc: "الإبلاغ عن عضو", color: "danger" }], ticket_welcome: "أهلاً {user}! اكتب تفاصيل طلبك هنا.", ticket_category: "", ticket_support_role: "", ticket_log_channel: "", ticket_controls: { claim: { label: "استلام التذكرة", emoji: "🧑‍💻", color: "secondary" }, close: { label: "إغلاق التذكرة", emoji: "🔒", color: "danger" } } };
 
 function Emoji({ value }: { value: string }) {
   const m = value.match(/^<(a?):\w+:(\d+)>$/);
@@ -72,6 +72,13 @@ export default function TicketStudio({ guildId, session }: { guildId: string; se
       </div>
       <h2>داخل التذكرة</h2>
       <MessageEditor label="رسالة الترحيب داخل التذكرة" variables={[["{user}", "منشن العضو", ""], ["{type}", "نوع التذكرة", ""]]} emojis={res?.emojis} value={state.ticket_welcome} onChange={(v) => setState((s) => ({ ...s, ticket_welcome: v }))} />
+      <h2>أزرار التحكم</h2>
+      {(["claim", "close"] as const).map((key) => { const b = state.ticket_controls[key]; const change = (field: string, v: string) => setState((s) => ({ ...s, ticket_controls: { ...s.ticket_controls, [key]: { ...b, [field]: v } } })); return <div className="atlas-ticket-type" key={key}>
+        <input aria-label={`إيموجي ${b.label}`} maxLength={64} value={b.emoji} onChange={(e) => change("emoji", e.target.value)} />
+        <input aria-label={key === "claim" ? "زر الاستلام" : "زر الإغلاق"} maxLength={40} value={b.label} onChange={(e) => change("label", e.target.value)} />
+        <span />
+        <div className="atlas-swatches">{COLORS.map(([v, name, hex]) => <button type="button" key={v} aria-label={name} aria-pressed={b.color === v} style={{ background: hex }} onClick={() => change("color", v)} />)}</div>
+      </div>; })}
       {pick("تصنيف التذاكر", "ticket_category", res?.channels.filter((c) => c.type === 4) || [])}
       {pick("رتبة فريق الدعم", "ticket_support_role", res?.roles || [])}
       {pick("قناة سجل التذاكر", "ticket_log_channel", texts)}

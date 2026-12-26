@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 import logging
 from io import BytesIO
 
@@ -13,7 +14,16 @@ from .common import SUCCESS, log_event, make_embed
 log = logging.getLogger("ameer.welcome")
 
 
-async def make_welcome_image(member: discord.Member) -> discord.File | None:
+BACKGROUNDS = Path(__file__).resolve().parents[1] / "data" / "welcome_bg"
+
+
+def background_of(guild_id: int) -> bytes | None:
+    """The card background uploaded from the website, if any."""
+    path = BACKGROUNDS / f"{guild_id}.jpg"
+    return path.read_bytes() if path.is_file() else None
+
+
+async def make_welcome_image(member: discord.Member, config: dict | None = None) -> discord.File | None:
     """Return the welcome card, or None when Pillow is missing or rendering fails (a text message is sent instead)."""
     if not PIL_OK:
         return None
@@ -29,6 +39,8 @@ async def make_welcome_image(member: discord.Member) -> discord.File | None:
             member.guild.name,
             member.guild.member_count or 0,
             avatar_data,
+            background_of(member.guild.id),
+            (config or {}).get("welcome_card"),
         )
     except Exception:
         log.exception("Welcome card rendering failed")
@@ -70,7 +82,7 @@ class WelcomeEvents(commands.Cog):
                 .replace("{member_count}", count)
             )
             try:
-                file = await make_welcome_image(member) if await self.bot.db.get(guild.id, "welcome_image") else None
+                file = await make_welcome_image(member, await self.bot.db.settings(guild.id)) if await self.bot.db.get(guild.id, "welcome_image") else None
                 if file:
                     embed = make_embed("✨ عضو جديد انضم إلينا", content, SUCCESS)
                     embed.set_image(url="attachment://atlas-welcome.png")

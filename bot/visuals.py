@@ -1,6 +1,8 @@
 """Premium image cards: the welcome card and the member profile card (PNG, rendered with Pillow)."""
 from __future__ import annotations
 
+import io
+
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
@@ -152,12 +154,28 @@ def _encode(image) -> bytes:
     return out.getvalue()
 
 
-def render_welcome_card(name: str, guild_name: str, count: int, avatar_bytes: bytes | None) -> bytes:
+def render_welcome_card(name: str, guild_name: str, count: int, avatar_bytes: bytes | None,
+                        background: bytes | None = None, spot: dict | None = None) -> bytes:
     image = _backdrop(WIDTH, HEIGHT).convert("RGBA")
-    center = (190, 180)
-    _ring(image, (center[0] - 104, center[1] - 104, center[0] + 104, center[1] + 104), 2, (*GOLD, 110))
-    _ring(image, (center[0] - 96, center[1] - 96, center[0] + 96, center[1] + 96), 5, (*GOLD_BRIGHT, 235))
-    _avatar(image, center, 172, avatar_bytes)
+    if background:
+        try:
+            picture = Image.open(io.BytesIO(background)).convert("RGBA")
+            scale = max(WIDTH / picture.width, HEIGHT / picture.height)
+            picture = picture.resize((max(WIDTH, round(picture.width * scale)), max(HEIGHT, round(picture.height * scale))))
+            left_edge, top = (picture.width - WIDTH) // 2, (picture.height - HEIGHT) // 2
+            image = picture.crop((left_edge, top, left_edge + WIDTH, top + HEIGHT))
+        except OSError:
+            pass
+    center, size = (190, 180), 172
+    if spot:
+        center = (WIDTH * spot["x"] // 100, HEIGHT * spot["y"] // 100)
+        size = HEIGHT * spot["size"] // 100
+    outer, inner = size // 2 + 18, size // 2 + 10
+    _ring(image, (center[0] - outer, center[1] - outer, center[0] + outer, center[1] + outer), 2, (*GOLD, 110))
+    _ring(image, (center[0] - inner, center[1] - inner, center[0] + inner, center[1] + inner), 5, (*GOLD_BRIGHT, 235))
+    _avatar(image, center, size, avatar_bytes)
+    if spot and not spot.get("text", True):
+        return _encode(image)
 
     # Translucent shapes go on their own layer: Pillow would overwrite alpha on an RGBA canvas.
     overlay = _overlay()

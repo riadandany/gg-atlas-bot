@@ -94,6 +94,7 @@ EXTENSIONS = (
     "cogs.voice_greeter",
     "cogs.automation",
     "cogs.site_sync",
+    "cogs.command_gate",
     "cogs.onboarding",
     "cogs.streaks",
     "cogs.prison",
@@ -249,6 +250,8 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
         message = "البوت لا يملك الصلاحيات المطلوبة. افحص صلاحياته ورتبته."
     elif isinstance(error, app_commands.CommandOnCooldown):
         message = f"تمهّل قليلاً. حاول بعد {error.retry_after:.1f} ثانية."
+    elif type(error).__name__ == "CommandDisabled":
+        message = "هذا الأمر معطّل في هذا السيرفر من لوحة التحكم."
     elif isinstance(error, app_commands.CheckFailure):
         message = "لا يمكنك استخدام هذا الأمر في هذا المكان أو بهذه الصلاحيات."
     else:

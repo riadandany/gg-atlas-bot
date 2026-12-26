@@ -1,19 +1,23 @@
 """Links the bot to the website: sends channels/roles/settings, applies changes saved in the dashboard."""
 from __future__ import annotations
 
+import base64
 import logging
 import os
+import time
 
 import aiohttp
 import discord
 from discord.ext import commands, tasks
 
+from cogs.command_gate import PROTECTED, command_list
+from cogs.welcome import BACKGROUNDS
 from cogs.tickets import TICKET_TYPES, publish_panel
 
 log = logging.getLogger("ameer.site_sync")
 CHANNEL_KEYS = ("welcome_channel", "goodbye_channel", "log_channel", "suggest_channel", "level_up_channel", "starboard_channel")
 TEXT_KEYS = ("welcome_text", "goodbye_text")
-KEYS = (*CHANNEL_KEYS, *TEXT_KEYS, "autorole_id", "welcome_image", "starboard_threshold")
+KEYS = (*CHANNEL_KEYS, *TEXT_KEYS, "autorole_id", "welcome_image", "starboard_threshold", "disabled_commands", "welcome_card", "welcome_bg")
 
 
 async def set_presence(bot: commands.Bot, fallback: str = "/help • ATLAS ULTRA") -> None:
@@ -64,6 +68,14 @@ class SiteSync(commands.Cog):
         current["ticket_welcome"] = data.get("ticket_welcome") or ""
         for key in ("ticket_category", "ticket_support_role", "ticket_log_channel"):
             current[key] = str(data[key]) if data.get(key) else None
+        current["welcome_card"] = data.get("welcome_card") or {"x": 19, "y": 50, "size": 48, "text": True}
+        current["welcome_bg_set"] = (BACKGROUNDS / f"{guild.id}.jpg").is_file()
+        current["ticket_controls"] = data.get("ticket_controls") or {
+            "claim": {"label": "استلام التذكرة", "emoji": "🧑‍💻", "color": "secondary"},
+            "close": {"label": "إغلاق التذكرة", "emoji": "🔒", "color": "danger"}}
+        current.pop("welcome_bg", None)
+        current["disabled_commands"] = data.get("disabled_commands") or []
+        current["overview"] = await self.overview(guild, data)
         return {
             "guild_id": str(guild.id),
             "channels": [{"id": str(c.id), "name": c.name} for c in guild.text_channels],
@@ -71,8 +83,33 @@ class SiteSync(commands.Cog):
             "current": current,
         }
 
+    async def overview(self, guild: discord.Guild, data: dict) -> dict:
+        """Real numbers for the website's home page."""
+        checks = {"welcome": ("welcome_channel",), "tickets": ("ticket_category", "ticket_support_role", "panel"),
+                  "moderation": ("anti_spam", "anti_link", "anti_raid", "anti_nuke"), "chatFilter": ("anti_link",),
+                  "logs": ("log_channel",), "levels": ("level_up_channel",), "suggestions": ("suggest_channel",),
+                  "verification": ("verification_enabled",), "autoResponses": ("autoreplies",), "aiAssistant": ("ai_channel_id",),
+                  "tempVoice": ("tempvoice_hub_id",), "birthdays": ("birthday_channel",), "starboard": ("starboard_channel",),
+                  "reports": ("complaint_channel",), "counters": ("member_counter_channel",), "jail": ("prison_role",)}
+        db = self.bot.db
+        now = time.time()
+        opened = await db.fetchall("SELECT created FROM tickets WHERE guild_id=? AND created>?", (guild.id, now - 14 * 86400))
+        days = [0] * 14
+        for row in opened:
+            days[13 - min(13, max(0, int((now - row[0]) // 86400)))] += 1
+        count = "SELECT COUNT(*) FROM {} WHERE guild_id=? AND status=?"
+        return {
+            "members": guild.member_count or 0, "boosts": guild.premium_subscription_count or 0,
+            "openTickets": (await db.fetchone(count.format("tickets"), (guild.id, "open")))[0],
+            "giveaways": (await db.fetchone(count.format("giveaways"), (guild.id, "active")))[0],
+            "ticketDays": days,
+            "systems": {name: any(data.get(key) for key in keys) for name, keys in checks.items()},
+        }
+
     async def apply_tickets(self, guild: discord.Guild, settings: dict) -> None:
         db = self.bot.db
+        if "ticket_controls" in settings:
+            await db.set(guild.id, "ticket_controls", settings["ticket_controls"])
         if "panel" in settings:
             await db.set(guild.id, "panel", {**(await db.get(guild.id, "panel") or {}), **settings["panel"]})
         if settings.get("ticket_types"):
@@ -111,6 +148,18 @@ class SiteSync(commands.Cog):
                 value = int(value)
                 if value not in {r.id for r in self.roles(guild)}:
                     continue
+            elif key == "welcome_bg":
+                path = BACKGROUNDS / f"{guild.id}.jpg"
+                if value:
+                    BACKGROUNDS.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(base64.b64decode(value.split(",", 1)[1]))
+                else:
+                    path.unlink(missing_ok=True)
+                continue
+            elif key == "welcome_card":
+                value = {k: min(100, max(0, int(value[k]))) for k in ("x", "y", "size")} | {"text": bool(value.get("text", True))}
+            elif key == "disabled_commands":
+                value = [str(n) for n in value or [] if n not in PROTECTED][:300]
             elif key in TEXT_KEYS:
                 value = str(value)[:1500]
             elif key == "welcome_image":
@@ -128,6 +177,8 @@ class SiteSync(commands.Cog):
                 ids = {str(g.id) for g in batch}
                 applied = [{"guild_id": g, "version": v} for g, v in self.applied.items() if g in ids]
                 body = {"guilds": [await self.snapshot(g) for g in batch], "applied": applied}
+                if start == 0:
+                    body["commands"] = command_list(self.bot.tree)
                 headers = {"Authorization": f"Bearer {self.secret}"}
                 async with self.session.post(f"{self.url}/api/atlas/bot/sync", json=body, headers=headers) as response:
                     if response.status != 200:

@@ -1,0 +1,15 @@
+.atlas-commands{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;border:1px solid #dfbd70;border-radius:20px;background:#fffefa;color:#211f1a}
+.atlas-commands input{width:100%;padding:12px;border:1px solid #e6ddc9;border-radius:12px;background:#fffefa;color:#211f1a;font:inherit;font-size:16px}
+.atlas-commands-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.atlas-commands-bar span{flex:1 1 130px}
+.atlas-commands-bar button{min-height:40px;padding:0 14px;border:1px solid #dfbd70;border-radius:11px;background:none;color:#211f1a;cursor:pointer}
+.atlas-commands details{border:1px solid #e6ddc9;border-radius:14px;padding:0 12px}
+.atlas-commands summary{padding:12px 0;font-weight:700;cursor:pointer}
+.atlas-command{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #f4eddf}
+.atlas-command>div{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.atlas-command>button{flex:none;width:50px;height:28px;padding:3px;display:flex;justify-content:flex-start;border:0;border-radius:99px;background:#d8d2c4;cursor:pointer}
+.atlas-command>button[aria-checked=true]{justify-content:flex-end;background:#bd913b}
+.atlas-command i{width:22px;height:22px;border-radius:50%;background:#fff}
+.atlas-commands-save{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));min-height:48px;border:0;border-radius:13px;background:#211f1a;color:#fffefa;cursor:pointer}
+@media(max-width:760px){.atlas-commands-save{bottom:calc(92px + env(safe-area-inset-bottom,0px))}}
+.atlas-draft-groups[hidden]{display:none}

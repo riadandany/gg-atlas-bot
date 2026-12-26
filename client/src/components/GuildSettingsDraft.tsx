@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { TabContext } from "@/components/GuildTabs";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, useContext } from "react";
 import {
   Activity, AlertTriangle, Boxes, Bot, ChevronLeft, ClipboardList, Command, Gamepad2, Gift, Layers3, LayoutDashboard,
   MessageSquareText, Pencil, RefreshCw, RotateCcw, Save, Search, Settings2, ShieldCheck,
@@ -6,6 +7,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import "@/styles/guildSettingsDraft.css";
+import CommandManager from "@/components/CommandManager";
 import MessageEditor from "@/components/MessageEditor";
 import { DiscordSelect, discordKinds, type Resources } from "@/components/DiscordSelect";
 import { atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
@@ -68,6 +70,12 @@ export default function GuildSettingsDraft({ session, guildId, guildName, accoun
   }, [guildId, session]);
   const storageKey = `atlas-server-settings-draft:${accountId}:${guildId}`;
   const [sectionId, setSectionId] = useState("overview");
+  const { jump } = useContext(TabContext);
+  const [handledJump, setHandledJump] = useState(jump.n);
+  if (jump.n !== handledJump) {
+    setHandledJump(jump.n);
+    if (jump.section) setSectionId(jump.section);
+  }
   const [values, setValues] = useState<DraftValues>(() => readDraft(storageKey));
   const [saved, setSaved] = useState<DraftValues>(() => readDraft(storageKey));
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -163,7 +171,8 @@ export default function GuildSettingsDraft({ session, guildId, guildName, accoun
           <div className="atlas-system-grid">{allSections.map((item) => { const Icon = item.icon; const fieldCount = item.groups.reduce((sum, group) => sum + group.fields.length, 0); const configuredCount = item.groups.flatMap((group) => group.fields).filter((field) => { const value = saved[`${item.id}.${field.id}`]; return value !== "" && value !== false && value !== undefined; }).length; return <button className="atlas-system-tile atlas-glare-hover" type="button" key={item.id} onClick={() => choose(item.id)}><span className="atlas-system-icon"><Icon size={20}/></span><span className="atlas-system-copy"><b>{item.label}</b><small>{configuredCount ? `${configuredCount} قيمة محفوظة محليًا` : `${fieldCount} إعدادًا`}</small></span><span className="atlas-system-state">محلي</span><span className="atlas-system-open">فتح الإعدادات <ChevronLeft size={14}/></span></button>; })}</div>
         </> : <>
         <header className="atlas-draft-heading"><div><span>إعدادات السيرفر</span><h3>{current.label}</h3><p>{current.description}</p></div><div className="atlas-draft-heading-actions"><button type="button" onClick={() => choose("overview")}><LayoutDashboard size={15}/> كل الأنظمة</button></div></header>
-        <div className="atlas-draft-groups">{current.groups.map((group) => <section className="atlas-draft-card" key={group.title}><div className="atlas-draft-card-title"><h4>{group.title}</h4>{group.note && <p>{group.note}</p>}</div><div className="atlas-draft-fields">{group.fields.map((field) => {
+        {sectionId === "commands" && <CommandManager guildId={guildId} session={session}/>}
+        <div className="atlas-draft-groups" hidden={sectionId === "commands"}>{current.groups.map((group) => <section className="atlas-draft-card" key={group.title}><div className="atlas-draft-card-title"><h4>{group.title}</h4>{group.note && <p>{group.note}</p>}</div><div className="atlas-draft-fields">{group.fields.map((field) => {
           const key = `${sectionId}.${field.id}`; const value = values[key] ?? (field.kind === "toggle" ? false : "");
           if (field.kind === "toggle") return <label className="atlas-draft-toggle" key={field.id}><span><b>{field.label}</b>{field.hint && <small>{field.hint}</small>}</span><input type="checkbox" checked={Boolean(value)} onChange={(event) => update(field, event)}/><i aria-hidden="true"/></label>;
           const common = { id: `draft-${field.id}`, value: String(value), onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => update(field, event), placeholder: field.placeholder || "أدخل قيمة…" };

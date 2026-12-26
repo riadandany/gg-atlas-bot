@@ -1,0 +1,23 @@
+.atlas-overview{display:flex;flex-direction:column;gap:14px;min-width:0}
+.atlas-overview header,.atlas-overview section,.atlas-overview dl>div{border:1px solid rgba(223,189,112,.55);border-radius:20px;background:#fffefa;color:#211f1a}
+.atlas-overview header{display:flex;gap:14px;align-items:center;padding:18px;box-shadow:inset 0 3px 0 #dfbd70}
+.atlas-overview header :is(img,span){width:64px;height:64px;flex:none;border-radius:50%;display:grid;place-items:center;background:#dfbd70;font-size:24px;font-weight:700}
+.atlas-overview header div{min-width:0;overflow-wrap:anywhere}
+.atlas-overview h2,.atlas-overview h3,.atlas-overview p{margin:0}
+.atlas-overview h3{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:12px}
+.atlas-overview h3 small{font-size:13px;font-weight:400}
+.atlas-overview section{padding:16px}
+.atlas-overview dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0}
+.atlas-overview dl>div{padding:14px}
+.atlas-overview dt{font-size:13px}
+.atlas-overview dd{margin:4px 0 0;font-size:26px;font-weight:700}
+.atlas-systems{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.atlas-systems button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:96px;padding:8px 4px;border:1px solid #e6ddc9;border-radius:16px;background:#f4eddf;color:#211f1a;font:inherit;text-align:center;cursor:pointer}
+.atlas-systems i{font-style:normal;font-size:22px;filter:grayscale(1);opacity:.55}
+.atlas-systems b{font-size:13px}
+.atlas-systems small{font-size:11px}
+.atlas-systems button.on{background:#dfbd70;border-color:#bd913b;box-shadow:0 6px 18px rgba(189,145,59,.35)}
+.atlas-systems button.on i{filter:none;opacity:1}
+.atlas-chart{display:flex;align-items:flex-end;gap:4px;height:100px;border-bottom:1px solid #e6ddc9;direction:ltr}
+.atlas-chart span{flex:1;min-height:3px;border-radius:5px 5px 0 0;background:#bd913b}
+@media(max-width:480px){.atlas-guild-tabs>[role=tablist]{grid-auto-columns:max-content;overflow-x:auto}.atlas-guild-tabs>[role=tablist] button{padding:0 14px}}

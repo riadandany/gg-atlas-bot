@@ -1,3 +1,4 @@
+import WelcomeCardDesigner from "@/components/WelcomeCardDesigner";
 import MessageEditor from "@/components/MessageEditor";
 import type { Emoji } from "@/components/DiscordSelect";
 import { useCallback, useEffect, useState } from "react";
@@ -37,6 +38,7 @@ export default function BotLinkPanel({ guildId, session, server }: { guildId: st
       <label>عدد النجوم المطلوب: {value("starboard_threshold") || 3}<input type="range" min={1} max={50} value={value("starboard_threshold") || 3} onChange={(e) => set("starboard_threshold", Number(e.target.value))} /></label>
       <label className="atlas-bot-check"><input type="checkbox" checked={Boolean(value("welcome_image"))} onChange={(e) => set("welcome_image", e.target.checked)} />بطاقة ترحيب بالصورة</label>
     </div>
+    {data.settings.welcome_card && <WelcomeCardDesigner spot={(form.welcome_card ?? data.settings.welcome_card) as never} background={form.welcome_bg} saved={Boolean(data.settings.welcome_bg_set)} set={set} />}
     <button type="button" disabled={!Object.keys(form).length} onClick={() => void save()}>حفظ وإرسال للبوت</button>
     {message && <p role="status">{message}</p>}
   </section>;

@@ -405,12 +405,12 @@ class TicketPanelView(discord.ui.View):
         try:
             if support_role:
                 await channel.send(
-                    content=support_role.mention, embed=embed, view=TicketControlView(self.bot),
+                    content=support_role.mention, embed=embed, view=await control_view(self.bot, interaction.guild.id),
                     allowed_mentions=discord.AllowedMentions(roles=[support_role]),
                 )
             else:
                 await channel.send(
-                    content=interaction.user.mention, embed=embed, view=TicketControlView(self.bot),
+                    content=interaction.user.mention, embed=embed, view=await control_view(self.bot, interaction.guild.id),
                     allowed_mentions=discord.AllowedMentions(users=[interaction.user]),
                 )
         except discord.HTTPException:
@@ -441,6 +441,19 @@ async def publish_panel(bot: commands.Bot, channel: discord.TextChannel) -> None
     if guild.icon:
         embed.set_thumbnail(url=guild.icon.url)
     await channel.send(embed=embed, view=TicketPanelView(bot, types, style))
+
+
+async def control_view(bot: commands.Bot, guild_id: int) -> "TicketControlView":
+    """Claim and close buttons with the labels chosen in the website."""
+    view = TicketControlView(bot)
+    chosen = await bot.db.get(guild_id, "ticket_controls") or {}
+    for child in view.children:
+        item = chosen.get(str(getattr(child, "custom_id", "")).rsplit(":", 1)[-1])
+        if item:
+            child.label = item["label"]
+            child.emoji = item["emoji"] or child.emoji
+            child.style = getattr(discord.ButtonStyle, item["color"], child.style)
+    return view
 
 
 class CloseModal(discord.ui.Modal, title="تأكيد إغلاق التذكرة"):
@@ -606,7 +619,7 @@ class TicketControlView(discord.ui.View):
                     f"أغلقت بواسطة {interaction.user.mention}.\n**السبب:** {reason}\n{note}",
                     DANGER,
                 ),
-                view=TicketControlView(self.bot),
+                view=await control_view(self.bot, interaction.guild.id),
             )
         except discord.HTTPException:
             log.warning("Could not post ticket closure card in channel %s", channel.id, exc_info=True)

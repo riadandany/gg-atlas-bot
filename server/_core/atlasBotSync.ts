@@ -31,6 +31,10 @@ export function cleanSettings(input: unknown, channels: Set<string>, roles: Set<
       : key === "ticket_category" ? v === null || isId(v)
       : key === "ticket_support_role" ? v === null || roles.has(v as string)
       : key === "ticket_log_channel" || key === "panel_publish" ? v === null || channels.has(v as string)
+      : key === "disabled_commands" ? Array.isArray(v) && v.length <= 300 && v.every((n) => short(n, 100))
+      : key === "welcome_bg" ? v === "" || (short(v, 300_000) && (v as string).startsWith("data:image/jpeg;base64,"))
+      : key === "welcome_card" ? Boolean(v) && ["x", "y", "size"].every((k) => Number.isInteger((v as any)[k]) && (v as any)[k] >= 0 && (v as any)[k] <= 100) && typeof (v as any).text === "boolean"
+      : key === "ticket_controls" ? Boolean(v) && ["claim", "close"].every((k) => { const b = (v as any)[k]; return short(b?.label, 40) && b.label.trim() && short(b.emoji, 64) && ["primary", "secondary", "success", "danger"].includes(b.color); })
       : false;
     if (!ok) return null;
   }
@@ -48,9 +52,11 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
     if (secret.length < 32 || given.length !== wanted.length || !timingSafeEqual(given, wanted)) return fail(res, 401, "unauthorized");
     try {
       for (const a of (req.body?.applied || []).slice(0, 10)) {
-        if (isId(a.guild_id) && Number.isInteger(a.version)) await db(`${table}?guild_id=eq.${a.guild_id}&version=gte.${a.version}`, { method: "PATCH", body: JSON.stringify({ applied_version: a.version }) });
+        if (isId(a.guild_id) && Number.isInteger(a.version)) await db(`${table}?guild_id=eq.${a.guild_id}&version=eq.${a.version}`, { method: "PATCH", body: JSON.stringify({ applied_version: a.version, pending: {} }) });
       }
       const seen_at = new Date().toISOString();
+      // The command list is the same for every server, so it lives once on the "global" row.
+      if (Array.isArray(req.body?.commands) && req.body.commands.length) await db(`${table}?on_conflict=guild_id`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify([{ guild_id: "global", channels: req.body.commands.slice(0, 300) }]) });
       const rows = (req.body?.guilds || []).slice(0, 10).filter((g: any) => isId(g.guild_id))
         .map((g: any) => ({ guild_id: g.guild_id, channels: g.channels, roles: g.roles, current: g.current, seen_at }));
       const saved = rows.length ? await db(`${table}?on_conflict=guild_id`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify(rows) }) : [];
@@ -120,7 +126,8 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
       if (!found) return;
       const { row, waiting } = found;
       if (!row) return res.json({ linked: false });
-      return res.json({ linked: true, online: Date.now() - Date.parse(row.seen_at) < 90_000, waiting, channels: row.channels, roles: row.roles, settings: { ...row.current, ...(waiting ? row.pending : {}) } });
+      const commands = (await db(`${table}?guild_id=eq.global&select=channels`))?.[0]?.channels || [];
+      return res.json({ commands, linked: true, online: Date.now() - Date.parse(row.seen_at) < 90_000, waiting, channels: row.channels, roles: row.roles, settings: { ...row.current, ...(waiting ? row.pending : {}) } });
     } catch { return fail(res, 503, "تعذر الوصول لبيانات البوت"); }
   });
 
