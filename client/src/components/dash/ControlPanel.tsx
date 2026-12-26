@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Link } from "wouter";
 import { ArrowRight, LayoutGrid, Menu, Moon, Search, Sun, X } from "lucide-react";
 import { atlasDashboardMutation, atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
@@ -42,6 +42,8 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
   const [seen, setSeen] = useState(() => [pageFromUrl()]);
   const [menu, setMenu] = useState(false);
   const [query, setQuery] = useState("");
+  const [activeResult, setActiveResult] = useState(-1);
+  const searchInput = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<BotData | null>(null);
   const [resources, setResources] = useState<Resources | null>(null);
   const [draft, setDraft] = useState<Values>({});
@@ -59,6 +61,13 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
     const onPop = () => { const id = pageFromUrl(); setPage(id); setSeen((s) => (s.includes(id) ? s : [...s, id])); };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); searchInput.current?.focus(); }
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
   }, []);
 
   // Unsaved changes: warn before closing the tab, following a link or logging out.
@@ -79,7 +88,7 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
   }, [dirty]);
 
   const go = (id: string) => {
-    setMenu(false); setQuery("");
+    setMenu(false); setQuery(""); setActiveResult(-1);
     if (id === page) return;
     const url = new URL(window.location.href);
     url.searchParams.set("s", id);
@@ -126,8 +135,19 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
   const send = (body: object) => post(body, "أُرسل الطلب إلى البوت وسينفذه خلال ثوانٍ.");
 
   const current = PAGES.find((p) => p.id === page)!;
-  const match = (text: string) => text.toLowerCase().includes(query.trim().toLowerCase());
-  const results = query.trim() ? PAGES.filter((p) => match(p.label) || match(p.desc) || BOT_SETTINGS.sections.find((s) => s.id === p.id)?.cards.some((c) => match(c.title) || c.fields.some((f) => match(f.label)))) : [];
+  const normalizedQuery = query.trim().toLocaleLowerCase("ar");
+  const results = normalizedQuery ? PAGES.filter((p) => {
+    const schema = BOT_SETTINGS.sections.find((s) => s.id === p.id);
+    const searchable = [p.label, p.group, p.desc, ...(schema?.cards.flatMap((card) => [card.title, card.note || "", ...[...card.fields, ...(card.toggle ? [card.toggle] : [])].flatMap((field) => [field.label, field.key])]) || [])];
+    return searchable.some((text) => text.toLocaleLowerCase("ar").includes(normalizedQuery));
+  }) : [];
+  const searchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape" && query) { event.preventDefault(); setQuery(""); setActiveResult(-1); return; }
+    if (!results.length) return;
+    if (event.key === "ArrowDown") { event.preventDefault(); setActiveResult((index) => index < 0 ? 0 : (index + 1) % results.length); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); setActiveResult((index) => index <= 0 ? results.length - 1 : index - 1); }
+    else if (event.key === "Enter") { event.preventDefault(); go(results[activeResult < 0 ? 0 : activeResult].id); }
+  };
   const status = !data ? ["", "جارٍ التحميل"] : !linked ? ["off", "البوت غير مربوط"] : data.online ? ["on", "البوت متصل"] : ["off", "البوت غير متصل"];
   const ready = linked && Boolean(data?.online) && !outdated && !busy;
 
@@ -165,8 +185,17 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
     <div className="ax-main">
       <div className="ax-bar">
         <button type="button" className="ax-icon ax-burger" aria-label="فتح القائمة" onClick={() => setMenu(true)}><Menu size={20} /></button>
-        <div className="ax-search"><Search size={16} /><input type="search" placeholder="ابحث عن أي إعداد…" aria-label="ابحث عن أي إعداد" value={query} onChange={(e) => setQuery(e.target.value)} />
-          {query.trim() && <div className="ax-results">{results.length ? results.map((p) => <button type="button" key={p.id} onClick={() => go(p.id)}><img src={icon(p.icon)} alt="" width={20} height={20} /><b>{p.label}</b><small>{p.desc}</small></button>) : <p>لا توجد نتائج لهذا البحث.</p>}</div>}</div>
+        <div className={`ax-search${query ? " has-query" : ""}`}>
+          <Search size={17} aria-hidden="true" />
+          <input ref={searchInput} type="search" placeholder="ابحث عن قسم أو إعداد…" aria-label="ابحث عن قسم أو إعداد" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded={Boolean(query.trim())} aria-controls="ax-search-results" aria-activedescendant={results.length ? `ax-search-result-${activeResult < 0 ? 0 : activeResult}` : undefined} value={query} onKeyDown={searchKeyDown} onChange={(e) => { setQuery(e.target.value); setActiveResult(-1); }} />
+          {!query && <kbd className="ax-search-shortcut" aria-hidden="true">Ctrl K</kbd>}
+          {query && <button type="button" className="ax-search-clear" aria-label="مسح البحث" onClick={() => { setQuery(""); setActiveResult(-1); searchInput.current?.focus(); }}><X size={16} /></button>}
+          {query.trim() && <div className="ax-results" id="ax-search-results" role="listbox" aria-label="نتائج البحث">
+            <div className="ax-results-head"><b>النتائج</b><small>{results.length} {results.length === 1 ? "نتيجة" : "نتائج"}</small></div>
+            {results.length ? results.map((p, index) => <button type="button" role="option" id={`ax-search-result-${index}`} aria-selected={index === activeResult} className={index === activeResult ? "active" : ""} key={p.id} onMouseEnter={() => setActiveResult(index)} onClick={() => go(p.id)}><img src={icon(p.icon)} alt="" width={20} height={20} /><span className="ax-result-copy"><b>{p.label}</b><small>{p.desc}</small></span><span className="ax-result-group">{p.group}</span></button>) : <p className="ax-results-empty">ما لقينا نتيجة مطابقة. جرّب كلمة ثانية.</p>}
+            {results.length > 0 && <div className="ax-results-foot"><span>↑ ↓ للتنقل</span><span>Enter للفتح</span><span>Esc للإغلاق</span></div>}
+          </div>}
+        </div>
         <span className={`ax-status ${status[0]}`}><i />{status[1]}{data?.waiting && " · بانتظار التطبيق"}</span>
         <button type="button" className="ax-icon" aria-label={theme === "dark" ? "الوضع النهاري" : "الوضع الليلي"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button>
       </div>
