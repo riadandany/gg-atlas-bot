@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import functools
 import logging
+import os
+from pathlib import Path
 
 import discord
 
@@ -30,6 +32,8 @@ REPLACE.update({
     '🛎️': 'bell_concierge', '📄': 'envelope_open', '📝': 'code',
 })
 
+REPLACE.update({'⏰': 'clock', '⏱️': 'clock', '⏳': 'clock', '➡️': 'arrow_right', '⚡': 'bolt', '🌙': 'moon', '🌟': 'star', '🎂': 'gift', '🎵': 'music', '🎶': 'music', '🏷️': 'tag', '👋': 'handshake', '👢': 'ban', '👤': 'user', '👥': 'users', '💻': 'code', '📋': 'envelope_open', '📖': 'envelope_open', '📚': 'database', '📜': 'envelope_open', '📤': 'upload', '📥': 'inbox', '🔄': 'gear', '🔔': 'bell', '🔨': 'screwdriver_wrench', '🖼️': 'camera', '🚔': 'lock', '🛍️': 'store', '🤖': 'robot', '🤝': 'handshake', '🥇': 'trophy', '🥈': 'medal', '🥉': 'medal', '🧰': 'screwdriver_wrench', '😀': 'face_laugh', '😅': 'face_laugh_beam', '🎙️': 'microphone', '🗣️': 'microphone', '🔊': 'headphones'})
+
 _found: dict[str, discord.Emoji] = {}
 
 
@@ -43,10 +47,37 @@ async def load(bot) -> None:
     for emoji in items:
         name = emoji.name.lower().removeprefix("atlas_")
         name = name.removeprefix("ama_").removeprefix("am_")
-        if name in FALLBACK and (name not in _found or emoji.animated):
+        if name in FALLBACK and (name not in _found or not emoji.animated):
             _found[name] = emoji
     loaded_pack = sum(1 for name in PACK_NAMES if name in _found)
     log.info("Custom emojis loaded: %s/%s pack icons", loaded_pack, len(PACK_NAMES))
+
+
+async def upload_pack(bot) -> int:
+    """Upload the bundled static pack to the bot's own application emojis (once).
+
+    Application emojis work in every server and use none of the server's emoji slots.
+    """
+    if os.getenv("ATLAS_UPLOAD_EMOJIS", "false").strip().lower() in {"0", "false", "no", "off"}:
+        return 0
+    try:
+        existing = {item.name for item in await bot.fetch_application_emojis()}
+    except (discord.HTTPException, discord.MissingApplicationID):
+        log.warning("Could not list application emojis; the pack was not uploaded")
+        return 0
+    added = 0
+    for path in sorted((Path(__file__).parent / "assets/emojis/static").glob("*.png")):
+        name = f"am_{path.stem}"[:32]
+        if name in existing:
+            continue
+        try:
+            await bot.create_application_emoji(name=name, image=path.read_bytes())
+            added += 1
+        except (discord.HTTPException, OSError) as error:
+            log.warning("Could not upload emoji %s: %s", name, error)
+    if added:
+        await load(bot)
+    return added
 
 
 def e(name: str) -> str:

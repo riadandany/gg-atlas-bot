@@ -1,0 +1,22 @@
+// Page ids used by subscription plans in the admin panel. Kept stable so saved plans still match.
+export const PAGE_OPTIONS = [
+  { id: "settings", label: "إعدادات البوت" },
+  { id: "commands", label: "الأوامر" },
+  { id: "welcome", label: "الترحيب والمغادرة" },
+  { id: "giveaways", label: "القيفاواي" },
+  { id: "levels", label: "المكافآت واللفلات" },
+  { id: "invites", label: "الدعوات والعجلة" },
+  { id: "roles", label: "الرتب بالأزرار" },
+  { id: "responses", label: "الردود التلقائية" },
+  { id: "community", label: "المجتمع والألعاب" },
+  { id: "extras", label: "إضافات" },
+  { id: "moderation", label: "الحماية والإشراف" },
+  { id: "tickets", label: "التذاكر" },
+  { id: "applications", label: "تقديم الإدارة" },
+  { id: "assistant", label: "المساعد الذكي" },
+  { id: "logs", label: "السجلات" },
+  { id: "staff", label: "تقرير الإدارة" },
+  { id: "embeds", label: "صانع الرسائل" },
+  { id: "customization", label: "التخصيص" },
+  { id: "premium", label: "الاشتراك والمزايا" },
+];

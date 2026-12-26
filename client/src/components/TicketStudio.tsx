@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import MessageEditor from "@/components/MessageEditor";
+import EmojiPicker from "@/components/EmojiPicker";
 import type { Resources } from "@/components/DiscordSelect";
 import { atlasDashboardMutation, atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
 import "@/styles/guildTools.css";
 
 const COLORS = [["primary", "أزرق", "#5865f2"], ["secondary", "رمادي", "#4e5058"], ["success", "أخضر", "#248046"], ["danger", "أحمر", "#da373c"]];
-const COMMON = "🎫 ⚙️ 🛡️ 🪙 💬 ❓ 📝 🎁 👑 🚨 🤝 💳".split(" ");
 const START = { panel: { title: "مركز الدعم", text: "اختر نوع التذكرة بالأسفل.", image: "", style: "buttons" }, ticket_types: [{ key: "support", name: "دعم فني", emoji: "⚙️", desc: "مشكلة أو مساعدة", color: "primary" }, { key: "report", name: "شكوى أو بلاغ", emoji: "🛡️", desc: "الإبلاغ عن عضو", color: "danger" }], ticket_welcome: "أهلاً {user}! اكتب تفاصيل طلبك هنا.", ticket_category: "", ticket_support_role: "", ticket_log_channel: "", ticket_controls: { claim: { label: "استلام التذكرة", emoji: "🧑‍💻", color: "secondary" }, close: { label: "إغلاق التذكرة", emoji: "🔒", color: "danger" } } };
 
 function Emoji({ value }: { value: string }) {
@@ -34,7 +34,6 @@ export default function TicketStudio({ guildId, session }: { guildId: string; se
   const { panel, ticket_types: types } = state;
   const setPanel = (key: string, v: string) => setState((s) => ({ ...s, panel: { ...s.panel, [key]: v } }));
   const setType = (i: number, key: string, v: string) => setState((s) => ({ ...s, ticket_types: s.ticket_types.map((t, n) => (n === i ? { ...t, [key]: v } : t)) }));
-  const emojis = [...(res?.emojis || []).map((e) => `<${e.animated ? "a" : ""}:${e.name}:${e.id}>`), ...COMMON];
   const pick = (label: string, key: "ticket_category" | "ticket_support_role" | "ticket_log_channel", items: { id: string; name: string }[]) => <label>{label}
     <select value={state[key] || ""} onChange={(e) => setState((s) => ({ ...s, [key]: e.target.value }))}><option value="">بدون</option>{items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></label>;
   const texts = res?.channels.filter((c) => c.type === 0 || c.type === 5) || [];
@@ -56,7 +55,7 @@ export default function TicketStudio({ guildId, session }: { guildId: string; se
         <button type="button" className="atlas-emoji-button" aria-label="اختيار الإيموجي" onClick={() => setOpen(open === t.key ? "" : t.key)}><Emoji value={t.emoji} /></button>
         <input aria-label="اسم الزر" maxLength={80} value={t.name} onChange={(e) => setType(i, "name", e.target.value)} />
         <button type="button" aria-label="حذف" disabled={types.length === 1} onClick={() => setState((s) => ({ ...s, ticket_types: s.ticket_types.filter((_, n) => n !== i) }))}><Trash2 size={16} /></button>
-        {open === t.key && <div className="atlas-emoji-grid">{emojis.map((e) => <button type="button" key={e} onClick={() => { setType(i, "emoji", e); setOpen(""); }}><Emoji value={e} /></button>)}</div>}
+        {open === t.key && <div className="wide"><EmojiPicker emojis={res?.emojis || []} onPick={(e) => { setType(i, "emoji", e); setOpen(""); }} /></div>}
         <input className="wide" aria-label="وصف الزر" placeholder="وصف قصير" maxLength={100} value={t.desc} onChange={(e) => setType(i, "desc", e.target.value)} />
         <div className="atlas-swatches">{COLORS.map(([v, name, hex]) => <button type="button" key={v} aria-label={name} aria-pressed={t.color === v} style={{ background: hex }} onClick={() => setType(i, "color", v)} />)}</div>
       </div>)}

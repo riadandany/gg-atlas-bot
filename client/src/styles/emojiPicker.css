@@ -1,0 +1,7 @@
+.ax-emoji{width:100%;display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--ax-line,#dfbd70);border-radius:14px;background:var(--ax-card-2,#fffefa)}
+.ax-emoji p{margin:0;font-size:13px;line-height:1.7;opacity:.8}
+.ax-emoji button{border:1px solid var(--ax-line,#dfbd70);border-radius:10px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.ax-emoji-tabs{display:flex;gap:6px}.ax-emoji-tabs button{flex:1;min-height:36px;font-size:13px}
+.ax-emoji-tabs button[aria-pressed=true]{background:#dfbd70;color:#171510;font-weight:700}
+.ax-emoji-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;max-height:210px;overflow-y:auto}
+.ax-emoji-grid button{min-height:44px;display:grid;place-items:center;font-size:20px}

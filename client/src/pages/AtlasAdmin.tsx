@@ -1,7 +1,7 @@
 import AdminBotProfile from "@/components/AdminBotProfile";
 import PagePicker from "@/components/PagePicker";
 import MaintenanceSettingsPanel from "@/components/MaintenanceSettingsPanel";
-import { PAGE_OPTIONS } from "@/components/GuildSettingsDraft";
+import { PAGE_OPTIONS } from "@/components/dash/pageOptions";
 import { useCallback, useEffect, useState } from "react";
 import { applySavedAtlasTheme } from "@/lib/atlasAuth";
 import { AtlasConfirmDialog, UnsavedChangesBar } from "@/components/AtlasFeedback";

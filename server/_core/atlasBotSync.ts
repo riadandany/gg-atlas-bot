@@ -1,6 +1,7 @@
 import { discordFetch } from "./discordCache.js";
 import { timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response } from "express";
+import { BOT_SETTINGS, type Field } from "../../shared/botSettings.js";
 
 // Link between the website and the bot. The bot calls /api/atlas/bot/sync; the dashboard reads and writes /bot.
 type Deps = {
@@ -9,36 +10,71 @@ type Deps = {
   botInGuild: (id: string, res: Response) => Promise<boolean>;
   sameOrigin: (req: Request) => boolean;
 };
-const CHANNEL_KEYS = ["welcome_channel", "goodbye_channel", "log_channel", "suggest_channel", "level_up_channel", "starboard_channel"];
 const isId = (v: unknown): v is string => typeof v === "string" && /^\d{17,20}$/.test(v);
+const FIELDS = new Map<string, Field>(BOT_SETTINGS.sections.flatMap((s) => s.cards.flatMap((c) => [...c.fields, ...(c.toggle ? [c.toggle] : [])])).map((f) => [f.key, f]));
+const COLORS = ["primary", "secondary", "success", "danger"];
 
 const short = (v: unknown, max: number) => typeof v === "string" && v.length <= max;
 const isPanel = (p: any) => Boolean(p) && short(p.title, 256) && short(p.text, 2000) && (p.image === "" || (short(p.image, 500) && p.image.startsWith("https://"))) && ["menu", "buttons", "embed_buttons"].includes(p.style);
 const isTypes = (list: any) => Array.isArray(list) && list.length >= 1 && list.length <= 25 && new Set(list.map((t: any) => t?.key)).size === list.length
   && list.every((t: any) => /^[a-z0-9_]{1,30}$/.test(t?.key) && short(t.name, 80) && t.name.trim() && short(t.emoji, 64) && short(t.desc, 100) && ["primary", "secondary", "success", "danger"].includes(t.color));
 
-export function cleanSettings(input: unknown, channels: Set<string>, roles: Set<string>) {
-  if (!input || typeof input !== "object") return null;
-  for (const [key, v] of Object.entries(input)) {
-    const ok = CHANNEL_KEYS.includes(key) ? v === null || channels.has(v as string)
-      : key === "autorole_id" ? v === null || roles.has(v as string)
-      : key === "welcome_text" || key === "goodbye_text" ? typeof v === "string" && v.length <= 1500
-      : key === "welcome_image" ? typeof v === "boolean"
-      : key === "starboard_threshold" ? Number.isInteger(v) && Number(v) >= 1 && Number(v) <= 50
+type Ids = Set<string>;
+export type Lists = { channels: Ids; roles: Ids; voice?: Ids; categories?: Ids };
+const whole = (v: unknown, min: number, max: number) => Number.isInteger(v) && Number(v) >= min && Number(v) <= max;
+
+function validField(field: Field, v: any, ids: Lists): boolean {
+  if (["channel", "voice", "category", "role"].includes(field.type)) {
+    if (v === null) return true;
+    const list = field.type === "channel" ? ids.channels : field.type === "role" ? ids.roles : field.type === "voice" ? ids.voice : ids.categories;
+    return list ? list.has(v) : false;
+  }
+  if (field.type === "toggle") return typeof v === "boolean";
+  if (field.type === "number") return whole(v, field.min!, field.max!);
+  if (field.type === "select") return field.options!.some(([value]) => value === v);
+  if (field.type === "textarea") return short(v, field.max!);
+  if (field.type === "list") return Array.isArray(v) && v.length <= field.max! && v.every((x) => short(x, 100));
+  return Array.isArray(v) && v.length <= field.max! && v.every((r: any) => short(r?.trigger, 100) && r.trigger.trim() && short(r.reply, 1800) && r.reply.trim() && typeof r.exact === "boolean");
+}
+
+export function cleanSettings(input: unknown, channels: Ids, roles: Ids, extra: Pick<Lists, "voice" | "categories"> = {}) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const ids: Lists = { channels, roles, ...extra };
+  for (const [key, v] of Object.entries(input) as [string, any][]) {
+    const field = FIELDS.get(key);
+    const ok = field ? validField(field, v, ids)
       : key === "panel" ? isPanel(v)
       : key === "ticket_types" ? isTypes(v)
-      : key === "ticket_welcome" ? typeof v === "string" && v.length <= 1500
+      : key === "ticket_welcome" ? short(v, 1500)
       : key === "ticket_category" ? v === null || isId(v)
-      : key === "ticket_support_role" ? v === null || roles.has(v as string)
-      : key === "ticket_log_channel" || key === "panel_publish" ? v === null || channels.has(v as string)
+      : key === "ticket_support_role" ? v === null || roles.has(v)
+      : key === "ticket_log_channel" || key === "panel_publish" ? v === null || channels.has(v)
       : key === "disabled_commands" ? Array.isArray(v) && v.length <= 300 && v.every((n) => short(n, 100))
-      : key === "welcome_bg" ? v === "" || (short(v, 300_000) && (v as string).startsWith("data:image/jpeg;base64,"))
-      : key === "welcome_card" ? Boolean(v) && ["x", "y", "size"].every((k) => Number.isInteger((v as any)[k]) && (v as any)[k] >= 0 && (v as any)[k] <= 100) && typeof (v as any).text === "boolean"
-      : key === "ticket_controls" ? Boolean(v) && ["claim", "close"].every((k) => { const b = (v as any)[k]; return short(b?.label, 40) && b.label.trim() && short(b.emoji, 64) && ["primary", "secondary", "success", "danger"].includes(b.color); })
+      : key === "welcome_bg" ? v === "" || (short(v, 300_000) && v.startsWith("data:image/jpeg;base64,"))
+      : key === "welcome_card" ? Boolean(v) && ["x", "y", "size"].every((k) => whole(v[k], 0, 100)) && typeof v.text === "boolean"
+      : key === "ticket_controls" ? Boolean(v) && ["claim", "close"].every((k) => { const b = v[k]; return short(b?.label, 40) && b.label.trim() && short(b.emoji, 64) && COLORS.includes(b.color); })
+      : key === "giveaway_start" ? Boolean(v) && channels.has(v.channel) && short(v.prize, 150) && v.prize.trim().length >= 2 && whole(v.minutes, 1, 10080) && whole(v.winners, 1, 20)
+      : key === "send_message" ? Boolean(v) && channels.has(v.channel) && short(v.title, 256) && short(v.text, 2000) && Boolean(v.title.trim() || v.text.trim()) && /^#[0-9a-fA-F]{6}$/.test(v.color) && (v.image === "" || (short(v.image, 500) && v.image.startsWith("https://")))
       : false;
     if (!ok) return null;
   }
   return input as Record<string, unknown>;
+}
+
+let appCache: { at: number; list: any[] } = { at: 0, list: [] };
+/** The bot's own emojis (the ATLAS pack). A failure must not break the channel pickers. */
+async function applicationEmojis(token: string | undefined) {
+  if (appCache.list.length && Date.now() - appCache.at < 300_000) return appCache.list;
+  try {
+    const call = async (path: string) => {
+      const r = await discordFetch(`https://discord.com/api/v10/${path}`, { headers: { Authorization: `Bot ${token}` } });
+      if (!r.ok) throw new Error(`Discord ${r.status}`);
+      return r.json() as Promise<any>;
+    };
+    const app = await call("applications/@me");
+    appCache = { at: Date.now(), list: (await call(`applications/${app.id}/emojis`)).items || [] };
+  } catch { /* keep the last good list */ }
+  return appCache.list;
 }
 
 export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameOrigin }: Deps) {
@@ -89,12 +125,12 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
         if (!r.ok) throw new Error(`Discord ${r.status}`);
         return r.json() as Promise<any[]>;
       };
-      const [channels, roles, emojis] = await Promise.all([get("channels"), get("roles"), get("emojis")]);
+      const [channels, roles, emojis, appEmojis] = await Promise.all([get("channels"), get("roles"), get("emojis"), applicationEmojis(token)]);
       res.setHeader("Cache-Control", "no-store");
       return res.json({
         channels: channels.filter((c) => [0, 2, 4, 5].includes(c.type)).sort((a, b) => a.position - b.position).map(({ id, name, type }) => ({ id, name, type })),
         roles: roles.filter((r) => r.id !== guild.id && !r.managed).sort((a, b) => b.position - a.position).map(({ id, name }) => ({ id, name })),
-        emojis: emojis.map(({ id, name, animated }) => ({ id, name, animated: Boolean(animated) })),
+        emojis: [...appEmojis, ...emojis].map(({ id, name, animated }) => ({ id, name, animated: Boolean(animated) })),
       });
     } catch { return fail(res, 503, "تعذر جلب القنوات والرتب من Discord"); }
   });
@@ -139,7 +175,12 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
       const { row, waiting, guild } = found;
       if (!row) return fail(res, 409, "البوت لم يتصل بالموقع بعد");
       const ids = (list: any[]) => new Set<string>((list || []).map((x) => x.id));
-      const clean = cleanSettings(req.body?.settings, ids(row.channels), ids(row.roles));
+      // Older bots send text channels only, without a type.
+      const typed = (...types: number[]) => ids((row.channels || []).filter((c: any) => types.includes(c.type ?? 0)));
+      // One-shot actions wait for a bot that knows them, instead of firing unexpectedly later.
+      const wanted = req.body?.settings || {};
+      if (("giveaway_start" in wanted || "send_message" in wanted) && (Date.now() - Date.parse(row.seen_at) > 90_000 || (row.current?.schema || 0) < 2)) return fail(res, 409, "البوت غير متصل أو يحتاج تحديثاً، لم يُرسل شيء");
+      const clean = cleanSettings(wanted, typed(0, 5), ids(row.roles), { voice: typed(2), categories: typed(4) });
       if (!clean) return fail(res, 400, "قيمة غير صالحة");
       await db(`${table}?guild_id=eq.${guild.id}`, { method: "PATCH", body: JSON.stringify({ pending: { ...(waiting ? row.pending : {}), ...clean }, version: row.version + 1 }) });
       return res.json({ ok: true });

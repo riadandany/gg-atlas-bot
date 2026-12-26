@@ -1,0 +1,189 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "wouter";
+import { ArrowRight, LayoutGrid, Menu, Moon, Search, Sun, X } from "lucide-react";
+import { atlasDashboardMutation, atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
+import type { Resources } from "@/components/DiscordSelect";
+import CommandManager, { type BotCommand } from "@/components/CommandManager";
+import GuildIdentityCard from "@/components/GuildIdentityCard";
+import TicketStudio from "@/components/TicketStudio";
+import WelcomeCardDesigner from "@/components/WelcomeCardDesigner";
+import { FieldControl, Switch, asRules } from "@/components/dash/fields";
+import { GiveawayForm, MessageForm } from "@/components/dash/Actions";
+import Overview, { icon, systemsOf, type OverviewData } from "@/components/dash/Overview";
+import { BOT_SETTINGS, type Field } from "../../../../shared/botSettings";
+import "@/styles/panel.css";
+
+type Values = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type BotData = { linked: boolean; online?: boolean; waiting?: boolean; commands?: BotCommand[]; settings?: Values };
+type Page = { id: string; label: string; group: string; icon: string; desc: string };
+
+const own = (id: string, label: string, group: string, mark: string, desc: string): Page => ({ id, label, group, icon: mark, desc });
+const fromSchema = (id: string) => BOT_SETTINGS.sections.find((s) => s.id === id)!;
+const PAGES: Page[] = [
+  own("home", "الرئيسية", "الأساسيات", "server", "حالة البوت وأنظمة السيرفر."),
+  own("commands", "الأوامر", "الأساسيات", "terminal", "فعّل أو عطّل أي أمر في سيرفرك."),
+  own("identity", "هوية البوت", "الأساسيات", "user_gear", "اسم البوت وصورته داخل سيرفرك."),
+  ...["welcome", "levels", "responses", "extras"].map(fromSchema),
+  own("giveaways", "السحوبات", "المجتمع", "gift", "ابدأ سحباً ينزل في القناة التي تختارها."),
+  ...["moderation", "verification"].map(fromSchema),
+  own("tickets", "التذاكر", "الحراسة", "ticket", "صمّم لوحة التذاكر وانشرها."),
+  ...["jail", "assistant", "applications", "logs"].map(fromSchema),
+  own("message", "صانع الرسائل", "البوت", "paper_plane", "أرسل رسالة منسقة باسم البوت."),
+];
+const GROUPS = ["الأساسيات", "المجتمع", "الحراسة", "البوت"];
+const FIELDS = BOT_SETTINGS.sections.flatMap((s) => s.cards.flatMap((c) => [...c.fields, ...(c.toggle ? [c.toggle] : [])]));
+const BOTTOM = ["home", "tickets", "moderation", "welcome"];
+
+const pageFromUrl = () => { const id = new URLSearchParams(window.location.search).get("s"); return PAGES.some((p) => p.id === id) ? id! : "home"; };
+
+export default function ControlPanel({ guildId, name, avatar, members, session }: { guildId: string; name: string; avatar: string; members?: number; session: DiscordSession }) {
+  const base = `/api/atlas/dashboard/guilds/${encodeURIComponent(guildId)}`;
+  const [page, setPage] = useState(pageFromUrl);
+  const [seen, setSeen] = useState(() => [pageFromUrl()]);
+  const [menu, setMenu] = useState(false);
+  const [query, setQuery] = useState("");
+  const [data, setData] = useState<BotData | null>(null);
+  const [resources, setResources] = useState<Resources | null>(null);
+  const [draft, setDraft] = useState<Values>({});
+  const [notice, setNotice] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [leave, setLeave] = useState<(() => void) | null>(null);
+  const [theme, setTheme] = useState(() => (document.documentElement.dataset.atlasTheme === "dark" ? "dark" : "light"));
+  const dirty = Object.keys(draft).length > 0;
+
+  const load = useCallback(() => atlasDashboardRequest<BotData>(`${base}/bot`, session).then(setData).catch((e) => setNotice({ text: e.message, bad: true })), [base, session]);
+  useEffect(() => { void load(); const t = setInterval(() => { if (!document.hidden) void load(); }, 30000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { atlasDashboardRequest<Resources>(`${base}/resources`, session).then(setResources).catch((e) => setNotice({ text: e.message, bad: true })); }, [base, session]);
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(null), 5000); return () => clearTimeout(t); }, [notice]);
+  useEffect(() => {
+    const onPop = () => { const id = pageFromUrl(); setPage(id); setSeen((s) => (s.includes(id) ? s : [...s, id])); };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // Unsaved changes: warn before closing the tab, following a link or logging out.
+  useEffect(() => {
+    if (!dirty) return;
+    const unload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    const click = (e: MouseEvent) => {
+      const link = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!link || link.target === "_blank") return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      setLeave(() => () => window.location.assign(link.href));
+    };
+    const exit = (e: Event) => { e.preventDefault(); const next = (e as CustomEvent<() => void>).detail; setLeave(() => next); };
+    window.addEventListener("beforeunload", unload);
+    document.addEventListener("click", click, true);
+    window.addEventListener("atlas:before-exit", exit);
+    return () => { window.removeEventListener("beforeunload", unload); document.removeEventListener("click", click, true); window.removeEventListener("atlas:before-exit", exit); };
+  }, [dirty]);
+
+  const go = (id: string) => {
+    setMenu(false); setQuery("");
+    if (id === page) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("s", id);
+    window.history.pushState(window.history.state, "", url);
+    setPage(id); setSeen((s) => (s.includes(id) ? s : [...s, id]));
+    window.scrollTo({ top: 0 });
+  };
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.dataset.atlasTheme = next;
+    try { localStorage.setItem("atlas-theme", next); } catch { /* Storage is optional. */ }
+  };
+
+  const linked = Boolean(data?.linked);
+  const settings = useMemo<Values>(() => data?.settings || {}, [data]);
+  const outdated = linked && (settings.schema || 0) < BOT_SETTINGS.version;
+  const merged = useMemo(() => ({ ...settings, ...draft }), [settings, draft]);
+  const valueOf = (field: Field) => merged[field.key] ?? field.default ?? "";
+  // An older bot only reports the settings it understands; anything else stays locked.
+  const locked = (key: string) => !linked || !(key in settings);
+  const set = (key: string, value: unknown) => setDraft((d) => {
+    const next = { ...d, [key]: value };
+    if (JSON.stringify(value) === JSON.stringify(settings[key])) delete next[key];
+    return next;
+  });
+
+  const post = async (body: object, done: string) => {
+    setBusy(true);
+    try { await atlasDashboardMutation(`${base}/bot`, { settings: body }, session); setNotice({ text: done }); return true; }
+    catch (e) { setNotice({ text: e instanceof Error ? e.message : "تعذر الحفظ", bad: true }); return false; }
+    finally { setBusy(false); }
+  };
+  const save = async () => {
+    const body = { ...draft };
+    for (const field of FIELDS) {
+      if (!(field.key in body)) continue;
+      if (field.type === "number") body[field.key] = Math.min(field.max!, Math.max(field.min!, Math.round(Number(body[field.key]) || 0)));
+      if (field.type === "list") body[field.key] = (body[field.key] as string[]).map((x) => x.trim()).filter(Boolean);
+      if (field.type === "replies" && asRules(body[field.key]).some((r) => !r.trigger.trim() || !r.reply.trim())) return setNotice({ text: "أكمل الكلمة والرد في كل قاعدة أو احذفها.", bad: true });
+    }
+    if (await post(body, "تم الحفظ. سيطبقه البوت خلال ثوانٍ.")) { setDraft({}); await load(); }
+  };
+  const send = (body: object) => post(body, "أُرسل الطلب إلى البوت وسينفذه خلال ثوانٍ.");
+
+  const current = PAGES.find((p) => p.id === page)!;
+  const match = (text: string) => text.toLowerCase().includes(query.trim().toLowerCase());
+  const results = query.trim() ? PAGES.filter((p) => match(p.label) || match(p.desc) || BOT_SETTINGS.sections.find((s) => s.id === p.id)?.cards.some((c) => match(c.title) || c.fields.some((f) => match(f.label)))) : [];
+  const status = !data ? ["", "جارٍ التحميل"] : !linked ? ["off", "البوت غير مربوط"] : data.online ? ["on", "البوت متصل"] : ["off", "البوت غير متصل"];
+  const ready = linked && Boolean(data?.online) && !outdated && !busy;
+
+  const section = (id: string) => {
+    const schema = BOT_SETTINGS.sections.find((s) => s.id === id);
+    if (!schema) return null;
+    return <>
+      {schema.cards.map((card) => <section className="ax-card" key={card.title}>
+        <header className="ax-card-head"><h3>{card.title}</h3>{card.toggle && <Switch label={`تفعيل ${card.title}`} checked={Boolean(valueOf(card.toggle))} disabled={locked(card.toggle.key)} onChange={(v) => set(card.toggle!.key, v)} />}</header>
+        {card.note && <p className="ax-note">{card.note}</p>}
+        {card.fields.map((field) => <FieldControl key={field.key} field={field} value={valueOf(field)} resources={resources} server={name} disabled={locked(field.key)} onChange={(v) => set(field.key, v)} />)}
+      </section>)}
+      {id === "welcome" && settings.welcome_card && <section className="ax-card"><WelcomeCardDesigner spot={(draft.welcome_card ?? settings.welcome_card) as never} background={draft.welcome_bg} saved={Boolean(settings.welcome_bg_set)} set={set} /></section>}
+    </>;
+  };
+
+  const body = (id: string) => {
+    if (id === "home") return <Overview systems={systemsOf(merged)} info={settings.overview as OverviewData | undefined} members={members} go={go} />;
+    if (id === "commands") return <CommandManager commands={data?.commands || []} off={merged.disabled_commands || []} disabled={!linked} onChange={(v) => set("disabled_commands", v)} />;
+    if (id === "identity") return <GuildIdentityCard guildId={guildId} session={session} />;
+    if (id === "tickets") return <TicketStudio guildId={guildId} session={session} />;
+    if (id === "giveaways") return <GiveawayForm resources={resources} ready={ready} send={send} />;
+    if (id === "message") return <MessageForm resources={resources} ready={ready} send={send} server={name} />;
+    return section(id);
+  };
+
+  return <div className="ax">
+    <aside className={`ax-side${menu ? " open" : ""}`}>
+      <div className="ax-server">{avatar ? <img src={avatar} alt="" /> : <span>{name.slice(0, 1)}</span>}<div><b dir="auto">{name}</b><small>{members ? `${members.toLocaleString("en-US")} عضو` : "سيرفر Discord"}</small></div><button type="button" className="ax-icon ax-close" aria-label="إغلاق القائمة" onClick={() => setMenu(false)}><X size={18} /></button></div>
+      <Link href="/dashboard" className="ax-back"><ArrowRight size={15} /> كل السيرفرات</Link>
+      <nav aria-label="أقسام اللوحة">{GROUPS.map((group) => <div key={group}><small>{group}</small>{PAGES.filter((p) => p.group === group).map((p) => <button type="button" key={p.id} aria-current={p.id === page ? "page" : undefined} onClick={() => go(p.id)}><img src={icon(p.icon)} alt="" width={20} height={20} />{p.label}</button>)}</div>)}</nav>
+    </aside>
+    {menu && <button type="button" className="ax-scrim" aria-label="إغلاق القائمة" onClick={() => setMenu(false)} />}
+
+    <div className="ax-main">
+      <div className="ax-bar">
+        <button type="button" className="ax-icon ax-burger" aria-label="فتح القائمة" onClick={() => setMenu(true)}><Menu size={20} /></button>
+        <div className="ax-search"><Search size={16} /><input type="search" placeholder="ابحث عن أي إعداد…" aria-label="ابحث عن أي إعداد" value={query} onChange={(e) => setQuery(e.target.value)} />
+          {query.trim() && <div className="ax-results">{results.length ? results.map((p) => <button type="button" key={p.id} onClick={() => go(p.id)}><img src={icon(p.icon)} alt="" width={20} height={20} /><b>{p.label}</b><small>{p.desc}</small></button>) : <p>لا توجد نتائج لهذا البحث.</p>}</div>}</div>
+        <span className={`ax-status ${status[0]}`}><i />{status[1]}{data?.waiting && " · بانتظار التطبيق"}</span>
+        <button type="button" className="ax-icon" aria-label={theme === "dark" ? "الوضع النهاري" : "الوضع الليلي"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button>
+      </div>
+
+      {data && !linked && <p className="ax-banner">البوت لم يتصل بالموقع بعد. اضبط <code dir="ltr">ATLAS_SITE_URL</code> و<code dir="ltr">ATLAS_SYNC_SECRET</code> في استضافة البوت ثم أعد تشغيله. الإعدادات مقفلة حتى يتصل.</p>}
+      {outdated && <p className="ax-banner">نسخة البوت المشغّلة قديمة. ارفع ملفات البوت الجديدة وأعد تشغيله حتى تُفتح الإعدادات المقفلة.</p>}
+      {linked && !data?.online && <p className="ax-banner">البوت غير متصل الآن. ما تحفظه يُطبّق عند عودته.</p>}
+
+      <header className="ax-title"><img src={icon(current.icon)} alt="" width={44} height={44} /><div><h1>{current.label}</h1><p>{current.desc}</p></div></header>
+      {/* Visited pages stay mounted so half-finished forms survive switching sections. */}
+      {seen.map((id) => <div className="ax-page" key={id} hidden={id !== page}>{body(id)}</div>)}
+    </div>
+
+    <nav className="ax-bottom" aria-label="التنقل السريع">{BOTTOM.map((id) => { const p = PAGES.find((x) => x.id === id)!; return <button type="button" key={id} aria-current={id === page ? "page" : undefined} onClick={() => go(id)}><img src={icon(p.icon)} alt="" width={22} height={22} />{id === "welcome" ? "الترحيب" : p.label}</button>; })}<button type="button" onClick={() => setMenu(true)}><LayoutGrid size={22} />المزيد</button></nav>
+
+    {dirty && <div className="ax-save" role="region" aria-label="تغييرات غير محفوظة"><span>لديك تغييرات غير محفوظة</span><button type="button" className="ax-ghost" onClick={() => setDraft({})}>تراجع</button><button type="button" className="ax-primary" disabled={busy || !linked} onClick={() => void save()}>{busy ? "جارٍ الحفظ…" : "حفظ"}</button></div>}
+    {notice && <div className={`ax-toast${notice.bad ? " bad" : ""}`} role="status">{notice.text}</div>}
+    {leave && <div className="ax-modal"><section role="alertdialog" aria-modal="true" aria-labelledby="ax-leave"><h3 id="ax-leave">تغادر بدون حفظ؟</h3><p>ستفقد التغييرات التي لم تحفظها.</p><button type="button" className="ax-ghost" onClick={() => setLeave(null)}>البقاء هنا</button><button type="button" className="ax-primary" onClick={() => { const next = leave; setDraft({}); setLeave(null); setTimeout(next, 0); }}>غادر دون حفظ</button></section></div>}
+  </div>;
+}

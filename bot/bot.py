@@ -138,6 +138,8 @@ class AtlasBot(commands.Bot):
     async def setup_hook(self) -> None:
         await self.db.connect()
         await emojis.load(self)
+        # In the background: the first upload is rate limited and must not delay startup.
+        self.emoji_upload = asyncio.create_task(emojis.upload_pack(self))
         for extension in EXTENSIONS:
             try:
                 await self.load_extension(extension)

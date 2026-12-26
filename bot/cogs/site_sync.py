@@ -5,19 +5,24 @@ import base64
 import logging
 import os
 import time
+from datetime import datetime, timezone
 
 import aiohttp
 import discord
 from discord.ext import commands, tasks
 
+import dashboard_settings as dash
 from cogs.command_gate import PROTECTED, command_list
+from cogs.common import WARNING, make_embed
+from cogs.community import GiveawayView
 from cogs.welcome import BACKGROUNDS
 from cogs.tickets import TICKET_TYPES, publish_panel
+from streak_rules import today
+from time_rules import month_key
 
 log = logging.getLogger("ameer.site_sync")
-CHANNEL_KEYS = ("welcome_channel", "goodbye_channel", "log_channel", "suggest_channel", "level_up_channel", "starboard_channel")
-TEXT_KEYS = ("welcome_text", "goodbye_text")
-KEYS = (*CHANNEL_KEYS, *TEXT_KEYS, "autorole_id", "welcome_image", "starboard_threshold", "disabled_commands", "welcome_card", "welcome_bg")
+# Keys with their own editor on the website (not part of settings_schema.json).
+EXTRA_KEYS = ("disabled_commands", "welcome_card", "welcome_bg")
 
 
 async def set_presence(bot: commands.Bot, fallback: str = "/help • ATLAS ULTRA") -> None:
@@ -57,9 +62,8 @@ class SiteSync(commands.Cog):
 
     async def snapshot(self, guild: discord.Guild) -> dict:
         data = await self.bot.db.settings(guild.id)
-        current = {key: data.get(key) for key in KEYS}
-        for key in (*CHANNEL_KEYS, "autorole_id"):
-            current[key] = str(current[key]) if current[key] else None
+        current = {key: dash.export(key, data.get(key)) for key in dash.FIELDS}
+        current["schema"] = dash.SCHEMA["version"]
         panel = data.get("panel") or {}
         current["panel"] = {k: panel.get(k) or "" for k in ("title", "text", "image")}
         current["panel"]["style"] = panel.get("style") if panel.get("style") in ("buttons", "embed_buttons") else "menu"
@@ -73,12 +77,11 @@ class SiteSync(commands.Cog):
         current["ticket_controls"] = data.get("ticket_controls") or {
             "claim": {"label": "استلام التذكرة", "emoji": "🧑‍💻", "color": "secondary"},
             "close": {"label": "إغلاق التذكرة", "emoji": "🔒", "color": "danger"}}
-        current.pop("welcome_bg", None)
         current["disabled_commands"] = data.get("disabled_commands") or []
         current["overview"] = await self.overview(guild, data)
         return {
             "guild_id": str(guild.id),
-            "channels": [{"id": str(c.id), "name": c.name} for c in guild.text_channels],
+            "channels": [{"id": str(c.id), "name": c.name, "type": c.type.value} for c in guild.channels],
             "roles": [{"id": str(r.id), "name": r.name} for r in self.roles(guild)],
             "current": current,
         }
@@ -136,37 +139,82 @@ class SiteSync(commands.Cog):
                     log.exception("Could not publish the ticket panel")
 
     async def apply(self, guild: discord.Guild, settings: dict) -> None:
-        await self.apply_tickets(guild, settings)
+        """Apply one batch from the website. A bad item never blocks the others or repeats forever."""
+        try:
+            await self.apply_tickets(guild, settings)
+        except Exception:
+            log.exception("Could not apply ticket settings in guild %s", guild.id)
         for key, value in settings.items():
-            if key not in KEYS:
-                continue
-            if key in CHANNEL_KEYS and value is not None:
-                value = int(value)
-                if not isinstance(guild.get_channel(value), discord.TextChannel):
-                    continue
-            elif key == "autorole_id" and value is not None:
-                value = int(value)
-                if value not in {r.id for r in self.roles(guild)}:
-                    continue
-            elif key == "welcome_bg":
-                path = BACKGROUNDS / f"{guild.id}.jpg"
-                if value:
-                    BACKGROUNDS.mkdir(parents=True, exist_ok=True)
-                    path.write_bytes(base64.b64decode(value.split(",", 1)[1]))
-                else:
-                    path.unlink(missing_ok=True)
-                continue
-            elif key == "welcome_card":
-                value = {k: min(100, max(0, int(value[k]))) for k in ("x", "y", "size")} | {"text": bool(value.get("text", True))}
-            elif key == "disabled_commands":
-                value = [str(n) for n in value or [] if n not in PROTECTED][:300]
-            elif key in TEXT_KEYS:
-                value = str(value)[:1500]
-            elif key == "welcome_image":
-                value = bool(value)
-            elif key == "starboard_threshold":
-                value = min(50, max(1, int(value)))
-            await self.bot.db.set(guild.id, key, value)
+            try:
+                if key in dash.FIELDS:
+                    await self.apply_setting(guild, key, value)
+                elif key in EXTRA_KEYS:
+                    await self.apply_extra(guild, key, value)
+                elif key == "giveaway_start":
+                    await self.start_giveaway(guild, value)
+                elif key == "send_message":
+                    await self.send_message(guild, value)
+            except Exception:
+                log.exception("Could not apply %s in guild %s", key, guild.id)
+
+    async def apply_setting(self, guild: discord.Guild, key: str, value) -> None:
+        value = dash.clean(guild, key, value)
+        if value is dash.SKIP:
+            log.warning("Ignored an invalid website value for %s in guild %s", key, guild.id)
+            return
+        db = self.bot.db
+        # Changing the verified role during a lockdown would leave old channel overrides behind.
+        if key == "verified_role_id" and await db.get(guild.id, "verification_enabled"):
+            return
+        # Starting a season must not pay out immediately for the running month.
+        if key == "season_enabled" and value and not await db.get(guild.id, "season_enabled"):
+            await db.set(guild.id, "season_last_month", month_key(today()))
+        await db.set(guild.id, key, value)
+
+    async def apply_extra(self, guild: discord.Guild, key: str, value) -> None:
+        if key == "welcome_bg":
+            path = BACKGROUNDS / f"{guild.id}.jpg"
+            if value:
+                BACKGROUNDS.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(base64.b64decode(value.split(",", 1)[1]))
+            else:
+                path.unlink(missing_ok=True)
+            return
+        if key == "welcome_card":
+            value = {k: min(100, max(0, int(value[k]))) for k in ("x", "y", "size")} | {"text": bool(value.get("text", True))}
+        else:
+            value = [str(n) for n in value or [] if n not in PROTECTED][:300]
+        await self.bot.db.set(guild.id, key, value)
+
+    async def start_giveaway(self, guild: discord.Guild, data: dict) -> None:
+        channel = guild.get_channel(int(data["channel"]))
+        if not isinstance(channel, discord.TextChannel):
+            return
+        prize = str(data["prize"])[:150]
+        winners = min(20, max(1, int(data["winners"])))
+        ends = time.time() + min(10080, max(1, int(data["minutes"]))) * 60
+        embed = make_embed("🎉 سحب جديد!", f"**الجائزة:** {prize}\nاضغط زر المشاركة للدخول.", WARNING)
+        embed.add_field(name="ينتهي", value=discord.utils.format_dt(datetime.fromtimestamp(ends, tz=timezone.utc), "R"))
+        message = await channel.send(embed=embed, view=GiveawayView(self.bot))
+        try:
+            await self.bot.db.execute(
+                "INSERT INTO giveaways(guild_id,channel_id,message_id,host_id,prize,ends,winners,status) VALUES(?,?,?,?,?,?,?,'active')",
+                (guild.id, channel.id, message.id, self.bot.user.id, prize, ends, winners),
+            )
+        except Exception:
+            await message.delete()
+            raise
+
+    async def send_message(self, guild: discord.Guild, data: dict) -> None:
+        channel = guild.get_channel(int(data["channel"]))
+        if not isinstance(channel, discord.TextChannel):
+            return
+        embed = discord.Embed(title=str(data.get("title") or "")[:256] or None,
+                              description=str(data.get("text") or "")[:2000] or None,
+                              color=int(str(data.get("color") or "#C9A84C").lstrip("#"), 16))
+        if str(data.get("image") or "").startswith("https://"):
+            embed.set_image(url=data["image"])
+        await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
 
     @tasks.loop(seconds=20)
     async def sync(self) -> None:

@@ -5,13 +5,8 @@ import { Link, Redirect, useParams } from "wouter";
 import { applySavedAtlasTheme, atlasAccountMutation, atlasAccountRequest, atlasDashboardMutation, atlasDashboardRequest, atlasGuildInviteUrl, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
 import { readAtlasGuildCache, writeAtlasGuildCache } from "@/lib/atlasGuildCache";
 import "@/styles/dashboard.css";
-import TicketStudio from "@/components/TicketStudio";
-import GuildOverview from "@/components/GuildOverview";
-import GuildTabs from "@/components/GuildTabs";
-import GuildIdentityCard from "@/components/GuildIdentityCard";
-import BotLinkPanel from "@/components/BotLinkPanel";
+import ControlPanel from "@/components/dash/ControlPanel";
 import DashboardWelcome from "@/components/DashboardWelcome";
-import GuildSettingsDraft from "@/components/GuildSettingsDraft";
 
 type AuthState = {
   client: SupabaseClient | null;
@@ -65,7 +60,7 @@ export function useAtlasSession(): AuthState {
   return { client, session, loading, error };
 }
 
-function DashboardFrame({ session, client, active, onOpenRedeem, children }: { session: DiscordSession; client: SupabaseClient | null; active: "servers" | "redeem"; onOpenRedeem: () => void; children: ReactNode }) {
+function DashboardFrame({ session, client, active, onOpenRedeem, panel = false, children }: { session: DiscordSession; client: SupabaseClient | null; active: "servers" | "redeem"; onOpenRedeem: () => void; panel?: boolean; children: ReactNode }) {
   const [accountOpen, setAccountOpen] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
@@ -99,7 +94,7 @@ function DashboardFrame({ session, client, active, onOpenRedeem, children }: { s
     const request = new CustomEvent<() => void>("atlas:before-exit", { detail: () => { void logout(); }, cancelable: true });
     if (window.dispatchEvent(request)) void logout();
   };
-  return <main className="atlas-dashboard" dir="rtl">
+  return <main className={panel ? "atlas-dashboard is-panel" : "atlas-dashboard"} dir="rtl">
     <header className="dashboard-topbar">
       <Link href="/" className="dashboard-brand"><img src="/media/atlas/atlas-orbit.webp" alt=""/><span>ATLAS</span><small>CONTROL</small></Link>
       <nav className="dashboard-nav" aria-label="قائمة لوحة المستخدم">
@@ -115,7 +110,7 @@ function DashboardFrame({ session, client, active, onOpenRedeem, children }: { s
       </div>
     </header>
     <section className="dashboard-content">{children}</section>
-    <nav className="atlas-bottom-nav" aria-label="التنقل السريع"><Link href="/dashboard"><LayoutDashboard size={19}/>الرئيسية</Link><Link href="/subscriptions"><Crown size={19}/>الاشتراكات</Link><button type="button" onClick={onOpenRedeem}><BadgeCheck size={19}/>استرداد كود</button><Link href="/features"><Bot size={19}/>المزايا</Link></nav>
+    {!panel && <nav className="atlas-bottom-nav" aria-label="التنقل السريع"><Link href="/dashboard"><LayoutDashboard size={19}/>الرئيسية</Link><Link href="/subscriptions"><Crown size={19}/>الاشتراكات</Link><button type="button" onClick={onOpenRedeem}><BadgeCheck size={19}/>استرداد كود</button><Link href="/features"><Bot size={19}/>المزايا</Link></nav>}
     <footer className="dashboard-footer"><Shield size={14}/> يتم التحقق من عضوية السيرفر وملكيته من Discord عند كل طلب.</footer>
   </main>;
 }
@@ -288,11 +283,10 @@ export function GuildDashboard() {
   const keepPage = loaded && /rate_limited|network_error|unavailable/.test(errorCode);
   if (loading && !loaded) return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setGuildRedeemOpen(true)}><div className="dashboard-loading page-loading"><LoaderCircle className="spin" size={24}/> جارٍ التحقق من صلاحية الوصول…</div></DashboardFrame>;
 
-  return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setGuildRedeemOpen(true)}>
-    <Link className="dashboard-back" href="/dashboard"><ArrowRight size={16}/> الرجوع إلى سيرفراتي</Link>
+  return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setGuildRedeemOpen(true)} panel>
+    {error && !keepPage && <Link className="dashboard-back" href="/dashboard"><ArrowRight size={16}/> الرجوع إلى سيرفراتي</Link>}
     {error && !keepPage ? <section className="guild-access-denied"><span><Shield size={25}/></span><small>{errorCode.includes("rate_limited") || errorCode === "network_error" ? "تعذّر التحقق مؤقتًا" : "وصول محدود"}</small><h1>{errorCode.includes("rate_limited") || errorCode === "network_error" ? "تعذّر التحقق من السيرفر الآن" : "لا يمكن فتح لوحة هذا السيرفر"}</h1><p>{error}</p>{errorCode === "discord_reauth_required" || error.includes("إعادة ربط") ? <button className="dashboard-button" onClick={login}><RefreshCw size={16}/> إعادة ربط Discord</button> : <button className="dashboard-button" onClick={retry}><RefreshCw size={16}/> إعادة المحاولة</button>}<a className="dashboard-button secondary" href="/dashboard">العودة إلى القائمة</a></section> : guild && <>
-      <div className="dashboard-heading"><div><small>مساحة السيرفر</small><h1>{guild.name}</h1><p>تم التحقق من صلاحيتك مباشرة من Discord.</p></div><span className="guild-tag guild-tag-owner">{guild.owner ? <><Crown size={13}/> مالك السيرفر</> : <><Shield size={13}/> Administrator</>}</span></div>
-      <GuildTabs key={guild.id} tabs={[["الرئيسية", <GuildOverview guildId={guild.id} name={guild.name} icon={guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128` : null} members={guild.approximate_member_count} session={auth.session}/>], ["البوت والرسائل", <BotLinkPanel guildId={guild.id} session={auth.session} server={guild.name}/>], ["هوية البوت", <GuildIdentityCard guildId={guild.id} session={auth.session}/>], ["التذاكر", <TicketStudio guildId={guild.id} session={auth.session}/>], ["كل الأنظمة", <GuildSettingsDraft session={auth.session} key={`${auth.session.user.id}:${guild.id}`} guildId={guild.id} guildName={guild.name} accountId={auth.session.user.id}/>]]}/>
+      <ControlPanel key={`${auth.session.user.id}:${guild.id}`} guildId={guild.id} name={guild.name} avatar={guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128` : ""} members={guild.approximate_member_count} session={auth.session}/>
       <RedeemCodeDialog open={guildRedeemOpen} onClose={() => { setGuildRedeemOpen(false); clearRedeemQuery(); }}/>
     </>}
   </DashboardFrame>;
