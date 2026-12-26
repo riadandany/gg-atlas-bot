@@ -16,7 +16,7 @@ export default function BotLinkPanel({ guildId, session, server }: { guildId: st
   useEffect(() => { atlasDashboardRequest<{ emojis: Emoji[] }>(`/api/atlas/dashboard/guilds/${guildId}/resources`, session).then((r) => setEmojis(r.emojis || [])).catch(() => setEmojis([])); }, [guildId, session.access_token]);
   const url = `/api/atlas/dashboard/guilds/${guildId}/bot`;
   const load = useCallback(() => atlasDashboardRequest<Data>(url, session).then(setData).catch((e) => setMessage(e.message)), [url, session]);
-  useEffect(() => { void load(); const timer = setInterval(() => void load(), 15000); return () => clearInterval(timer); }, [load]);
+  useEffect(() => { void load(); const timer = setInterval(() => { if (!document.hidden) void load(); }, 45000); return () => clearInterval(timer); }, [load]);
 
   if (!data?.linked) return <section className="atlas-bot-link"><h2>الربط المباشر بالبوت</h2><p>{message || (data ? "البوت لم يتصل بعد. على جهاز البوت شغّل: python setup_link.py ثم أضف المفتاح الظاهر في Vercel باسم ATLAS_SYNC_SECRET وأعد النشر، ثم شغّل البوت." : "جارٍ التحميل…")}</p></section>;
 

@@ -1,3 +1,4 @@
+import { discordFetch } from "./discordCache.js";
 import { timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response } from "express";
 
@@ -78,7 +79,7 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
       if (!await botInGuild(guild.id, res)) return;
       const token = process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN;
       const get = async (part: string) => {
-        const r = await fetch(`https://discord.com/api/v10/guilds/${guild.id}/${part}`, { headers: { Authorization: `Bot ${token}` } });
+        const r = await discordFetch(`https://discord.com/api/v10/guilds/${guild.id}/${part}`, { headers: { Authorization: `Bot ${token}` } });
         if (!r.ok) throw new Error(`Discord ${r.status}`);
         return r.json() as Promise<any[]>;
       };
@@ -104,7 +105,7 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
       const { nick, bio, avatar } = req.body || {};
       const text = (v: unknown, max: number) => v === undefined || v === null || (typeof v === "string" && v.length <= max);
       if (!text(nick, 32) || !text(bio, 190) || !(avatar === undefined || avatar === null || (typeof avatar === "string" && avatar.length < 90_000 && /^data:image\/(png|jpeg|gif);base64,/.test(avatar)))) return fail(res, 400, "قيمة غير صالحة");
-      const r = await fetch(`https://discord.com/api/v10/guilds/${guild.id}/members/@me`, {
+      const r = await discordFetch(`https://discord.com/api/v10/guilds/${guild.id}/members/@me`, {
         method: "PATCH", headers: { Authorization: `Bot ${process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({ nick, bio, avatar }),
       });

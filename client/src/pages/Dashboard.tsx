@@ -172,8 +172,6 @@ export function Dashboard() {
       setReloadKey((value) => value + 1);
     };
     window.addEventListener("online", refreshWhenAvailable);
-    window.addEventListener("focus", refreshWhenAvailable);
-    document.addEventListener("visibilitychange", refreshWhenAvailable);
     return () => { window.removeEventListener("online", refreshWhenAvailable); window.removeEventListener("focus", refreshWhenAvailable); document.removeEventListener("visibilitychange", refreshWhenAvailable); };
   }, []);
 
@@ -265,8 +263,6 @@ export function GuildDashboard() {
       setReloadKey((value) => value + 1);
     };
     window.addEventListener("online", refreshWhenAvailable);
-    window.addEventListener("focus", refreshWhenAvailable);
-    document.addEventListener("visibilitychange", refreshWhenAvailable);
     return () => { window.removeEventListener("online", refreshWhenAvailable); window.removeEventListener("focus", refreshWhenAvailable); document.removeEventListener("visibilitychange", refreshWhenAvailable); };
   }, []);
 
@@ -286,11 +282,14 @@ export function GuildDashboard() {
   const login = () => { void beginDiscordLogin(`/dashboard/servers/${encodeURIComponent(guildId)}`).catch((cause) => setError(cause instanceof Error ? cause.message : "تعذر بدء تسجيل الدخول.")); };
   const retry = () => { setError(""); setErrorCode(""); setReloadKey((value) => value + 1); };
   if (auth.loading || !auth.session) return <AuthRequired loading={auth.loading} error={auth.error} onLogin={login}/>;
-  if (loading) return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setGuildRedeemOpen(true)}><div className="dashboard-loading page-loading"><LoaderCircle className="spin" size={24}/> جارٍ التحقق من صلاحية الوصول…</div></DashboardFrame>;
+  const loaded = guild?.id === guildId;
+  // A background re-check must not unmount the page: that would drop picked images and unsaved text.
+  const keepPage = loaded && /rate_limited|network_error|unavailable/.test(errorCode);
+  if (loading && !loaded) return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setGuildRedeemOpen(true)}><div className="dashboard-loading page-loading"><LoaderCircle className="spin" size={24}/> جارٍ التحقق من صلاحية الوصول…</div></DashboardFrame>;
 
   return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setGuildRedeemOpen(true)}>
     <Link className="dashboard-back" href="/dashboard"><ArrowRight size={16}/> الرجوع إلى سيرفراتي</Link>
-    {error ? <section className="guild-access-denied"><span><Shield size={25}/></span><small>{errorCode.includes("rate_limited") || errorCode === "network_error" ? "تعذّر التحقق مؤقتًا" : "وصول محدود"}</small><h1>{errorCode.includes("rate_limited") || errorCode === "network_error" ? "تعذّر التحقق من السيرفر الآن" : "لا يمكن فتح لوحة هذا السيرفر"}</h1><p>{error}</p>{errorCode === "discord_reauth_required" || error.includes("إعادة ربط") ? <button className="dashboard-button" onClick={login}><RefreshCw size={16}/> إعادة ربط Discord</button> : <button className="dashboard-button" onClick={retry}><RefreshCw size={16}/> إعادة المحاولة</button>}<a className="dashboard-button secondary" href="/dashboard">العودة إلى القائمة</a></section> : guild && <>
+    {error && !keepPage ? <section className="guild-access-denied"><span><Shield size={25}/></span><small>{errorCode.includes("rate_limited") || errorCode === "network_error" ? "تعذّر التحقق مؤقتًا" : "وصول محدود"}</small><h1>{errorCode.includes("rate_limited") || errorCode === "network_error" ? "تعذّر التحقق من السيرفر الآن" : "لا يمكن فتح لوحة هذا السيرفر"}</h1><p>{error}</p>{errorCode === "discord_reauth_required" || error.includes("إعادة ربط") ? <button className="dashboard-button" onClick={login}><RefreshCw size={16}/> إعادة ربط Discord</button> : <button className="dashboard-button" onClick={retry}><RefreshCw size={16}/> إعادة المحاولة</button>}<a className="dashboard-button secondary" href="/dashboard">العودة إلى القائمة</a></section> : guild && <>
       <div className="dashboard-heading"><div><small>مساحة السيرفر</small><h1>{guild.name}</h1><p>تم التحقق من صلاحيتك مباشرة من Discord.</p></div><span className="guild-tag guild-tag-owner">{guild.owner ? <><Crown size={13}/> مالك السيرفر</> : <><Shield size={13}/> Administrator</>}</span></div>
       <GuildTabs key={guild.id} tabs={[["البوت والرسائل", <BotLinkPanel guildId={guild.id} session={auth.session} server={guild.name}/>], ["هوية البوت", <GuildIdentityCard guildId={guild.id} session={auth.session}/>], ["التذاكر", <TicketStudio guildId={guild.id} session={auth.session}/>], ["كل الأنظمة", <GuildSettingsDraft session={auth.session} key={`${auth.session.user.id}:${guild.id}`} guildId={guild.id} guildName={guild.name} accountId={auth.session.user.id}/>]]}/>
       <RedeemCodeDialog open={guildRedeemOpen} onClose={() => { setGuildRedeemOpen(false); clearRedeemQuery(); }}/>

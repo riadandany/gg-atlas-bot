@@ -1,3 +1,4 @@
+import { discordFetch } from "./discordCache.js";
 import { registerBotAdmin, registerBotSync } from "./atlasBotSync.js";
 import { createHash, createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response, NextFunction } from "express";
@@ -270,7 +271,7 @@ async function fetchDiscordGuildList(providerToken: string): Promise<DiscordGuil
   const request = (async (): Promise<DiscordGuildListResult> => {
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const response = await fetch("https://discord.com/api/v10/users/@me/guilds", {
+        const response = await discordFetch("https://discord.com/api/v10/users/@me/guilds", {
           headers: { Authorization: `Bearer ${providerToken}` },
           signal: AbortSignal.timeout(6500),
         });
@@ -359,7 +360,7 @@ async function dashboardGuildAuth(req: Request, res: Response): Promise<{ guilds
       return null;
     }
     const user = await userResponse.json();
-    const discordResponse = await fetch("https://discord.com/api/v10/users/@me", {
+    const discordResponse = await discordFetch("https://discord.com/api/v10/users/@me", {
       headers: { Authorization: `Bearer ${providerToken}` },
     });
     if (discordResponse.status === 401) {
@@ -444,7 +445,7 @@ async function requireAtlasBotInGuild(guildId: string, res: Response): Promise<b
     return false;
   }
   try {
-    const identityResponse = await fetch("https://discord.com/api/v10/users/@me", {
+    const identityResponse = await discordFetch("https://discord.com/api/v10/users/@me", {
       headers: { Authorization: `Bot ${botToken}` },
     });
     if (!identityResponse.ok) {
@@ -458,7 +459,7 @@ async function requireAtlasBotInGuild(guildId: string, res: Response): Promise<b
       res.status(503).json({ error: "سر Discord المضبوط لا يعود إلى بوت ATLAS المتوقع؛ أُغلق الوصول احتياطياً.", code: "bot_presence_unavailable" });
       return false;
     }
-    const response = await fetch(`https://discord.com/api/v10/guilds/${encodeURIComponent(guildId)}`, {
+    const response = await discordFetch(`https://discord.com/api/v10/guilds/${encodeURIComponent(guildId)}`, {
       headers: { Authorization: `Bot ${botToken}` },
     });
     if (response.status === 404) {
@@ -498,7 +499,7 @@ async function listGuildsWithBotPresence(guilds: DiscordGuild[]) {
   }
 
   try {
-    const identity = await fetch("https://discord.com/api/v10/users/@me", { headers: { Authorization: `Bot ${botToken}` } });
+    const identity = await discordFetch("https://discord.com/api/v10/users/@me", { headers: { Authorization: `Bot ${botToken}` } });
     const bot = identity.ok ? await identity.json().catch(() => null) : null;
     if (bot?.id !== "1584606026991403131") {
       console.warn("ATLAS bot presence list unavailable", { stage: identity.ok ? "bot_identity_mismatch" : "bot_identity", discord_status: identity.status });
@@ -509,7 +510,7 @@ async function listGuildsWithBotPresence(guilds: DiscordGuild[]) {
         while (cursor < manageable.length) {
           const guild = manageable[cursor++];
           try {
-            const response = await fetch(`https://discord.com/api/v10/guilds/${encodeURIComponent(guild.id)}`, {
+            const response = await discordFetch(`https://discord.com/api/v10/guilds/${encodeURIComponent(guild.id)}`, {
               headers: { Authorization: `Bot ${botToken}` },
             });
             if (response.status === 404) presence.set(guild.id, "absent");
