@@ -910,7 +910,20 @@ export function registerAtlasApi(app: Express) {
   app.put("/api/atlas/admin/settings", auth, allow("settings:write"), async (req, res) => {
     const admin = (req as Request & { admin?: Admin }).admin!;
     const entries = req.body?.settings;
-    const publicKeys = new Set(["brand_name", "brand_description", "bot_invite_url", "discord_server_url", "hero_title"]);
+    const publicKeys = new Set([
+      "brand_name",
+      "brand_description",
+      "bot_invite_url",
+      "discord_server_url",
+      "hero_title",
+      "maintenance_enabled",
+      "maintenance_title",
+      "maintenance_reason",
+      "maintenance_description",
+      "maintenance_start_at",
+      "maintenance_end_at",
+      "maintenance_announcement",
+    ]);
     if (!Array.isArray(entries) || entries.length > 60) return res.status(400).json({ error: "بيانات الإعدادات غير صحيحة" });
     try {
       for (const row of entries) {
