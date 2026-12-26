@@ -64,7 +64,7 @@ def _rank_icon(current: int) -> str:
     return "🥉"
 
 
-class Streaks(commands.Cog):
+class Streaks(commands.GroupCog, group_name="streak", group_description="إدارة الستريك ومتابعة السلاسل اليومية"):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
         # قفل واحد يمنع حساب رسالتين لنفس العضو في نفس اللحظة (تكرار اليوم أو ضياع الدروع).

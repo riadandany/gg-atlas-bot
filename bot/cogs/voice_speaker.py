@@ -37,7 +37,7 @@ class SpeakError(Exception):
     """خطأ يُعرض للمستخدم بشكل مفهوم."""
 
 
-class VoiceSpeaker(commands.Cog):
+class VoiceSpeaker(commands.GroupCog, group_name="voice", group_description="التحدث بالصوت والرد الصوتي"):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
         self._session: aiohttp.ClientSession | None = None

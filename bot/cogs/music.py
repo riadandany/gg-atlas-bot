@@ -21,7 +21,7 @@ def ffmpeg_path() -> str | None:
     return shutil.which("ffmpeg")
 
 
-class Music(commands.Cog):
+class Music(commands.GroupCog, group_name="music", group_description="أوامر تشغيل الصوت وإدارته"):
     """Basic direct-stream player; it intentionally does not scrape streaming platforms."""
 
     def __init__(self, bot: commands.Bot) -> None:

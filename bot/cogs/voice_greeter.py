@@ -153,3 +153,7 @@ class VoiceGreeter(commands.Cog):
                         humans = [member for member in current.channel.members if not member.bot]
                         if not humans and current.is_connected() and not current.is_playing():
                             await current.disconnect(force=True)
+
+
+async def setup(bot: commands.Bot) -> None:
+    await bot.add_cog(VoiceGreeter(bot))
