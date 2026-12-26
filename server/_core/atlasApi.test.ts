@@ -383,7 +383,7 @@ describe("ATLAS subscription routes", () => {
     expect(result.body).toEqual(plans);
   });
 
-  it("creates a high-entropy code once and stores only its hash and hint", async () => {
+  it("stores a hash and encrypted recovery copy, while allowing authorized re-copy", async () => {
     let ownerRow: any;
     let insertedCode: any;
     const upstream = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
@@ -404,6 +404,12 @@ describe("ATLAS subscription routes", () => {
         const safeRow = { id: "code-row", code_hint: insertedCode.code_hint, plan_key: insertedCode.plan_key, duration_days: insertedCode.duration_days, valid_from: insertedCode.valid_from, valid_until: insertedCode.valid_until, max_uses: insertedCode.max_uses, redeemed_count: 0, is_active: true, created_by: "owner-id", created_at: new Date().toISOString() };
         return new Response(JSON.stringify([safeRow]), { status: 201 });
       }
+      if (url.includes("/rest/v1/atlas_subscription_codes?id=eq.code-row")) return new Response(JSON.stringify([{ id: "code-row", code_ciphertext: insertedCode.code_ciphertext }]), { status: 200 });
+      if (url.includes("/rest/v1/atlas_subscription_codes?id=eq.legacy-row")) return new Response(JSON.stringify([{ id: "legacy-row", code_ciphertext: null }]), { status: 200 });
+      if (url.includes("/rest/v1/atlas_subscription_codes?select=") && (init?.method || "GET") === "GET") return new Response(JSON.stringify([
+        { id: "code-row", code_hint: insertedCode.code_hint, plan_key: "pro", duration_days: 30, valid_from: "2026-12-25T00:00:00Z", valid_until: "2027-01-25T00:00:00Z", max_uses: 2, redeemed_count: 0, is_active: true, created_at: "2026-12-25T00:00:00Z", code_ciphertext: insertedCode.code_ciphertext },
+        { id: "legacy-row", code_hint: "ABCD", plan_key: "pro", duration_days: 30, valid_from: "2026-12-25T00:00:00Z", valid_until: "2027-01-25T00:00:00Z", max_uses: 1, redeemed_count: 0, is_active: true, created_at: "2026-12-25T00:00:00Z", code_ciphertext: null },
+      ]), { status: 200 });
       throw new Error(`Unexpected mocked request: ${url}`);
     });
     vi.stubGlobal("fetch", upstream);
@@ -426,8 +432,19 @@ describe("ATLAS subscription routes", () => {
     expect(result.body.code).toMatch(/^ATLAS-[A-F0-9]{8}(-[A-F0-9]{8}){3}$/);
     expect(result.body.code.replace(/[^A-Z0-9]/g, "")).toHaveLength(37);
     expect(insertedCode.code_hash).toMatch(/^[a-f0-9]{64}$/);
+    expect(insertedCode.code_ciphertext).toMatch(/^v1\./);
     expect(insertedCode).not.toHaveProperty("code");
     expect(JSON.stringify(insertedCode)).not.toContain(result.body.code);
+    const listed = await requestJson("/api/atlas/admin/subscription-codes", "GET", undefined, { cookie });
+    expect(listed.status).toBe(200);
+    expect(listed.body[0]).toMatchObject({ id: "code-row", can_copy_code: true });
+    expect(listed.body[1]).toMatchObject({ id: "legacy-row", can_copy_code: false });
+    expect(JSON.stringify(listed.body)).not.toContain(insertedCode.code_ciphertext);
+    const copied = await requestJson("/api/atlas/admin/subscription-codes/code-row/reveal", "POST", undefined, { cookie });
+    expect(copied.status).toBe(200);
+    expect(copied.body).toEqual({ code: result.body.code });
+    const legacy = await requestJson("/api/atlas/admin/subscription-codes/legacy-row/reveal", "POST", undefined, { cookie });
+    expect(legacy.status).toBe(410);
     expect(upstream).toHaveBeenCalled();
   });
 

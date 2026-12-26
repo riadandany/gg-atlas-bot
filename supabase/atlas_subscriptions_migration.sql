@@ -24,6 +24,7 @@ create table if not exists public.atlas_subscription_codes (
   id uuid primary key default gen_random_uuid(),
   code_hash text not null unique check (code_hash ~ '^[0-9a-f]{64}$'),
   code_hint text not null,
+  code_ciphertext text,
   plan_key text not null references public.atlas_subscription_plans(plan_key),
   duration_days integer not null check (duration_days > 0),
   valid_from timestamptz not null,

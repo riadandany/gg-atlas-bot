@@ -1,6 +1,6 @@
 import { discordFetch } from "./discordCache.js";
 import { registerBotAdmin, registerBotSync } from "./atlasBotSync.js";
-import { createHash, createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response, NextFunction } from "express";
 import { parse as parseCookie } from "cookie";
 
@@ -29,6 +29,27 @@ type Admin = {
 
 const base = () => (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const service = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+
+function codeRecoveryKey() {
+  const masterKey = service();
+  if (!masterKey) throw new Error("Server key unavailable for code recovery");
+  return Buffer.from(hkdfSync("sha256", masterKey, "atlas-code-recovery-v1", "atlas-subscription-codes", 32));
+}
+
+function encryptRecoverableCode(code: string) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", codeRecoveryKey(), iv);
+  const ciphertext = Buffer.concat([cipher.update(code, "utf8"), cipher.final()]);
+  return `v1.${iv.toString("base64url")}.${cipher.getAuthTag().toString("base64url")}.${ciphertext.toString("base64url")}`;
+}
+
+function decryptRecoverableCode(payload: string) {
+  const [version, encodedIv, encodedTag, encodedCiphertext] = payload.split(".");
+  if (version !== "v1" || !encodedIv || !encodedTag || !encodedCiphertext) throw new Error("Invalid encrypted code format");
+  const decipher = createDecipheriv("aes-256-gcm", codeRecoveryKey(), Buffer.from(encodedIv, "base64url"));
+  decipher.setAuthTag(Buffer.from(encodedTag, "base64url"));
+  return Buffer.concat([decipher.update(Buffer.from(encodedCiphertext, "base64url")), decipher.final()]).toString("utf8");
+}
 
 class SupabaseRestError extends Error {
   constructor(readonly status: number, readonly code: string, readonly upstreamMessage = "") {
@@ -869,9 +890,31 @@ export function registerAtlasApi(app: Express) {
   });
 
   const safeCodes = "id,code_hint,plan_key,duration_days,valid_from,valid_until,max_uses,redeemed_count,is_active,created_by,created_at";
+  const codeListFields = `${safeCodes},code_ciphertext`;
   app.get("/api/atlas/admin/subscription-codes", auth, allow("subscriptions:write"), async (_req, res) => {
-    try { return res.json(await db(`atlas_subscription_codes?select=${safeCodes}&order=created_at.desc`)); }
+    try {
+      const rows = await db(`atlas_subscription_codes?select=${codeListFields}&order=created_at.desc`);
+      return res.json((rows || []).map((row: any) => {
+        const { code_ciphertext, ...safeRow } = row;
+        return { ...safeRow, can_copy_code: typeof code_ciphertext === "string" && code_ciphertext.length > 0 };
+      }));
+    }
     catch { return res.status(503).json({ error: "Unable to load subscription codes" }); }
+  });
+
+  app.post("/api/atlas/admin/subscription-codes/:id/reveal", auth, allow("subscriptions:write"), async (req, res) => {
+    const admin = (req as Request & { admin?: Admin }).admin!;
+    res.set("Cache-Control", "no-store");
+    try {
+      const rows = await db(`atlas_subscription_codes?id=eq.${encodeURIComponent(req.params.id)}&select=id,code_ciphertext`);
+      if (!rows?.length) return res.status(404).json({ error: "رمز الاشتراك غير موجود." });
+      if (typeof rows[0].code_ciphertext !== "string" || !rows[0].code_ciphertext) {
+        return res.status(410).json({ error: "هذا الرمز أُنشئ قبل تفعيل الاسترجاع الآمن ولا يمكن استعادته. أنشئ رمزاً بديلاً." });
+      }
+      const code = decryptRecoverableCode(rows[0].code_ciphertext);
+      await audit(admin, "subscription_code.revealed", "subscription_code", rows[0].id);
+      return res.json({ code });
+    } catch { return res.status(503).json({ error: "تعذر استرجاع الرمز بأمان." }); }
   });
 
   app.post("/api/atlas/admin/subscription-codes", auth, allow("subscriptions:write"), async (req, res) => {
@@ -891,7 +934,8 @@ export function registerAtlasApi(app: Express) {
     const code_hash = createHash("sha256").update(normalized).digest("hex");
     const code_hint = plain.slice(-4);
     try {
-      const rows = await db("atlas_subscription_codes?select=" + safeCodes, { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ code_hash, code_hint, plan_key, duration_days, valid_from: new Date(from).toISOString(), valid_until: new Date(until).toISOString(), max_uses, redeemed_count: 0, is_active: true, created_by: admin.id }) });
+      const code_ciphertext = encryptRecoverableCode(plain);
+      const rows = await db("atlas_subscription_codes?select=" + safeCodes, { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ code_hash, code_hint, code_ciphertext, plan_key, duration_days, valid_from: new Date(from).toISOString(), valid_until: new Date(until).toISOString(), max_uses, redeemed_count: 0, is_active: true, created_by: admin.id }) });
       const row = rows?.[0];
       if (!row) return res.status(503).json({ error: "Unable to create subscription code" });
       await audit(admin, "subscription_code.created", "subscription_code", row.id || "");
