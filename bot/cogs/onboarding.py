@@ -46,6 +46,32 @@ async def panel(bot: commands.Bot, guild: discord.Guild) -> tuple[discord.Embed,
     return embed, view
 
 
+async def send_setup_message(bot: commands.Bot, guild: discord.Guild, recipient: discord.abc.User | None) -> str:
+    """Prefer a private setup message, then fall back to a visible server channel."""
+    embed, view = await panel(bot, guild)
+    if recipient is not None:
+        try:
+            await recipient.send(embed=embed, view=view)
+            return "dm"
+        except (discord.Forbidden, discord.HTTPException):
+            log.info("Could not DM the bot adder in guild %s; trying a server channel", guild.id)
+
+    channels = []
+    if guild.system_channel is not None:
+        channels.append(guild.system_channel)
+    channels.extend(c for c in guild.text_channels if c not in channels)
+    for channel in channels:
+        perms = channel.permissions_for(guild.me) if guild.me else None
+        if not perms or not (perms.view_channel and perms.send_messages):
+            continue
+        try:
+            await channel.send(embed=embed, view=view)
+            return "channel"
+        except (discord.Forbidden, discord.HTTPException):
+            continue
+    return "unavailable"
+
+
 class SetupButton(discord.ui.DynamicItem[discord.ui.Button], template=r"atlas:setup:(?P<guild>\d+):(?P<key>\w+)"):
     def __init__(self, guild_id: int, key: str, disabled: bool = False) -> None:
         name, emoji = ("جهّز الكل", "⚡") if key == "all" else SYSTEMS[key][:2]
@@ -101,12 +127,16 @@ class Onboarding(commands.Cog):
                     break
         except discord.HTTPException:
             pass
-        try:
-            adder = adder or await self.bot.fetch_user(guild.owner_id)
-            embed, view = await panel(self.bot, guild)
-            await adder.send(embed=embed, view=view)
-        except discord.HTTPException:
-            log.info("Could not send the setup message for guild %s", guild.id)
+        if adder is None:
+            try:
+                adder = await self.bot.fetch_user(guild.owner_id)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                adder = None
+        delivery = await send_setup_message(self.bot, guild, adder)
+        if delivery == "unavailable":
+            log.warning("Could not send a setup message by DM or in a server channel for guild %s", guild.id)
+        else:
+            log.info("Sent setup message via %s for guild %s", delivery, guild.id)
 
 
 async def setup(bot: commands.Bot) -> None:

@@ -22,6 +22,7 @@ async def set_presence(bot: commands.Bot, fallback: str = "/help • ATLAS ULTRA
     kind = getattr(discord.ActivityType, config.get("presence_type") or "watching", discord.ActivityType.watching)
     status = getattr(discord.Status, config.get("status") or "online", discord.Status.online)
     await bot.change_presence(status=status, activity=discord.Activity(type=kind, name=config.get("presence_text") or fallback))
+    log.info("Applied website presence settings (status=%s, activity=%s)", status.name, kind.name)
 
 
 class SiteSync(commands.Cog):
@@ -34,10 +35,11 @@ class SiteSync(commands.Cog):
 
     async def cog_load(self) -> None:
         if len(self.secret) < 32 or not self.url.startswith(("https://", "http://127.0.0.1", "http://localhost")):
-            log.info("Website link is off (set ATLAS_SITE_URL and ATLAS_SYNC_SECRET).")
+            log.warning("Website sync is disabled: configure ATLAS_SITE_URL (HTTPS) and ATLAS_SYNC_SECRET (32+ characters).")
             return
         self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25))
         self.sync.start()
+        log.info("Website sync enabled for %s", self.url)
 
     async def cog_unload(self) -> None:
         self.sync.cancel()
