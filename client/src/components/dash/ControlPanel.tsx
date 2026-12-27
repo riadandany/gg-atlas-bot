@@ -17,6 +17,11 @@ type Values = Record<string, any>; // eslint-disable-line @typescript-eslint/no-
 type BotData = { linked: boolean; online?: boolean; waiting?: boolean; commands?: BotCommand[]; settings?: Values };
 type Page = { id: string; label: string; group: string; icon: string; desc: string };
 
+import SubTabs from "@/components/dash/SubTabs";
+import { PlanLock } from "@/components/PlanAccess";
+import { publicSettingsToRecord } from "@/lib/maintenance";
+import { parseRules, planAllows, type PlanRules } from "../../../../shared/planAccess";
+
 const own = (id: string, label: string, group: string, mark: string, desc: string): Page => ({ id, label, group, icon: mark, desc });
 const fromSchema = (id: string) => BOT_SETTINGS.sections.find((s) => s.id === id)!;
 const PAGES: Page[] = [
@@ -35,7 +40,11 @@ const GROUPS = ["الأساسيات", "المجتمع", "الحراسة", "ال�
 const FIELDS = BOT_SETTINGS.sections.flatMap((s) => s.cards.flatMap((c) => [...c.fields, ...(c.toggle ? [c.toggle] : [])]));
 const BOTTOM = ["home", "tickets", "moderation", "welcome"];
 
-const pageFromUrl = () => { const id = new URLSearchParams(window.location.search).get("s"); return PAGES.some((p) => p.id === id) ? id! : "home"; };
+const pageFromUrl = () => {
+  // Each section has its own path; old ?s= links keep working.
+  const id = window.location.pathname.match(/^\/dashboard\/servers\/[^/]+\/([^/]+)/)?.[1] ?? new URLSearchParams(window.location.search).get("s");
+  return PAGES.some((p) => p.id === id) ? id! : "home";
+};
 
 export default function ControlPanel({ guildId, name, avatar, members, session }: { guildId: string; name: string; avatar: string; members?: number; session: DiscordSession }) {
   const base = `/api/atlas/dashboard/guilds/${encodeURIComponent(guildId)}`;
@@ -53,6 +62,18 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
   const [leave, setLeave] = useState<(() => void) | null>(null);
   const [theme, setTheme] = useState(() => (document.documentElement.dataset.atlasTheme === "dark" ? "dark" : "light"));
   const dirty = Object.keys(draft).length > 0;
+  const [access, setAccess] = useState<{ rules: PlanRules; plan: string; poster: boolean; discord: string }>({ rules: {}, plan: "free", poster: false, discord: "" });
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([
+      fetch("/api/atlas/public").then((r) => r.json()).then((d) => publicSettingsToRecord(d.settings) as Record<string, unknown>).catch(() => ({} as Record<string, unknown>)),
+      atlasDashboardRequest<{ plan_key: string; status: string }>("/api/atlas/dashboard/subscription", session).catch(() => null),
+      atlasDashboardRequest<{ active: boolean }>("/api/atlas/dashboard/poster", session).catch(() => null),
+    ]).then(([pub, sub, post]) => { if (alive) setAccess({ rules: parseRules(pub.plan_access), plan: sub?.status === "active" ? sub.plan_key : "free", poster: Boolean(post?.active), discord: String(pub.discord_server_url || "") }); });
+    return () => { alive = false; };
+  }, [session.user.id]);
+  /** The plan still missing for a page or setting, if any. */
+  const needed = (key: string) => (planAllows(access.rules[key], access.plan, access.poster) ? undefined : access.rules[key]);
 
   const load = useCallback(() => atlasDashboardRequest<BotData>(`${base}/bot`, session).then(setData).catch((e) => setNotice({ text: e.message, bad: true })), [base, session]);
   useEffect(() => { void load(); const t = setInterval(() => { if (!document.hidden) void load(); }, 30000); return () => clearInterval(t); }, [load]);
@@ -92,7 +113,8 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
     setMenu(false); setQuery(""); setActiveResult(-1);
     if (id === page) return;
     const url = new URL(window.location.href);
-    url.searchParams.set("s", id);
+    url.pathname = `/dashboard/servers/${encodeURIComponent(guildId)}${id === "home" ? "" : `/${id}`}`;
+    url.searchParams.delete("s");
     window.history.pushState(window.history.state, "", url);
     setPage(id); setSeen((s) => (s.includes(id) ? s : [...s, id]));
     window.scrollTo({ top: 0 });
@@ -155,20 +177,22 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
   const section = (id: string) => {
     const schema = BOT_SETTINGS.sections.find((s) => s.id === id);
     if (!schema) return null;
-    return <>
-      {schema.cards.map((card) => <section className="ax-card" key={card.title}>
-        <header className="ax-card-head"><h3>{card.title}</h3>{card.toggle && <Switch label={`تفعيل ${card.title}`} checked={Boolean(valueOf(card.toggle))} disabled={locked(card.toggle.key)} onChange={(v) => set(card.toggle!.key, v)} />}</header>
+    const tabs = [
+      ...schema.cards.map((card) => ({ label: card.title, node: <section className="ax-card">
+        <header className="ax-card-head"><h3>{card.title}</h3>{card.toggle && <Switch label={`تفعيل ${card.title}`} checked={Boolean(valueOf(card.toggle))} disabled={locked(card.toggle.key) || Boolean(needed(card.toggle.key))} onChange={(v) => set(card.toggle!.key, v)} />}</header>
         {card.note && <p className="ax-note">{card.note}</p>}
-        {card.fields.map((field) => <FieldControl key={field.key} field={field} value={valueOf(field)} resources={resources} server={name} disabled={locked(field.key)} onChange={(v) => set(field.key, v)} />)}
-      </section>)}
-      {id === "welcome" && settings.welcome_card && <section className="ax-card"><WelcomeCardDesigner spot={(draft.welcome_card ?? settings.welcome_card) as never} background={draft.welcome_bg} saved={Boolean(settings.welcome_bg_set)} set={set} /></section>}
-    </>;
+        {card.fields.map((field) => needed(field.key) ? <PlanLock key={field.key} need={needed(field.key)!} discord={access.discord} /> : <FieldControl key={field.key} field={field} value={valueOf(field)} resources={resources} server={name} disabled={locked(field.key)} onChange={(v) => set(field.key, v)} />)}
+      </section> })),
+      ...(id === "welcome" && settings.welcome_card ? [{ label: "بطاقة الترحيب", node: needed("welcome_card") ? <PlanLock need={needed("welcome_card")!} discord={access.discord} /> : <section className="ax-card"><WelcomeCardDesigner spot={(draft.welcome_card ?? settings.welcome_card) as never} background={draft.welcome_bg} saved={Boolean(settings.welcome_bg_set)} set={set} /></section> }] : []),
+    ];
+    return <SubTabs key={id} tabs={tabs} />;
   };
 
   const body = (id: string) => {
+    if (needed(id)) return <PlanLock need={needed(id)!} discord={access.discord} />;
     if (id === "home") return <Overview systems={systemsOf(merged)} info={settings.overview as OverviewData | undefined} members={members} go={go} />;
     if (id === "commands") return <CommandManager commands={data?.commands || []} off={merged.disabled_commands || []} disabled={!linked} onChange={(v) => set("disabled_commands", v)} />;
-    if (id === "identity") return <Customize guildId={guildId} session={session} resources={resources} supported={!locked("emoji_map")} color={merged.brand_color || ""} emojiMap={merged.emoji_map || {}} set={set} />;
+    if (id === "identity") return <Customize needed={needed} discord={access.discord} guildId={guildId} session={session} resources={resources} supported={!locked("emoji_map")} color={merged.brand_color || ""} emojiMap={merged.emoji_map || {}} set={set} />;
     if (id === "tickets") return <TicketStudio guildId={guildId} session={session} />;
     if (id === "giveaways") return <GiveawayForm resources={resources} ready={ready} send={send} />;
     if (id === "message") return <MessageForm resources={resources} ready={ready} send={send} server={name} />;

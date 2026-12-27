@@ -1,4 +1,3 @@
-import ImageUpload from "@/components/ImageUpload";
 import { useState, type FormEvent } from "react";
 import MessageEditor from "@/components/MessageEditor";
 import Select from "@/components/Select";
@@ -50,7 +49,7 @@ export function MessageForm({ resources, ready, send, server }: Props & { server
     <MessageEditor label="النص" server={server} emojis={resources?.emojis} value={form.text} onChange={(text) => setForm((f) => ({ ...f, text }))} />
     <div className="ax-pair">
       <label className="ax-field"><span>اللون</span><input type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} /></label>
-      <ImageUpload label="صورة (اختياري)" value={form.image} auth={{ account: true }} onChange={(image) => setForm((f) => ({ ...f, image }))} />
+      <label className="ax-field"><span>رابط صورة (اختياري)</span><input dir="ltr" placeholder="https://" maxLength={500} value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} /></label>
     </div>
     <div className="atlas-discord-preview" style={{ borderInlineStart: `4px solid ${form.color}` }}><b dir="auto">{form.title || "عنوان الرسالة"}</b><p dir="auto">{form.text}</p>{image.startsWith("https://") && <img src={image} alt="" style={{ maxWidth: "100%" }} />}</div>
     <button type="submit" className="ax-primary" disabled={!ready || !valid}>إرسال إلى Discord</button>

@@ -24,6 +24,10 @@ function text(settings: PublicSettings, key: keyof typeof defaults) {
   return typeof value === "string" && value.trim() ? value : defaults[key];
 }
 
+function readCache(): PublicSettings | null {
+  try { return JSON.parse(sessionStorage.getItem("atlas-public-settings") || "null"); } catch { return null; }
+}
+
 function formatDate(value: unknown) {
   if (typeof value !== "string" || !value.trim()) return "";
   const date = new Date(value);
@@ -44,7 +48,7 @@ function MaintenancePage({ settings }: { settings: PublicSettings }) {
       <div className="maintenance-orbit maintenance-orbit--two" aria-hidden="true" />
       <section className="maintenance-card" aria-labelledby="maintenance-title">
         <a className="maintenance-brand" href="/" aria-label="ATLAS">
-          <img src="/media/atlas/atlas-orbit.webp" alt="" />
+          <img src="/media/atlas/atlas-orbit-hd.webp" alt="" />
           <span>ATLAS <small>BOT</small></span>
         </a>
         <div className="maintenance-icon" aria-hidden="true"><Hammer size={23} /></div>
@@ -70,8 +74,9 @@ function MaintenancePage({ settings }: { settings: PublicSettings }) {
 
 export default function MaintenanceGate({ children }: { children: ReactNode }) {
   const [location] = useLocation();
-  const [settings, setSettings] = useState<PublicSettings | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [settings, setSettings] = useState<PublicSettings | null>(readCache);
+  // Returning visitors open instantly; the check still runs in the background.
+  const [loaded, setLoaded] = useState(() => readCache() !== null);
   const [now, setNow] = useState(() => Date.now());
   const adminRoute = location === "/admin" || location.startsWith("/admin/");
 
@@ -84,11 +89,13 @@ export default function MaintenanceGate({ children }: { children: ReactNode }) {
     fetch("/api/atlas/public", { headers: { Accept: "application/json" }, signal: controller.signal })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error("settings unavailable")))
       .then((data: { settings?: unknown }) => {
-        if (live) setSettings(publicSettingsToRecord(data.settings) as PublicSettings);
+        const next = publicSettingsToRecord(data.settings) as PublicSettings;
+        try { sessionStorage.setItem("atlas-public-settings", JSON.stringify(next)); } catch { /* optional */ }
+        if (live) setSettings(next);
       })
       .catch(() => {
         // Fail open: a temporary API outage must not lock visitors out of the site.
-        if (live) setSettings({});
+        if (live) setSettings((current) => current ?? {});
       })
       .finally(() => {
         window.clearTimeout(timeout);

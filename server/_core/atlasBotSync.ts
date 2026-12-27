@@ -1,9 +1,12 @@
 import { discordFetch } from "./discordCache.js";
-import { timingSafeEqual } from "node:crypto";
+import { timingSafeEqual, createHash } from "node:crypto";
 import type { Express, Request, Response } from "express";
 import { BOT_SETTINGS, type Field } from "../../shared/botSettings.js";
 
 // Link between the website and the bot. The bot calls /api/atlas/bot/sync; the dashboard reads and writes /bot.
+import { THEME_HASHES } from "../../shared/themeHashes.js";
+import { planDenial } from "./planAccess.js";
+
 type Deps = {
   db: (path: string, init?: RequestInit) => Promise<any>;
   guildAuth: (req: Request, res: Response) => Promise<any>;
@@ -129,7 +132,7 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
     if (!guild?.can_manage) { fail(res, 403, "صلاحية Administrator مطلوبة"); return null; }
     if (!await botInGuild(guild.id, res)) return null;
     const row = (await db(`${table}?guild_id=eq.${encodeURIComponent(guild.id)}&select=*`))?.[0];
-    return { guild, row, waiting: Boolean(row && row.version > row.applied_version) };
+    return { identity, guild, row, waiting: Boolean(row && row.version > row.applied_version) };
   };
 
   // Channel and role lists come straight from Discord, so the pickers work even while the bot host is offline.
@@ -166,6 +169,17 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
       if (!guild?.can_manage) return fail(res, 403, "صلاحية Administrator مطلوبة");
       if (!await botInGuild(guild.id, res)) return;
       const { nick, bio, avatar, banner } = req.body || {};
+      // Untouched theme files count as themes; anything else is a manual change.
+      const used = ["identity"];
+      if (nick || bio) used.push("identity_manual");
+      for (const image of [avatar, banner]) if (typeof image === "string") {
+        const hash = createHash("sha256").update(Buffer.from(image.split(",")[1] || "", "base64")).digest("hex");
+        const isTheme = THEME_HASHES.has(hash)
+          || Boolean((await db(`atlas_bot_themes?or=(avatar_hash.eq.${hash},banner_hash.eq.${hash})&hidden=is.false&select=id&limit=1`).catch(() => []))?.length);
+        used.push(isTheme ? "identity_themes" : "identity_manual");
+      }
+      const locked = await planDenial(db, identity, used);
+      if (locked) return fail(res, 403, locked);
       const text = (v: unknown, max: number) => v === undefined || v === null || (typeof v === "string" && v.length <= max);
       const image = (v: unknown, max: number) => v === undefined || v === null || (typeof v === "string" && v.length < max && /^data:image\/(png|jpeg|gif);base64,/.test(v));
       if (!image(banner, 400_000)) return fail(res, 400, "صورة البانر غير صالحة أو كبيرة");
@@ -195,8 +209,11 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
     try {
       const found = await load(req, res);
       if (!found) return;
-      const { row, waiting, guild } = found;
+      const { identity, row, waiting, guild } = found;
       if (!row) return fail(res, 409, "البوت لم يتصل بالموقع بعد");
+      // The dashboard hides locked features; this is what actually enforces it.
+      const locked = await planDenial(db, identity, Object.keys(req.body?.settings || {}));
+      if (locked) return fail(res, 403, locked);
       const ids = (list: any[]) => new Set<string>((list || []).map((x) => x.id));
       // Older bots send text channels only, without a type.
       const typed = (...types: number[]) => ids((row.channels || []).filter((c: any) => types.includes(c.type ?? 0)));

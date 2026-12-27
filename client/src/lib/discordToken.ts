@@ -54,17 +54,3 @@ export function claimSilentRelink(now = Date.now()) {
     return false;
   }
 }
-
-const CONSENT_KEY = "atlas-discord-consent";
-
-/** After a failed silent login, ask Discord for its consent screen instead of looping on "none". */
-export function discordPrompt(): "none" | "consent" {
-  try { return localStorage.getItem(CONSENT_KEY) ? "consent" : "none"; } catch { return "consent"; }
-}
-
-export function needDiscordConsent(needed: boolean) {
-  try {
-    if (needed) localStorage.setItem(CONSENT_KEY, "1");
-    else localStorage.removeItem(CONSENT_KEY);
-  } catch { /* storage is optional */ }
-}

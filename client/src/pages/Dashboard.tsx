@@ -7,6 +7,7 @@ import { clearDiscordToken, clearRelinkGuard, withDiscordToken } from "@/lib/dis
 import { readAtlasGuildCache, writeAtlasGuildCache } from "@/lib/atlasGuildCache";
 import "@/styles/dashboard.css";
 import ControlPanel from "@/components/dash/ControlPanel";
+import { RequestPlanLink } from "@/components/PlanAccess";
 import DashboardWelcome from "@/components/DashboardWelcome";
 
 type AuthState = {
@@ -26,10 +27,16 @@ function clearRedeemQuery() {
   window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
 }
 
+// Shared across pages so navigating never flashes the "checking session" screen again.
+let sessionCache: { client: SupabaseClient; session: DiscordSession | null } | null = null;
+/** Supabase re-emits the same session on every tab focus: keep the old object so nothing reloads. */
+const keepSame = (prev: DiscordSession | null, next: DiscordSession | null) =>
+  prev && next && prev.user.id === next.user.id && prev.access_token === next.access_token && prev.provider_token === next.provider_token ? prev : next;
+
 export function useAtlasSession(): AuthState {
-  const [client, setClient] = useState<SupabaseClient | null>(null);
-  const [session, setSession] = useState<DiscordSession | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [client, setClient] = useState<SupabaseClient | null>(sessionCache?.client ?? null);
+  const [session, setSession] = useState<DiscordSession | null>(sessionCache?.session ?? null);
+  const [loading, setLoading] = useState(!sessionCache);
   const [error, setError] = useState("");
 
   useEffect(() => { applySavedAtlasTheme(); }, []);
@@ -44,10 +51,14 @@ export function useAtlasSession(): AuthState {
         if (sessionError) throw sessionError;
         if (!alive) return;
         setClient(authClient);
-        setSession(withDiscordToken(data.session as DiscordSession | null));
+        const first = withDiscordToken(data.session as DiscordSession | null);
+        sessionCache = { client: authClient, session: keepSame(sessionCache?.session ?? null, first) };
+        setSession(sessionCache.session);
         const { data: listener } = authClient.auth.onAuthStateChange((event, nextSession) => {
           if (event === "SIGNED_OUT") { clearDiscordToken(); clearRelinkGuard(); }
-          if (alive) setSession(withDiscordToken(nextSession as DiscordSession | null));
+          const next = keepSame(sessionCache?.session ?? null, withDiscordToken(nextSession as DiscordSession | null));
+          sessionCache = { client: authClient, session: next };
+          if (alive) setSession(next);
         });
         unsubscribe = () => listener.subscription.unsubscribe();
       } catch (cause) {
@@ -98,7 +109,7 @@ function DashboardFrame({ session, client, active, onOpenRedeem, panel = false, 
   };
   return <main className={panel ? "atlas-dashboard is-panel" : "atlas-dashboard"} dir="rtl">
     <header className="dashboard-topbar">
-      <Link href="/" className="dashboard-brand"><img src="/media/atlas/atlas-orbit.webp" alt=""/><span>ATLAS</span><small>CONTROL</small></Link>
+      <Link href="/" className="dashboard-brand"><img src="/media/atlas/atlas-orbit-hd.webp" alt=""/><span>ATLAS</span><small>CONTROL</small></Link>
       <nav className="dashboard-nav" aria-label="قائمة لوحة المستخدم">
         <Link className={active === "servers" ? "active" : ""} href="/dashboard"><LayoutDashboard size={16}/> سيرفراتي</Link>
         <button className={`dashboard-nav-redeem${active === "redeem" ? " active" : ""}`} type="button" onClick={onOpenRedeem}><BadgeCheck size={16}/> استرداد كود</button>
@@ -210,7 +221,7 @@ export function Dashboard() {
       .catch((cause) => { if (alive && requestId === latestGuildRequest.current) { setError(cause instanceof Error ? cause.message : "تعذر تحميل سيرفراتك."); setReconnectRequired((cause as { code?: string })?.code === "discord_reauth_required"); } })
       .finally(() => { if (alive && requestId === latestGuildRequest.current) setLoading(false); });
     return () => { alive = false; };
-  }, [auth.session?.access_token, auth.session?.provider_token, reloadKey]);
+  }, [auth.session?.user.id, Boolean(auth.session?.provider_token), reloadKey]);
 
   const login = () => { void beginDiscordLogin("/dashboard").catch((cause) => setError(cause instanceof Error ? cause.message : "تعذر بدء تسجيل الدخول.")); };
   if (auth.loading || !auth.session) return <AuthRequired loading={auth.loading} error={auth.error} onLogin={login}/>;
@@ -275,7 +286,7 @@ export function GuildDashboard() {
       .catch((cause) => { if (alive) { setError(cause instanceof Error ? cause.message : "تعذر التحقق من ملكية السيرفر."); setErrorCode(typeof (cause as { code?: unknown })?.code === "string" ? String((cause as { code: string }).code) : ""); } })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [guildId, auth.session?.access_token, auth.session?.provider_token, reloadKey]);
+  }, [guildId, auth.session?.user.id, Boolean(auth.session?.provider_token), reloadKey]);
 
   const login = () => { void beginDiscordLogin(`/dashboard/servers/${encodeURIComponent(guildId)}`).catch((cause) => setError(cause instanceof Error ? cause.message : "تعذر بدء تسجيل الدخول.")); };
   const retry = () => { setError(""); setErrorCode(""); setReloadKey((value) => value + 1); };
@@ -346,7 +357,7 @@ export function RedeemCodeDialog({ open, onClose, onRedeemed }: { open: boolean;
   };
   if (!open) return null;
 
-  const planName = result?.plan_key === "pro_max" ? "Pro Max" : result?.plan_key === "pro" ? "Pro" : result?.plan_key || "اشتراكك";
+  const planName = result?.plan_key === "pro_max" ? "Ultra Max" : result?.plan_key === "pro" ? "Premium" : result?.plan_key || "اشتراكك";
   return <div className="atlas-redeem-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
     <section ref={dialogRef} tabIndex={-1} className={`atlas-redeem-dialog${result ? " is-success" : ""}`} role="dialog" aria-modal="true" aria-labelledby="atlas-redeem-title" aria-describedby="atlas-redeem-description" dir="rtl">
       <button className="atlas-redeem-close" type="button" aria-label="إغلاق نافذة الاسترداد" onClick={onClose} disabled={busy}><X size={19}/></button>
@@ -371,6 +382,7 @@ export function RedeemCodeDialog({ open, onClose, onRedeemed }: { open: boolean;
         <p className="atlas-redeem-expiry">صالح حتى <b>{new Date(result.ends_at).toLocaleString("ar")}</b></p>
         <button className="atlas-redeem-primary atlas-redeem-done" type="button" onClick={onClose}>تم</button>
       </div>}
+      {!result && <RequestPlanLink/>}
     </section>
   </div>;
 }

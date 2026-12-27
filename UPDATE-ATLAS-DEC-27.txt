@@ -1,0 +1,15 @@
+ATLAS WEBSITE UPDATE — 2026-12-27
+
+Changes made:
+- Replaced the old homepage top navigation strip with a clean, minimal header containing the ATLAS identity and a clickable https://gg-atlas-bot.vercel.app/ address.
+- Removed the decorative sparkle icon and the “اسحب للاستكشاف” scroll hint to reduce visual clutter.
+- Improved the globe logo by creating a sharper 1024x1024 WebP asset and using it consistently across the site.
+- Added a champagne-gold metallic version of the existing transparent ATLAS robot mascot for the homepage scenes.
+- Preserved the existing page sections, content, Discord sign-in flow, and overall site identity.
+
+Deployment note:
+This ZIP contains the updated source project. The live Vercel website has not been changed by this local edit. Upload/commit the updated project and redeploy it through the site's existing Vercel workflow to publish these changes.
+
+Validation:
+- Home.tsx JSX/TypeScript syntax transpilation completed without diagnostics.
+- A full production build could not be run in this environment because project dependencies are not installed and the package registry was unreachable.

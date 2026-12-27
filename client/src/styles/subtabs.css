@@ -1,0 +1,5 @@
+/* Section tabs: wrap onto rows so nothing hides off-screen on phones. */
+.sub-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.sub-tabs button { flex: 1 1 auto; min-height: 44px; padding: 8px 14px; border: 1px solid #8885; border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.sub-tabs button[aria-selected="true"] { border-color: #c9a84c; background: #c9a84c2b; font-weight: 700; }
+@media (min-width: 700px) { .sub-tabs button { flex: 0 0 auto; } }

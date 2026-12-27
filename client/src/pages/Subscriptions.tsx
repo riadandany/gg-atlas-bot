@@ -99,7 +99,7 @@ export default function Subscriptions() {
   }, []);
 
   return <main className="atlas-public-page" dir="rtl">
-    <header className="public-topbar"><Link href="/" className="public-brand"><img src="/media/atlas/atlas-orbit.webp" alt=""/> ATLAS <span>BOT</span></Link><nav aria-label="التنقل الرئيسي"><Link href="/features">المزايا</Link><Link href="/subscriptions" aria-current="page">الاشتراكات</Link><Link href="/team">الفريق</Link><Link href="/">الرئيسية</Link></nav></header>
+    <header className="public-topbar"><Link href="/" className="public-brand"><img src="/media/atlas/atlas-orbit-hd.webp" alt=""/> ATLAS <span>BOT</span></Link><nav aria-label="التنقل الرئيسي"><Link href="/features">المزايا</Link><Link href="/subscriptions" aria-current="page">الاشتراكات</Link><Link href="/">الرئيسية</Link></nav></header>
     <section className="public-hero public-subscription-hero">
       <div className="public-hero-copy">
         <p className="public-eyebrow">خطط ATLAS المنشورة</p>
@@ -141,7 +141,7 @@ export default function Subscriptions() {
           </article>;
         })}</div>}
     </section>
-    <section className="public-notice"><div><CircleAlert size={22}/><h2>ملاحظة حول الدفع</h2></div><p>الخطط Free وPro وPro Max على مستوى الحساب وتُطبق على جميع سيرفراته. الترقية حالياً عبر رمز هدية صالح فقط، ولا يوجد دفع إلكتروني.</p></section>
+    <section className="public-notice"><div><CircleAlert size={22}/><h2>ملاحظة حول الدفع</h2></div><p>الخطط Free وPro وUltra Max على مستوى الحساب وتُطبق على جميع سيرفراته. الترقية حالياً عبر رمز هدية صالح فقط، ولا يوجد دفع إلكتروني.</p></section>
     <footer className="public-footer"><Link href="/">ATLAS</Link><span>الخطط والأسعار من واجهة ATLAS العامة</span><Link href="/features">المزايا</Link></footer>
     <RedeemCodeDialog open={redeemOpen} onClose={closeRedeem} onRedeemed={() => { void refreshAccountPlan(); }}/>
   </main>;

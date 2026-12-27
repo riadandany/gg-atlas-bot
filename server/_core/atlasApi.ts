@@ -1,12 +1,12 @@
 import { discordFetch } from "./discordCache.js";
+import { registerThemes } from "./atlasThemes.js";
 import { registerBotAdmin, registerBotSync } from "./atlasBotSync.js";
-import { registerAtlasMedia } from "./atlasMedia.js";
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response, NextFunction } from "express";
 import { parse as parseCookie } from "cookie";
 
 const COOKIE = "atlas_admin";
-const MAX_AGE = 60 * 60 * 24 * 30;
+const MAX_AGE = 60 * 60 * 3;
 const permissions = [
   "settings:read",
   "settings:write",
@@ -252,28 +252,27 @@ function identityDiscordId(user: any): string | null {
 
 function sanitizeNotificationHtml(value: unknown): string {
   if (typeof value !== "string" || value.length > 12000) return "";
+  // Rebuild every allowed tag from scratch: nothing the sender typed inside a tag is copied as is.
   return value
-    .replace(/<(script|style|iframe|object|svg|math)[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<!--([\s\S]*?)-->/g, "")
-    .replace(/<(?!\/?(?:p|br|strong|b|em|i|u|ul|ol|li|a|span)\b)[^>]*>/gi, "")
-    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/\s+href\s*=\s*(?:(["'])(.*?)\1|([^\s>]+))/gi, (_m, quote, quotedUrl, bareUrl) => {
-      const url = String(quotedUrl ?? bareUrl ?? "").trim();
-      const safe = /^(https:\/\/|http:\/\/|\/)(?!\/)/i.test(url) ? url.replace(/[<>"']/g, "") : "";
-      return safe ? ` href="${safe}" rel="noopener noreferrer" target="_blank"` : "";
+    .replace(/<(script|style|iframe|object|svg|math)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .split(/(<[^<>]*>)/)
+    .map((part, index) => {
+      if (index % 2 === 0) return part.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const match = part.match(/^<(\/?)(p|br|strong|b|em|i|u|ul|ol|li|a|span)(?![\w-])([\s\S]*)>$/i);
+      if (!match) return "";
+      const [, closing, name, attributes] = match;
+      const tag = name.toLowerCase();
+      if (closing) return `</${tag}>`;
+      let safe = "";
+      const href = tag === "a" && attributes.match(/\shref\s*=\s*"((?:https?:\/\/|\/(?![\/\\]))[^"\s\\<>]*)"/i)?.[1];
+      if (href) safe += ` href="${href}" rel="noopener noreferrer" target="_blank"`;
+      const style = (attributes.match(/\sstyle\s*=\s*"([^"]*)"/i)?.[1] || "").split(";").map((rule) => rule.trim())
+        .filter((rule) => /^(font-family|font-size):\s*(Arial|Georgia|Tahoma|Verdana|Inter|Cairo|serif|sans-serif|(1\d|2[0-8])px)$/i.test(rule)).join(";");
+      if (style) safe += ` style="${style}"`;
+      return `<${tag}${safe}>`;
     })
-    .replace(/\s+style\s*=\s*(["'])(.*?)\1/gi, (_m, quote, style) => {
-      const allowed = String(style).split(";").map((rule: string) => rule.trim()).filter((rule: string) => /^(font-family|font-size):\s*(?:Arial|Georgia|Tahoma|Verdana|Inter|Cairo|serif|sans-serif|1[0-9]|2[0-8])(?:px)?$/i.test(rule)).join(";");
-      return allowed ? ` style=${quote}${allowed}${quote}` : "";
-    })
-    .replace(/<(\/?)(a|span)\b([^>]*)>/gi, (_match, closing, tag, attributes) => {
-      if (closing) return `</${String(tag).toLowerCase()}>`;
-      const href = String(attributes || "").match(/\bhref="(https?:\/\/[^" ]+|\/(?!\/)[^" ]*)"/i)?.[1];
-      const style = String(attributes || "").match(/\bstyle="([^"]*)"/i)?.[1];
-      const safeStyle = style ? ` style="${style}"` : "";
-      return String(tag).toLowerCase() === "a" && href ? `<a href="${href}" rel="noopener noreferrer" target="_blank"${safeStyle}>` : `<${String(tag).toLowerCase()}${safeStyle}>`;
-    })
-    .slice(0, 12000);
+    .join("");
 }
 
 function noStore(res: Response) {
@@ -563,6 +562,7 @@ async function listGuildsWithBotPresence(guilds: DiscordGuild[]) {
 
 export function registerAtlasApi(app: Express) {
   registerBotAdmin(app, { db, auth, allow, sameOrigin });
+  registerThemes(app, { db, auth, allow, sameOrigin });
   registerBotSync(app, { db, guildAuth: dashboardGuildAuth, botInGuild: requireAtlasBotInGuild, sameOrigin });
   app.post("/api/atlas/webhooks/discord-post", async (req, res) => {
     const secret = process.env.ATLAS_DISCORD_WEBHOOK_SECRET || "";
@@ -717,8 +717,8 @@ export function registerAtlasApi(app: Express) {
       if (!schemaUnavailable) return res.status(503).json({ error: "Unable to load plans", code: "plans_unavailable" });
       return res.json([
         { plan_key: "free", name: "Free", description: "الخطة الأساسية للبدء باستخدام ATLAS.", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true, scope: "user", page_entitlements: [], feature_entitlements: [] },
-        { plan_key: "pro", name: "Pro", description: "خطة مطوّرة للحساب، وتُطبق مزاياها على جميع سيرفراتك.", price_cents: 500, currency: "USD", billing_interval: "month", is_active: true, scope: "user", page_entitlements: [], feature_entitlements: [] },
-        { plan_key: "pro_max", name: "Pro Max", description: "أعلى مستوى اشتراك لحسابك، ويُطبق على جميع سيرفراتك.", price_cents: 1000, currency: "USD", billing_interval: "month", is_active: true, scope: "user", page_entitlements: [], feature_entitlements: [] },
+        { plan_key: "pro", name: "Premium", description: "خطة مطوّرة للحساب، وتُطبق مزاياها على جميع سيرفراتك.", price_cents: 500, currency: "USD", billing_interval: "month", is_active: true, scope: "user", page_entitlements: [], feature_entitlements: [] },
+        { plan_key: "pro_max", name: "Ultra Max", description: "أعلى مستوى اشتراك لحسابك، ويُطبق على جميع سيرفراتك.", price_cents: 1000, currency: "USD", billing_interval: "month", is_active: true, scope: "user", page_entitlements: [], feature_entitlements: [] },
       ]);
     }
   });
@@ -774,9 +774,6 @@ export function registerAtlasApi(app: Express) {
     }
     return next();
   });
-
-  // After the admin same-origin guard above, so admin writes stay protected.
-  registerAtlasMedia(app, { db, auth, allow, sameOrigin, base, service });
 
   app.post("/api/atlas/admin/login", async (req, res) => {
     const ip = req.ip || "unknown";
@@ -847,10 +844,7 @@ export function registerAtlasApi(app: Express) {
 
   app.get("/api/atlas/admin/me", auth, async (req, res) => {
     const admin = (req as Request & { admin?: Admin }).admin!;
-    // Sliding session: every visit renews the cookie, so a trusted device stays signed in.
-    res.cookie(COOKIE, token(admin), secureCookie(req));
-    const { password_hash: _hidden, ...safe } = admin;
-    return res.json({ admin: { ...safe, mustChangePassword: admin.must_change_password } });
+    return res.json({ admin: { ...admin, mustChangePassword: admin.must_change_password } });
   });
 
   app.post("/api/atlas/admin/password", auth, async (req, res) => {
@@ -901,15 +895,9 @@ export function registerAtlasApi(app: Express) {
   app.get("/api/atlas/admin/subscription-codes", auth, allow("subscriptions:write"), async (_req, res) => {
     try {
       const rows = await db(`atlas_subscription_codes?select=${codeListFields}&order=created_at.desc`);
-      res.set("Cache-Control", "no-store");
-      const now = Date.now();
-      // Expired and fully used codes disappear from the list (the database rows are kept).
-      const usable = (rows || []).filter((row: any) => !(Number(row.redeemed_count) >= Number(row.max_uses)) && !(Date.parse(row.valid_until) <= now));
-      return res.json(usable.map((row: any) => {
+      return res.json((rows || []).map((row: any) => {
         const { code_ciphertext, ...safeRow } = row;
-        let code: string | undefined;
-        if (code_ciphertext) { try { code = decryptRecoverableCode(code_ciphertext); } catch { /* encrypted with an older server key */ } }
-        return { ...safeRow, can_copy_code: typeof code_ciphertext === "string" && code_ciphertext.length > 0, ...(code ? { code } : {}) };
+        return { ...safeRow, can_copy_code: typeof code_ciphertext === "string" && code_ciphertext.length > 0 };
       }));
     }
     catch { return res.status(503).json({ error: "Unable to load subscription codes" }); }
@@ -980,12 +968,13 @@ export function registerAtlasApi(app: Express) {
       "maintenance_start_at",
       "maintenance_end_at",
       "maintenance_announcement",
+      "plan_access",
     ]);
     if (!Array.isArray(entries) || entries.length > 60) return res.status(400).json({ error: "بيانات الإعدادات غير صحيحة" });
     try {
       for (const row of entries) {
         if (typeof row?.key !== "string" || !publicKeys.has(row.key)) continue;
-        if (JSON.stringify(row.value ?? null).length > 3000) return res.status(400).json({ error: "إحدى قيم الإعدادات طويلة جداً." });
+        if (JSON.stringify(row.value ?? null).length > (row.key === "plan_access" ? 8000 : 3000)) return res.status(400).json({ error: "إحدى قيم الإعدادات طويلة جداً." });
         await db("site_settings?on_conflict=key", {
           method: "POST",
           headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
