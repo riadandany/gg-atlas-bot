@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { beginDiscordLogin, getAtlasAuthClient } from "@/lib/atlasAuth";
 import "@/styles/templates.css";
+import ReadyTemplates from "@/components/ReadyTemplates";
 
 type Template = { id: string; code: string; title: string; description: string; status: string };
 
@@ -52,6 +53,7 @@ export default function Templates() {
   return <main className="tpl" dir="rtl">
     <Link href="/">← الرئيسية</Link>
     <h1>قوالب السيرفرات</h1>
+    <ReadyTemplates />
     <div className="tpl-add">
       <input dir="ltr" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://discord.new/..." aria-label="رابط القالب" />
       <button onClick={add} disabled={!link}>أضف قالبك</button>
