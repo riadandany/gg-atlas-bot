@@ -65,6 +65,7 @@ function Options({ panel, resources, edit }: { panel: Panel; resources: Resource
         <div className="tk-row two"><EmojiButton value={o.emoji} emojis={resources?.emojis} onChange={(emoji) => change(i, { emoji })} /><input aria-label="اسم الخيار" maxLength={80} value={o.name} onChange={(e) => change(i, { name: e.target.value })} /></div>
         {panel.style === "menu" ? <input aria-label="وصف الخيار" placeholder="وصف قصير" maxLength={100} value={o.desc} onChange={(e) => change(i, { desc: e.target.value })} />
           : <Swatches value={o.color} onChange={(color) => change(i, { color })} />}
+        <label>أسئلة هذا الخيار (سؤال في كل سطر، حتى 5)<textarea rows={4} maxLength={300} value={o.questions ?? ""} onChange={(e) => change(i, { questions: e.target.value })} /></label>
         <MessageEditor label="رسالة الترحيب داخل تذكرة هذا الخيار (اختياري)" variables={[["{user}", "منشن العضو", ""], ["{type}", "نوع التذكرة", ""]]} emojis={resources?.emojis} value={o.welcome} onChange={(welcome) => change(i, { welcome })} />
         <Roles label="رتب دعم خاصة بهذا الخيار" placeholder="نفس رتب اللوحة" value={o.roles} resources={resources} onChange={(roles) => change(i, { roles })} />
         <One label="تصنيف التذاكر المفتوحة" kind="category" none="نفس اللوحة" value={o.category} resources={resources} onChange={(category) => change(i, { category })} />

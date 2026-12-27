@@ -5,6 +5,7 @@ import "@/styles/homeHub.css";
 const TILES = [
   ["/features", "المزايا", "كل ما يقدمه ATLAS", "/themes/city-banner.jpg"],
   ["/subscriptions", "الاشتراكات", "الخطط وأكواد الهدايا", "/themes/castle-banner.jpg"],
+  ["/templates", "قوالب السيرفرات", "طبّق قالباً جاهزاً أو شارك قالبك", "/themes/desert-banner.jpg"],
   ["/team", "فريقنا", "تعرّف على المطورين", "/themes/desert-banner.jpg"],
   ["/dashboard", "لوحة سيرفرك", "تحكم بالبوت من هنا", "/themes/emerald-banner.jpg"],
 ] as const;

@@ -9,3 +9,4 @@
 .atlas-card-designer button{min-height:42px;border:1px solid #dfbd70;border-radius:12px;background:none;color:#211f1a;cursor:pointer}
 .atlas-card-designer input{accent-color:#bd913b}
 .atlas-card-designer .atlas-bot-check{flex-direction:row;align-items:center}
+.atlas-card-row{display:flex;flex-wrap:wrap;gap:6px}.atlas-card-designer .atlas-card-row button{padding:0 14px}.atlas-card-designer .atlas-card-row button[aria-pressed="true"]{background:#dfbd70}

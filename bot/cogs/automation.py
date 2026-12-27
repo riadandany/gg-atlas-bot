@@ -103,16 +103,22 @@ class Automation(commands.Cog):
         if not isinstance(category, discord.CategoryChannel):
             category = hub.category
 
-        overwrites = {
-            member: discord.PermissionOverwrite(
-                manage_channels=True, move_members=True, connect=True, view_channel=True
-            )
-        }
+        # نبدأ من صلاحيات التصنيف (حتى ما يصير الروم مكشوف) ونضيف صاحب الروم والبوت.
+        overwrites = dict(category.overwrites) if category else {}
+        mine = overwrites.setdefault(member, discord.PermissionOverwrite())
+        mine.update(manage_channels=True, move_members=True, connect=True, view_channel=True)
+        me = overwrites.setdefault(guild.me, discord.PermissionOverwrite())
+        me.update(view_channel=True, connect=True, send_messages=True, manage_channels=True, move_members=True)
         name = trim(f"🔊 روم {member.display_name}", 95)
         try:
-            room = await guild.create_voice_channel(
-                name, category=category, overwrites=overwrites, reason="ATLAS Temp Voice"
-            )
+            try:
+                room = await guild.create_voice_channel(
+                    name, category=category, overwrites=overwrites, reason="ATLAS Temp Voice"
+                )
+            except discord.Forbidden:
+                # صلاحيات التصنيف أعلى من صلاحيات البوت: ننشئ الروم موروثاً منه كما هو.
+                log.warning("Missing permissions for temp voice overwrites in guild %s", guild.id)
+                room = await guild.create_voice_channel(name, category=category, reason="ATLAS Temp Voice")
         except (discord.Forbidden, discord.HTTPException):
             log.warning("Could not create temp voice in guild %s", guild.id)
             return
@@ -126,6 +132,10 @@ class Automation(commands.Cog):
         rooms = list(await self.bot.db.get(guild.id, "temp_voice_ids") or [])
         rooms.append(room.id)
         await self.bot.db.set(guild.id, "temp_voice_ids", rooms)
+
+        panel = self.bot.get_cog("VoiceRooms")
+        if panel is not None:
+            await panel.setup_room(room, member)
 
     # ------------------------------------------------------------------ أرومات نصية مؤقتة
 

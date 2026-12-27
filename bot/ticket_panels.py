@@ -86,7 +86,7 @@ def clean_panels(guild: discord.Guild, value) -> list[dict]:
                 "id": item["id"], "name": _text(item.get("name"), 80) or "تذكرة",
                 "emoji": _emoji(item.get("emoji")), "desc": _text(item.get("desc"), 100),
                 "color": item.get("color") if item.get("color") in BUTTON_STYLES else "secondary",
-                "welcome": _text(item.get("welcome"), 1500), "roles": clean_roles(guild, item.get("roles")),
+                "welcome": _text(item.get("welcome"), 1500), "questions": _text(item.get("questions"), 300), "roles": clean_roles(guild, item.get("roles")),
                 "category": _channel(guild, item.get("category"), discord.CategoryChannel),
                 "closed_category": _channel(guild, item.get("closed_category"), discord.CategoryChannel),
             })

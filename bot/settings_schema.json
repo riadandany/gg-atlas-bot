@@ -63,6 +63,40 @@
        "type": "role"
       }
      ]
+    },
+    {
+     "title": "الترحيب في الخاص",
+     "fields": [
+      {
+       "key": "dm_welcome",
+       "label": "إرسال رسالة خاصة للعضو الجديد",
+       "type": "toggle"
+      },
+      {
+       "key": "dm_welcome_text",
+       "label": "نص الرسالة",
+       "type": "textarea",
+       "max": 1500,
+       "vars": true
+      },
+      {
+       "key": "dm_welcome_image",
+       "label": "إرفاق بطاقة الترحيب",
+       "type": "toggle"
+      },
+      {
+       "key": "dm_welcome_button",
+       "label": "نص الزر",
+       "type": "textarea",
+       "max": 80
+      },
+      {
+       "key": "dm_welcome_link",
+       "label": "رابط الزر (https)",
+       "type": "textarea",
+       "max": 500
+      }
+     ]
     }
    ]
   },
@@ -217,6 +251,74 @@
        "key": "tempvoice_category_id",
        "label": "تصنيف الرومات الجديدة",
        "type": "category"
+      }
+     ]
+    },
+    {
+     "title": "الصوت والراديو",
+     "fields": [
+      {
+       "key": "tts_voice",
+       "label": "صوت القراءة",
+       "type": "select",
+       "options": [
+        [
+         "fahad",
+         "فهد"
+        ],
+        [
+         "sultan",
+         "سلطان"
+        ],
+        [
+         "abdullah",
+         "عبدالله"
+        ],
+        [
+         "lulwa",
+         "لولوة"
+        ],
+        [
+         "noura",
+         "نورة"
+        ],
+        [
+         "aisha",
+         "عائشة"
+        ]
+       ],
+       "default": "fahad"
+      },
+      {
+       "key": "tts_autoread",
+       "label": "قراءة شات الروم الصوتي",
+       "type": "toggle",
+       "hint": "يقرأ البوت ما يُكتب وهو داخل الروم"
+      },
+      {
+       "key": "voice_greet_text",
+       "label": "ترحيب منطوق (اختياري)",
+       "type": "textarea",
+       "max": 180,
+       "vars": false,
+       "hint": "{user} = اسم العضو. فارغ = ملف الصوت الحالي"
+      },
+      {
+       "key": "radio_stations",
+       "label": "محطات الراديو",
+       "type": "textarea",
+       "max": 1500,
+       "hint": "سطر لكل محطة: الاسم | رابط البث"
+      },
+      {
+       "key": "radio_channel",
+       "label": "روم الراديو",
+       "type": "voice"
+      },
+      {
+       "key": "radio_247",
+       "label": "راديو 24 ساعة",
+       "type": "toggle"
       }
      ]
     }
@@ -509,6 +611,114 @@
       }
      ],
      "note": "لوحة التقديم تُنشر بأمر ‎/application داخل Discord."
+    },
+    {
+     "title": "تقديم إدارة",
+     "fields": [
+      {
+       "key": "app_title_staff",
+       "label": "عنوان النموذج",
+       "type": "textarea",
+       "max": 45
+      },
+      {
+       "key": "app_q_staff",
+       "label": "الأسئلة (سؤال في كل سطر، حتى 5)",
+       "type": "textarea",
+       "max": 300,
+       "hint": "فارغ = الأسئلة الأصلية"
+      }
+     ]
+    },
+    {
+     "title": "تقديم فريق الدعم",
+     "fields": [
+      {
+       "key": "app_title_support",
+       "label": "عنوان النموذج",
+       "type": "textarea",
+       "max": 45
+      },
+      {
+       "key": "app_q_support",
+       "label": "الأسئلة (سؤال في كل سطر، حتى 5)",
+       "type": "textarea",
+       "max": 300,
+       "hint": "فارغ = الأسئلة الأصلية"
+      }
+     ]
+    },
+    {
+     "title": "طلب شراكة",
+     "fields": [
+      {
+       "key": "app_title_partner",
+       "label": "عنوان النموذج",
+       "type": "textarea",
+       "max": 45
+      },
+      {
+       "key": "app_q_partner",
+       "label": "الأسئلة (سؤال في كل سطر، حتى 5)",
+       "type": "textarea",
+       "max": 300,
+       "hint": "فارغ = الأسئلة الأصلية"
+      }
+     ]
+    },
+    {
+     "title": "تقديم صانع محتوى",
+     "fields": [
+      {
+       "key": "app_title_creator",
+       "label": "عنوان النموذج",
+       "type": "textarea",
+       "max": 45
+      },
+      {
+       "key": "app_q_creator",
+       "label": "الأسئلة (سؤال في كل سطر، حتى 5)",
+       "type": "textarea",
+       "max": 300,
+       "hint": "فارغ = الأسئلة الأصلية"
+      }
+     ]
+    },
+    {
+     "title": "تقديم مخصص 1",
+     "fields": [
+      {
+       "key": "app_title_custom1",
+       "label": "عنوان النموذج",
+       "type": "textarea",
+       "max": 45
+      },
+      {
+       "key": "app_q_custom1",
+       "label": "الأسئلة (سؤال في كل سطر، حتى 5)",
+       "type": "textarea",
+       "max": 300,
+       "hint": "فارغ = الأسئلة الأصلية"
+      }
+     ]
+    },
+    {
+     "title": "تقديم مخصص 2",
+     "fields": [
+      {
+       "key": "app_title_custom2",
+       "label": "عنوان النموذج",
+       "type": "textarea",
+       "max": 45
+      },
+      {
+       "key": "app_q_custom2",
+       "label": "الأسئلة (سؤال في كل سطر، حتى 5)",
+       "type": "textarea",
+       "max": 300,
+       "hint": "فارغ = الأسئلة الأصلية"
+      }
+     ]
     }
    ]
   },
@@ -526,6 +736,1275 @@
        "key": "log_channel",
        "label": "قناة السجلات",
        "type": "channel"
+      }
+     ]
+    },
+    {
+     "title": "سجل دخول عضو",
+     "toggle": {
+      "key": "logx_member_join",
+      "label": "تفعيل سجل دخول عضو",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_member_join_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_member_join_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "57f287"
+      }
+     ]
+    },
+    {
+     "title": "سجل خروج عضو",
+     "toggle": {
+      "key": "logx_member_leave",
+      "label": "تفعيل سجل خروج عضو",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_member_leave_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_member_leave_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "ed4245"
+      }
+     ]
+    },
+    {
+     "title": "سجل تغيير الاسم",
+     "toggle": {
+      "key": "logx_nickname",
+      "label": "تفعيل سجل تغيير الاسم",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_nickname_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_nickname_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
+      }
+     ]
+    },
+    {
+     "title": "سجل رتب الأعضاء",
+     "toggle": {
+      "key": "logx_member_roles",
+      "label": "تفعيل سجل رتب الأعضاء",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_member_roles_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_member_roles_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
+      }
+     ]
+    },
+    {
+     "title": "سجل حذف رسالة",
+     "toggle": {
+      "key": "logx_msg_delete",
+      "label": "تفعيل سجل حذف رسالة",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_msg_delete_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_msg_delete_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "ed4245"
+      }
+     ]
+    },
+    {
+     "title": "سجل تعديل رسالة",
+     "toggle": {
+      "key": "logx_msg_edit",
+      "label": "تفعيل سجل تعديل رسالة",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_msg_edit_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_msg_edit_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
+      }
+     ]
+    },
+    {
+     "title": "سجل حذف جماعي",
+     "toggle": {
+      "key": "logx_msg_bulk",
+      "label": "تفعيل سجل حذف جماعي",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_msg_bulk_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_msg_bulk_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "ed4245"
+      }
+     ]
+    },
+    {
+     "title": "سجل الرومات الصوتية",
+     "toggle": {
+      "key": "logx_voice",
+      "label": "تفعيل سجل الرومات الصوتية",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_voice_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_voice_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
+      }
+     ]
+    },
+    {
+     "title": "سجل الحظر",
+     "toggle": {
+      "key": "logx_ban",
+      "label": "تفعيل سجل الحظر",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_ban_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_ban_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "ed4245"
+      }
+     ]
+    },
+    {
+     "title": "سجل فك الحظر",
+     "toggle": {
+      "key": "logx_unban",
+      "label": "تفعيل سجل فك الحظر",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_unban_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_unban_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "57f287"
+      }
+     ]
+    },
+    {
+     "title": "سجل الطرد",
+     "toggle": {
+      "key": "logx_kick",
+      "label": "تفعيل سجل الطرد",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_kick_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_kick_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "ed4245"
+      }
+     ]
+    },
+    {
+     "title": "سجل الإسكات",
+     "toggle": {
+      "key": "logx_timeout",
+      "label": "تفعيل سجل الإسكات",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_timeout_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_timeout_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
+      }
+     ]
+    },
+    {
+     "title": "سجل إنشاء رتبة",
+     "toggle": {
+      "key": "logx_role_create",
+      "label": "تفعيل سجل إنشاء رتبة",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_role_create_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_role_create_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "57f287"
+      }
+     ]
+    },
+    {
+     "title": "سجل حذف رتبة",
+     "toggle": {
+      "key": "logx_role_delete",
+      "label": "تفعيل سجل حذف رتبة",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_role_delete_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_role_delete_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "ed4245"
+      }
+     ]
+    },
+    {
+     "title": "سجل تعديل رتبة",
+     "toggle": {
+      "key": "logx_role_update",
+      "label": "تفعيل سجل تعديل رتبة",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_role_update_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_role_update_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
+      }
+     ]
+    },
+    {
+     "title": "سجل إنشاء قناة",
+     "toggle": {
+      "key": "logx_channel_create",
+      "label": "تفعيل سجل إنشاء قناة",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_channel_create_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_channel_create_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "57f287"
+      }
+     ]
+    },
+    {
+     "title": "سجل حذف قناة",
+     "toggle": {
+      "key": "logx_channel_delete",
+      "label": "تفعيل سجل حذف قناة",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_channel_delete_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_channel_delete_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "ed4245"
+      }
+     ]
+    },
+    {
+     "title": "سجل تعديل قناة",
+     "toggle": {
+      "key": "logx_channel_update",
+      "label": "تفعيل سجل تعديل قناة",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_channel_update_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_channel_update_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
+      }
+     ]
+    },
+    {
+     "title": "سجل إعدادات السيرفر",
+     "toggle": {
+      "key": "logx_server_update",
+      "label": "تفعيل سجل إعدادات السيرفر",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_server_update_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_server_update_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
+      }
+     ]
+    },
+    {
+     "title": "سجل الدعوات",
+     "toggle": {
+      "key": "logx_invites",
+      "label": "تفعيل سجل الدعوات",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_invites_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_invites_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
+      }
+     ]
+    },
+    {
+     "title": "سجل الويبهوك",
+     "toggle": {
+      "key": "logx_webhooks",
+      "label": "تفعيل سجل الويبهوك",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_webhooks_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_webhooks_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
+      }
+     ]
+    },
+    {
+     "title": "سجل الإيموجي والملصقات",
+     "toggle": {
+      "key": "logx_emojis",
+      "label": "تفعيل سجل الإيموجي والملصقات",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_emojis_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_emojis_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
+      }
+     ]
+    },
+    {
+     "title": "سجل المواضيع",
+     "toggle": {
+      "key": "logx_threads",
+      "label": "تفعيل سجل المواضيع",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_threads_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_threads_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
+      }
+     ]
+    },
+    {
+     "title": "سجل إضافة بوت",
+     "toggle": {
+      "key": "logx_bot_add",
+      "label": "تفعيل سجل إضافة بوت",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_bot_add_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_bot_add_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
+      }
+     ]
+    },
+    {
+     "title": "سجل فتح تذكرة",
+     "toggle": {
+      "key": "logx_ticket_open",
+      "label": "تفعيل سجل فتح تذكرة",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_ticket_open_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_ticket_open_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "57f287"
+      }
+     ]
+    },
+    {
+     "title": "سجل استلام تذكرة",
+     "toggle": {
+      "key": "logx_ticket_claim",
+      "label": "تفعيل سجل استلام تذكرة",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_ticket_claim_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_ticket_claim_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
+      }
+     ]
+    },
+    {
+     "title": "سجل إغلاق وإعادة فتح التذاكر",
+     "toggle": {
+      "key": "logx_ticket_close",
+      "label": "تفعيل سجل إغلاق وإعادة فتح التذاكر",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "logx_ticket_close_channel",
+       "label": "القناة (فارغ = قناة السجلات العامة)",
+       "type": "channel"
+      },
+      {
+       "key": "logx_ticket_close_color",
+       "label": "اللون",
+       "type": "select",
+       "options": [
+        [
+         "d8b566",
+         "ذهبي"
+        ],
+        [
+         "57f287",
+         "أخضر"
+        ],
+        [
+         "ed4245",
+         "أحمر"
+        ],
+        [
+         "5865f2",
+         "أزرق"
+        ],
+        [
+         "faa61a",
+         "برتقالي"
+        ],
+        [
+         "9b59b6",
+         "بنفسجي"
+        ]
+       ],
+       "default": "d8b566"
       }
      ]
     }

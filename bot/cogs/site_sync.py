@@ -13,6 +13,7 @@ from discord.ext import commands, tasks
 
 import dashboard_settings as dash
 import emojis
+from card_rules import clean_card
 import ticket_panels as panels
 from cogs.command_gate import PROTECTED, command_list
 from cogs.common import WARNING, make_embed
@@ -223,7 +224,7 @@ class SiteSync(commands.Cog):
         elif key == "emoji_map":
             value = {str(k): str(v) for k, v in (value or {}).items() if emojis.EMOJI_CODE.fullmatch(str(v))}
         elif key == "welcome_card":
-            value = {k: min(100, max(0, int(value[k]))) for k in ("x", "y", "size")} | {"text": bool(value.get("text", True))}
+            value = clean_card(value)
         else:
             value = [str(n) for n in value or [] if n not in PROTECTED][:300]
         await self.bot.db.set(guild.id, key, value)

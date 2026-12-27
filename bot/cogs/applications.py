@@ -7,6 +7,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from form_rules import questions
 from .common import SUCCESS, WARNING, DANGER, make_embed, log_event, send_error
 
 FORM_TYPES = {
@@ -14,20 +15,18 @@ FORM_TYPES = {
     "support": "تقديم فريق الدعم",
     "partner": "طلب شراكة",
     "creator": "تقديم صانع محتوى",
+    "custom1": "تقديم مخصص 1",
+    "custom2": "تقديم مخصص 2",
 }
+DEFAULT_QUESTIONS = ("اسمك / لقبك", "عمرك", "خبراتك السابقة", "لماذا تريد التقديم؟", "أوقات تواجدك")
 
 
 class ApplicationModal(discord.ui.Modal):
-    def __init__(self, bot: commands.Bot, form_type: str):
-        super().__init__(title=FORM_TYPES.get(form_type, "نموذج تقديم")[:45], timeout=600)
-        self.bot = bot
-        self.form_type = form_type
-        self.applicant_name = discord.ui.TextInput(label="اسمك / لقبك", max_length=80)
-        self.age = discord.ui.TextInput(label="عمرك", max_length=3)
-        self.experience = discord.ui.TextInput(label="خبراتك السابقة", style=discord.TextStyle.paragraph, max_length=700)
-        self.reason = discord.ui.TextInput(label="لماذا تريد التقديم؟", style=discord.TextStyle.paragraph, max_length=700)
-        self.availability = discord.ui.TextInput(label="أوقات تواجدك", max_length=150)
-        for field in (self.applicant_name, self.age, self.experience, self.reason, self.availability):
+    def __init__(self, bot: commands.Bot, form_type: str, title: str, asked: list[str]):
+        super().__init__(title=title[:45], timeout=600)
+        self.bot, self.form_type, self.form_title = bot, form_type, title
+        self.fields = [discord.ui.TextInput(label=q, style=discord.TextStyle.paragraph, max_length=700) for q in asked]
+        for field in self.fields:
             self.add_item(field)
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
@@ -39,20 +38,14 @@ class ApplicationModal(discord.ui.Modal):
         if not isinstance(review_channel, discord.TextChannel):
             return await interaction.response.send_message("لم تضبط الإدارة قناة مراجعة التقديمات بعد.", ephemeral=True)
         await interaction.response.defer(ephemeral=True)
-        answers = {
-            "الاسم": self.applicant_name.value,
-            "العمر": self.age.value,
-            "الخبرات": self.experience.value,
-            "سبب التقديم": self.reason.value,
-            "أوقات التواجد": self.availability.value,
-        }
+        answers = {field.label: field.value for field in self.fields}
         async with self.bot.db.transaction() as conn:
             cursor = await conn.execute(
                 "INSERT INTO applications(guild_id,user_id,form_type,answers_json,review_channel_id,created) VALUES(?,?,?,?,?,?)",
                 (guild.id, interaction.user.id, self.form_type, json.dumps(answers, ensure_ascii=False), review_channel.id, discord.utils.utcnow().timestamp()),
             )
             application_id = int(cursor.lastrowid)
-        embed = make_embed(f"📨 {FORM_TYPES.get(self.form_type, 'تقديم جديد')}", f"**المتقدم:** {interaction.user.mention}\n**المعرف:** `{interaction.user.id}`\n**رقم الطلب:** `{application_id}`", WARNING)
+        embed = make_embed(f"📨 {self.form_title}", f"**المتقدم:** {interaction.user.mention}\n**المعرف:** `{interaction.user.id}`\n**رقم الطلب:** `{application_id}`", WARNING)
         for key, value in answers.items():
             embed.add_field(name=key, value=value[:1024], inline=False)
         embed.set_footer(text=f"ATLAS APPLICATION • {application_id} • {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
@@ -66,7 +59,7 @@ class ApplicationModal(discord.ui.Modal):
         await log_event(self.bot, guild, f"📨 تقديم جديد من {interaction.user.mention} — رقم الطلب `{application_id}`.")
 
 
-class ApplicationOpenButton(discord.ui.DynamicItem[discord.ui.Button], template=r"ameer:application:open:(?P<form>staff|support|partner|creator)"):
+class ApplicationOpenButton(discord.ui.DynamicItem[discord.ui.Button], template=r"ameer:application:open:(?P<form>staff|support|partner|creator|custom1|custom2)"):
     def __init__(self, form_type: str):
         super().__init__(discord.ui.Button(label="تقديم الآن", style=discord.ButtonStyle.primary, emoji="📝", custom_id=f"ameer:application:open:{form_type}"))
         self.form_type = form_type
@@ -76,7 +69,10 @@ class ApplicationOpenButton(discord.ui.DynamicItem[discord.ui.Button], template=
         return cls(match["form"])
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        await interaction.response.send_modal(ApplicationModal(interaction.client, self.form_type))
+        db, guild_id = interaction.client.db, interaction.guild.id
+        title = str(await db.get(guild_id, f"app_title_{self.form_type}") or FORM_TYPES[self.form_type])
+        asked = questions(await db.get(guild_id, f"app_q_{self.form_type}"), DEFAULT_QUESTIONS)
+        await interaction.response.send_modal(ApplicationModal(interaction.client, self.form_type, title, asked))
 
 
 class ApplicationPanelView(discord.ui.View):
@@ -142,9 +138,11 @@ class Applications(commands.Cog):
         app_commands.Choice(name="تقديم فريق الدعم", value="support"),
         app_commands.Choice(name="طلب شراكة", value="partner"),
         app_commands.Choice(name="تقديم صانع محتوى", value="creator"),
+        app_commands.Choice(name="تقديم مخصص 1", value="custom1"),
+        app_commands.Choice(name="تقديم مخصص 2", value="custom2"),
     ])
     async def applicationpanel(self, interaction: discord.Interaction, channel: discord.TextChannel, review_channel: discord.TextChannel, form_type: app_commands.Choice[str]) -> None:
-        title = FORM_TYPES[form_type.value]
+        title = str(await self.bot.db.get(interaction.guild.id, f"app_title_{form_type.value}") or FORM_TYPES[form_type.value])
         embed = make_embed(f"📝 {title}", "يسعدنا اهتمامك بالانضمام إلينا. اضغط الزر أدناه واملأ النموذج بصدق ووضوح. سيتم إرسال طلبك إلى فريق الإدارة للمراجعة.", SUCCESS)
         embed.set_footer(text="ATLAS BOT ULTRA • APPLICATION CENTER")
         await interaction.response.defer(ephemeral=True, thinking=True)

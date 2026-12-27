@@ -12,8 +12,10 @@ from discord import app_commands
 from discord.ext import commands
 
 import ticket_panels as panels
+from form_rules import questions
 from emojis import e, style_view
 from .common import DANGER, SUCCESS, WARNING, log_event, make_embed, member_is_staff, send_error
+from cogs.server_logs import send_log
 
 log = logging.getLogger("ameer.tickets")
 
@@ -235,6 +237,22 @@ class TicketReasonModal(discord.ui.Modal):
         await _notify_interaction_error(interaction, "فتح تذكرة", error)
 
 
+class CustomQuestionsModal(discord.ui.Modal):
+    def __init__(self, panel, kind: str, name: str, asked: list[str]) -> None:
+        super().__init__(title=f"طلب {name}"[:45])
+        self.panel, self.kind = panel, kind
+        self.fields = [discord.ui.TextInput(label=q, style=discord.TextStyle.paragraph, max_length=150) for q in asked]
+        for field in self.fields:
+            self.add_item(field)
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        await self.panel.open_ticket(interaction, self.kind, "\n".join(f"**{f.label}:** {f.value}" for f in self.fields))
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception) -> None:
+        await _notify_interaction_error(interaction, "فتح تذكرة", error)
+
+
 class TicketTypeButton(discord.ui.DynamicItem[discord.ui.Button], template=r"ameer:ticket:open:(?P<index>\d{1,2})"):
     """زر دائم يختار نوعاً حسب ترتيبه في إعدادات السيرفر."""
 
@@ -309,7 +327,9 @@ async def _ask_reason(interaction: discord.Interaction, panel_id: str, option_id
     if option is None:
         return await interaction.response.send_message("هذا الخيار لم يعد متاحاً؛ اطلب من الإدارة نشر اللوحة من جديد.", ephemeral=True)
     choice = _PanelChoice(interaction.client, panel, option)
-    await interaction.response.send_modal(TicketReasonModal(choice, option_id, option["name"]))
+    asked = questions(option.get("questions"))
+    modal = CustomQuestionsModal(choice, option_id, option["name"], asked) if asked else TicketReasonModal(choice, option_id, option["name"])
+    await interaction.response.send_modal(modal)
 
 
 class PanelButton(discord.ui.DynamicItem[discord.ui.Button], template=r"atlas:tb:(?P<panel>[a-z0-9]{1,12}):(?P<option>[a-z0-9]{1,12})"):
@@ -524,7 +544,7 @@ async def create_ticket(bot: commands.Bot, interaction: discord.Interaction, con
         await interaction.followup.send(f"أُنشئت القناة لكن تعذر إرسال بطاقة التحكم: {channel.mention}", ephemeral=True)
         return
     await interaction.followup.send(f"✅ تم فتح تذكرتك: {channel.mention}", ephemeral=True)
-    await log_event(bot, guild, f"🎫 فتح {interaction.user.mention} تذكرة جديدة: {channel.mention}.")
+    await send_log(bot, guild, "ticket_open", f"🎫 فتح {interaction.user.mention} تذكرة جديدة: {channel.mention}.", fallback=True)
 
 
 async def publish_panel(bot: commands.Bot, channel: discord.TextChannel) -> None:
@@ -673,7 +693,7 @@ class TicketControlView(discord.ui.View):
                 f"التذكرة مستلمة بالفعل بواسطة <@{claimed_by}>." if claimed_by else "التذكرة لم تعد متاحة للاستلام.",
             )
         await interaction.response.send_message(f"🧑‍💻 استلم {interaction.user.mention} هذه التذكرة.")
-        await log_event(self.bot, interaction.guild, f"🧑‍💻 استلم {interaction.channel.mention} بواسطة {interaction.user}.")
+        await send_log(self.bot, interaction.guild, "ticket_claim", f"🧑‍💻 استلم {interaction.channel.mention} بواسطة {interaction.user}.", fallback=True)
 
     @discord.ui.button(label="إلغاء الاستلام", style=discord.ButtonStyle.secondary, emoji="↩️", custom_id="ameer:ticket:unclaim", row=0)
     async def unclaim(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
@@ -688,7 +708,7 @@ class TicketControlView(discord.ui.View):
         if not updated:
             return await self._reply(interaction, "يمكن فقط لمن استلم التذكرة إلغاء استلامه لها.")
         await interaction.response.send_message(f"↩️ ألغى {interaction.user.mention} استلام التذكرة.")
-        await log_event(self.bot, interaction.guild, f"↩️ ألغى {interaction.user} استلام {interaction.channel.mention}.")
+        await send_log(self.bot, interaction.guild, "ticket_claim", f"↩️ ألغى {interaction.user} استلام {interaction.channel.mention}.", fallback=True)
 
     @discord.ui.button(label="إغلاق التذكرة", style=discord.ButtonStyle.danger, emoji="🔒", custom_id="ameer:ticket:close")
     async def close(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
@@ -769,7 +789,7 @@ class TicketControlView(discord.ui.View):
         except discord.HTTPException:
             log.warning("Could not post ticket rating prompt in channel %s", channel.id, exc_info=True)
         await interaction.followup.send("تم إغلاق التذكرة.", ephemeral=True)
-        await log_event(self.bot, interaction.guild, f"🔒 أغلقت التذكرة {channel.mention} بواسطة {interaction.user}.")
+        await send_log(self.bot, interaction.guild, "ticket_close", f"🔒 أغلقت التذكرة {channel.mention} بواسطة {interaction.user}.", fallback=True)
 
     @discord.ui.button(label="إعادة فتح", style=discord.ButtonStyle.success, emoji="🔓", custom_id="ameer:ticket:reopen")
     async def reopen(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
@@ -810,7 +830,7 @@ class TicketControlView(discord.ui.View):
         except discord.HTTPException:
             log.warning("Could not rename reopened ticket channel %s", interaction.channel.id, exc_info=True)
         await interaction.followup.send(f"🔓 أعاد {interaction.user.mention} فتح التذكرة.")
-        await log_event(self.bot, interaction.guild, f"🔓 أعيد فتح {interaction.channel.mention} بواسطة {interaction.user}.")
+        await send_log(self.bot, interaction.guild, "ticket_close", f"🔓 أعيد فتح {interaction.channel.mention} بواسطة {interaction.user}.", fallback=True)
 
     @discord.ui.select(
         custom_id="ameer:ticket:priority",

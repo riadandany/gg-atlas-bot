@@ -93,6 +93,7 @@ EXTENSIONS = (
     "cogs.ai",
     "cogs.voice_greeter",
     "cogs.automation",
+    "cogs.voice_rooms",
     "cogs.site_sync",
     "cogs.command_gate",
     "cogs.onboarding",
@@ -106,6 +107,8 @@ EXTENSIONS = (
     "cogs.emergency",
     "cogs.waiting_room",
     "cogs.voice_speaker",
+    "cogs.templates",
+    "cogs.server_logs",
 )
 
 

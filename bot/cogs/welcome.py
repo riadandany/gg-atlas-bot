@@ -52,6 +52,52 @@ class WelcomeEvents(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
 
+    async def render_text(self, member: discord.Member, key: str, default: str) -> str:
+        guild = member.guild
+        text = str(await self.bot.db.get(guild.id, key) or default)
+        count = str(guild.member_count or 0)
+        for name, value in (
+            ("user", member.mention), ("username", discord.utils.escape_markdown(member.display_name)),
+            ("server", discord.utils.escape_markdown(guild.name)), ("date", f"{discord.utils.utcnow():%Y-%m-%d}"),
+            ("created", f"{member.created_at:%Y-%m-%d}"), ("boosts", str(guild.premium_subscription_count or 0)),
+            ("count", count), ("member_count", count),
+        ):
+            text = text.replace("{" + name + "}", value)
+        return text
+
+    async def send_dm(self, member: discord.Member) -> bool:
+        guild = member.guild
+        settings = await self.bot.db.settings(guild.id)
+        if not settings.get("dm_welcome"):
+            return False
+        embed = make_embed(f"👋 أهلاً بك في {guild.name}"[:256],
+                           (await self.render_text(member, "dm_welcome_text", "سعداء بانضمامك إلى {server}!"))[:4000], SUCCESS)
+        extra = {"embed": embed}
+        if settings.get("dm_welcome_image"):
+            file = await make_welcome_image(member, settings)
+            if file:
+                embed.set_image(url="attachment://atlas-welcome.png")
+                extra["file"] = file
+        link = str(settings.get("dm_welcome_link") or "").strip()
+        if link.startswith("https://") and len(link) <= 512:
+            view = discord.ui.View()
+            view.add_item(discord.ui.Button(label=str(settings.get("dm_welcome_button") or "افتح الرابط")[:80], url=link))
+            extra["view"] = view
+        try:
+            await member.send(**extra)
+            return True
+        except discord.HTTPException:
+            return False  # closed DMs are normal
+
+    @commands.command(name="welcome_test", aliases=["تجربة_الترحيب"])
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
+    async def welcome_test(self, ctx: commands.Context) -> None:
+        sent = await self.send_dm(ctx.author)
+        file = await make_welcome_image(ctx.author, await self.bot.db.settings(ctx.guild.id))
+        note = "وصلتك رسالة الخاص." if sent else "لم تُرسل رسالة الخاص (الخيار مطفأ أو الخاص مغلق)."
+        await ctx.reply(note, **({"file": file} if file else {}))
+
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member) -> None:
         if member.bot:
@@ -66,21 +112,12 @@ class WelcomeEvents(commands.Cog):
                 except (discord.Forbidden, discord.HTTPException):
                     await log_event(self.bot, guild, f"⚠️ تعذر إعطاء الرتبة التلقائية {role.mention} لـ {member.mention}.")
 
+        await self.send_dm(member)
+
         channel_id = await self.bot.db.get(guild.id, "welcome_channel")
         channel = guild.get_channel(int(channel_id)) if channel_id else None
         if isinstance(channel, discord.TextChannel):
-            template = str(await self.bot.db.get(guild.id, "welcome_text") or "أهلاً {user} في {server}!")
-            count = str(guild.member_count or 0)
-            content = (
-                template.replace("{user}", member.mention)
-                .replace("{username}", discord.utils.escape_markdown(member.display_name))
-                .replace("{server}", discord.utils.escape_markdown(guild.name))
-                .replace("{date}", f"{discord.utils.utcnow():%Y-%m-%d}")
-                .replace("{created}", f"{member.created_at:%Y-%m-%d}")
-                .replace("{boosts}", str(guild.premium_subscription_count or 0))
-                .replace("{count}", count)
-                .replace("{member_count}", count)
-            )
+            content = await self.render_text(member, "welcome_text", "أهلاً {user} في {server}!")
             try:
                 file = await make_welcome_image(member, await self.bot.db.settings(guild.id)) if await self.bot.db.get(guild.id, "welcome_image") else None
                 if file:

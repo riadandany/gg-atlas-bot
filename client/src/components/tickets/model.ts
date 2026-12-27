@@ -1,6 +1,6 @@
 export type Link = { label: string; url: string; emoji: string };
 export type Block = { type: "text"; text: string } | { type: "separator" } | { type: "image"; url: string } | { type: "links"; links: Link[] };
-export type TicketOption = { id: string; name: string; emoji: string; desc: string; color: string; welcome: string; roles: string[]; category: string | null; closed_category: string | null };
+export type TicketOption = { id: string; name: string; emoji: string; desc: string; color: string; welcome: string; questions?: string; roles: string[]; category: string | null; closed_category: string | null };
 export type Panel = {
   id: string; name: string; kind: "embed" | "blocks"; content: string; color: string; title: string; description: string; author: string; footer: string;
   image: string; thumbnail: string; container: boolean; blocks: Block[]; links: Link[]; style: "buttons" | "menu"; placeholder: string;

@@ -3,11 +3,14 @@ from __future__ import annotations
 import os
 import shutil
 from pathlib import Path
+import logging
 from urllib.parse import urlparse
 
 import discord
 from discord import app_commands
-from discord.ext import commands
+from discord.ext import commands, tasks
+
+from tts_rules import stations
 
 from .common import send_error
 
@@ -21,11 +24,53 @@ def ffmpeg_path() -> str | None:
     return shutil.which("ffmpeg")
 
 
+log = logging.getLogger("ameer.music")
+
+
 class Music(commands.GroupCog, group_name="music", group_description="أوامر تشغيل الصوت وإدارته"):
     """Basic direct-stream player; it intentionally does not scrape streaming platforms."""
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
+        self.keep_radio.start()
+
+    async def cog_unload(self) -> None:
+        self.keep_radio.cancel()
+
+    @tasks.loop(seconds=60)
+    async def keep_radio(self) -> None:
+        """24/7 radio: rejoins and restarts the first station when idle."""
+        for guild in self.bot.guilds:
+            try:
+                if not await self.bot.db.get(guild.id, "radio_247"):
+                    continue
+                channel = guild.get_channel(await self.bot.db.get(guild.id, "radio_channel") or 0)
+                found = stations(await self.bot.db.get(guild.id, "radio_stations"))
+                voice = guild.voice_client
+                if not channel or not found or (voice and (voice.channel != channel or voice.is_playing() or voice.is_paused())):
+                    continue
+                if not voice or not voice.is_connected():
+                    voice = await channel.connect(self_deaf=True)
+                voice.play(self._stream(next(iter(found.values()))))
+            except Exception:
+                log.warning("Radio 24/7 failed in guild %s", guild.id, exc_info=True)
+
+    @keep_radio.before_loop
+    async def before_radio(self) -> None:
+        await self.bot.wait_until_ready()
+
+    def _stream(self, url: str) -> discord.FFmpegPCMAudio:
+        return discord.FFmpegPCMAudio(
+            url, executable=ffmpeg_path(), options="-vn",
+            before_options="-protocol_whitelist http,https,tcp,tls,crypto -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5")
+
+    @app_commands.command(name="radio", description="تشغيل محطة من محطات السيرفر")
+    @app_commands.guild_only()
+    async def radio(self, interaction: discord.Interaction, station: str | None = None) -> None:
+        found = stations(await self.bot.db.get(interaction.guild.id, "radio_stations"))
+        if station not in found:
+            return await send_error(interaction, "المحطات: " + (" • ".join(found) or "أضفها من لوحة التحكم."))
+        await self.play.callback(self, interaction, found[station])
 
     async def _voice_check(self, interaction: discord.Interaction) -> discord.VoiceChannel | discord.StageChannel | None:
         if not isinstance(interaction.user, discord.Member) or not interaction.user.voice:

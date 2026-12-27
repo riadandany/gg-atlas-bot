@@ -34,6 +34,8 @@ MUTED = (168, 160, 140)
 WIDTH, HEIGHT = 1000, 360
 SS = 4  # supersampling factor for smooth curves
 
+from card_rules import clean_card
+
 
 def _has_arabic(text: str) -> bool:
     return any(
@@ -166,36 +168,47 @@ def render_welcome_card(name: str, guild_name: str, count: int, avatar_bytes: by
             image = picture.crop((left_edge, top, left_edge + WIDTH, top + HEIGHT))
         except OSError:
             pass
-    center, size = (190, 180), 172
-    if spot:
-        center = (WIDTH * spot["x"] // 100, HEIGHT * spot["y"] // 100)
-        size = HEIGHT * spot["size"] // 100
-    outer, inner = size // 2 + 18, size // 2 + 10
-    _ring(image, (center[0] - outer, center[1] - outer, center[0] + outer, center[1] + outer), 2, (*GOLD, 110))
-    _ring(image, (center[0] - inner, center[1] - inner, center[0] + inner, center[1] + inner), 5, (*GOLD_BRIGHT, 235))
+    card = clean_card(spot)
+    style, s = card["style"], card["ts"] / 100
+    accent = tuple(bytes.fromhex(card["color"][1:])) if card["color"] else GOLD_BRIGHT
+    center = (WIDTH * card["x"] // 100, HEIGHT * card["y"] // 100)
+    size = HEIGHT * card["size"] // 100
+    rings = {"neon": ((30, 2, 60), (20, 6, 120), (10, 5, 255)), "minimal": ((6, 3, 255),)}.get(style, ((18, 2, 110), (10, 5, 235)))
+    for gap, width, alpha in rings:
+        r = size // 2 + gap
+        _ring(image, (center[0] - r, center[1] - r, center[0] + r, center[1] + r), width, (*accent, alpha))
     _avatar(image, center, size, avatar_bytes)
-    if spot and not spot.get("text", True):
+    if not card["text"]:
         return _encode(image)
+
+    draw = ImageDraw.Draw(image)
+    name_text, guild_text = clip(name or "عضو جديد", 22), clip(guild_name, 34)
+    badge_text = f"عضو رقم {count:,}"
+    small, big, mid, tag = font(round(27 * s), True), font(round(60 * s), True), font(round(27 * s)), font(round(23 * s), True)
+    block = max(text_width(draw, name_text, big), text_width(draw, guild_text, mid), round(260 * s))
+    x, top = WIDTH * card["tx"] // 100, HEIGHT * card["ty"] // 100
+
+    def place(width):
+        return x - width // 2 if style == "center" else x
 
     # Translucent shapes go on their own layer: Pillow would overwrite alpha on an RGBA canvas.
     overlay = _overlay()
     od = ImageDraw.Draw(overlay)
-    _frame(od)
-    left = 360
-    od.line((left, 270, WIDTH - 70, 270), fill=(*GOLD, 90), width=2)
-    badge_text = f"عضو رقم {count:,}"
-    badge_font = font(23, True)
-    badge_width = text_width(od, badge_text, badge_font) + 44
-    od.rounded_rectangle((left, 292, left + badge_width, 340), radius=24, fill=(*GOLD, 58), outline=(*GOLD, 180), width=2)
+    if style in ("classic", "neon"):
+        _frame(od)
+    if style == "glass":
+        od.rounded_rectangle((place(block) - 24, top - 14, place(block) + block + 24, top + round(256 * s)), radius=30,
+                             fill=(0, 0, 0, 120), outline=(*accent, 110), width=2)
+    badge_width = text_width(od, badge_text, tag) + 44
+    left = place(badge_width)
+    od.rounded_rectangle((left, top + round(196 * s), left + badge_width, top + round(244 * s)), radius=24,
+                         fill=(*accent, 58), outline=(*accent, 180), width=2)
     image.alpha_composite(overlay)
 
     draw = ImageDraw.Draw(image)
-    draw_text(draw, (left, 122), "أهلاً بك في", font(27, True), (*GOLD_BRIGHT, 255))
-    draw_text(draw, (left, 196), clip(name or "عضو جديد", 22), font(60, True), (*IVORY, 255))
-    draw_text(draw, (left, 244), clip(guild_name, 34), font(27), (*CHAMPAGNE, 255))
-    draw_text(draw, (left + 22, 323), badge_text, badge_font, (*GOLD_BRIGHT, 255))
-    for sx, sy, ss in ((905, 74, 14), (948, 120, 8), (860, 38, 6)):
-        _sparkle(draw, sx, sy, ss, (*GOLD_BRIGHT, 255))
+    for text, face, y, color in (("أهلاً بك في", small, 26, accent), (name_text, big, 100, IVORY), (guild_text, mid, 148, CHAMPAGNE)):
+        draw_text(draw, (place(text_width(draw, text, face)), top + round(y * s)), text, face, (*color, 255))
+    draw_text(draw, (left + 22, top + round(227 * s)), badge_text, tag, (*accent, 255))
     return _encode(image)
 
 

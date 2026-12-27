@@ -9,6 +9,7 @@ import "@/styles/publicPages.css";
 const Home = lazy(() => import("@/pages/Home"));
 const Features = lazy(() => import("@/pages/Features"));
 const Subscriptions = lazy(() => import("@/pages/Subscriptions"));
+const Templates = lazy(() => import("@/pages/Templates"));
 const Team = lazy(() => import("@/pages/Team"));
 const TeamProfile = lazy(() => import("@/pages/Team").then((module) => ({ default: module.TeamProfile })));
 const AtlasAdmin = lazy(() => import("@/pages/AtlasAdmin"));
@@ -26,6 +27,7 @@ export default function App() {
       <Route path="/">{() => isAuthReturn() ? <AuthCallback/> : <Home/>}</Route>
       <Route path="/features" component={Features} />
       <Route path="/subscriptions" component={Subscriptions} />
+      <Route path="/templates" component={Templates} />
       <Route path="/team" component={Team} />
       <Route path="/u/:slug" component={TeamProfile} />
       <Route path="/admin/:tab?" component={AtlasAdmin} />

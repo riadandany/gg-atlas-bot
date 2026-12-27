@@ -4,6 +4,7 @@ import asyncio
 import importlib.util
 import logging
 import os
+import tempfile
 import shutil
 import time
 from pathlib import Path
@@ -88,9 +89,9 @@ class VoiceGreeter(commands.Cog):
         if now - self._last_greet.get(key, float("-inf")) < COOLDOWN_SECONDS:
             return
         self._last_greet[key] = now
-        self._schedule(self._greet(after.channel))
+        self._schedule(self._greet(after.channel, member))
 
-    async def _greet(self, channel: discord.VoiceChannel | discord.StageChannel) -> None:
+    async def _greet(self, channel: discord.VoiceChannel | discord.StageChannel, member: discord.Member) -> None:
         guild = channel.guild
         async with self._lock(guild.id):
             voice = guild.voice_client
@@ -132,8 +133,24 @@ class VoiceGreeter(commands.Cog):
                     str(GREETING_FILE), executable=ffmpeg,
                     before_options="-nostdin", options="-vn",
                 )
-                voice.play(source, after=_after)
-                await asyncio.wait_for(done, timeout=PLAY_TIMEOUT)
+                text = await self.bot.db.get(guild.id, "voice_greet_text")
+                speaker = self.bot.get_cog("VoiceSpeaker")
+                temp = None
+                if text and speaker:
+                    try:
+                        parts = await speaker.synthesize(guild.id, str(text).replace("{user}", member.display_name)[:200])
+                        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as handle:
+                            handle.write(parts[0])
+                        temp = handle.name
+                        source = discord.FFmpegPCMAudio(temp, executable=ffmpeg, options="-vn")
+                    except Exception:
+                        log.warning("Spoken greeting failed; using the audio file", exc_info=True)
+                try:
+                    voice.play(source, after=_after)
+                    await asyncio.wait_for(done, timeout=PLAY_TIMEOUT)
+                finally:
+                    if temp:
+                        os.unlink(temp)
                 log.info("Voice greeting played: guild=%s channel=%s", guild.id, channel.id)
             except asyncio.TimeoutError:
                 if voice is not None and voice.is_playing():
