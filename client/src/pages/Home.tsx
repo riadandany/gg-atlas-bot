@@ -1,12 +1,13 @@
-import { clearDiscordToken, clearRelinkGuard, withDiscordToken } from "@/lib/discordToken";
+import { clearDiscordToken, clearRelinkGuard, discordPrompt, needDiscordConsent, withDiscordToken } from "@/lib/discordToken";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
-import { createClient, type Session, type User } from "@supabase/supabase-js";
-import { atlasAccountRequest, type DiscordSession } from "@/lib/atlasAuth";
+import type { User } from "@supabase/supabase-js";
+import { atlasAccountRequest, getAtlasAuthClient, type DiscordSession } from "@/lib/atlasAuth";
 import { ArrowDown, ArrowUpLeft, Bot, ChevronDown, ChevronLeft, Command, Gauge, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, Moon, ShieldCheck, Sparkles, Sun, UserRound } from "lucide-react";
 import { themeConfig } from "@/config/themeConfig";
 import type { CloudController } from "@/lib/kin/cloud";
 import type { CursorController } from "@/lib/kin/cursor";
+import HomeHub from "@/components/HomeHub";
 import AtlasPublicPlanTeaser from "@/components/AtlasPublicPlanTeaser";
 import AtlasOrbitShowcase from "@/components/AtlasOrbitShowcase";
 import { ShineBorder } from "@/components/magicui/shine-border";
@@ -113,7 +114,7 @@ export default function Home() {
 
   useEffect(() => {
     const stored = localStorage.getItem("atlas-theme");
-    const preferred = stored === "dark" || stored === "light" ? stored : "light";
+    const preferred = stored === "dark" || stored === "light" ? stored : "dark";
     setTheme(preferred);
     document.documentElement.dataset.atlasTheme = preferred;
     try {
@@ -151,10 +152,12 @@ export default function Home() {
         if (!config?.url || !config?.anonKey) throw new Error("إعدادات Supabase ناقصة");
         callbackUrl = `${String(config.url).replace(/\/$/, "")}/auth/v1/callback`;
         if (callbackError) {
+          needDiscordConsent(true);
           history.replaceState(null, "", `${url.pathname}${url.hash.startsWith("#") && !hashParams.has("error") ? url.hash : ""}`);
           if (live) setNotice({ kind: "error", text: authMessage(callbackError, callbackUrl) });
         }
-        const client = createClient(config.url, config.anonKey, { auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+        // One shared client: two clients rotating the same refresh token end the session.
+        const client = await getAtlasAuthClient();
         if (!live) return;
         setSupabase(client);
         setSupabaseUrl(String(config.url));
@@ -169,6 +172,7 @@ export default function Home() {
           if (error) throw error;
           // Store the Discord token before leaving this page.
           withDiscordToken(exchanged.session as DiscordSession | null);
+          if (exchanged.session?.provider_token) needDiscordConsent(false);
           history.replaceState(null, "", `${url.pathname}${url.hash}`);
           if (nextPath !== "/") {
             location.replace(nextPath);
@@ -230,7 +234,7 @@ export default function Home() {
     const callbackUrl = `${supabaseUrl.replace(/\/$/, "")}/auth/v1/callback`;
     try {
       const target = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
-      const { error } = await supabase.auth.signInWithOAuth({ provider: "discord", options: { scopes: "identify guilds", queryParams: { prompt: "none" }, redirectTo: `${location.origin}/?next=${encodeURIComponent(target)}` } });
+      const { error } = await supabase.auth.signInWithOAuth({ provider: "discord", options: { scopes: "identify guilds", queryParams: { prompt: discordPrompt() }, redirectTo: `${location.origin}/?next=${encodeURIComponent(target)}` } });
       if (error) setNotice({ kind: "error", text: authMessage(error, callbackUrl) });
     } catch (error) {
       setNotice({ kind: "error", text: authMessage(error, callbackUrl) });
@@ -254,7 +258,7 @@ export default function Home() {
     <header className="atlas-header" data-header>
       <Link href="#top" className="atlas-brand" aria-label="ATLAS — الصفحة الرئيسية"><img src="/media/atlas/atlas-orbit.webp" alt="" /><span>ATLAS</span><small>BOT</small></Link>
       <nav className={menuOpen ? "atlas-nav is-open" : "atlas-nav"} aria-label="التنقل الرئيسي">
-        <Link href="/features" onClick={() => setMenuOpen(false)}>المزايا</Link><Link href="#community" onClick={() => setMenuOpen(false)}>المجتمع</Link><Link href="/subscriptions" onClick={() => setMenuOpen(false)}>الاشتراكات</Link><Link href="#invite" onClick={() => setMenuOpen(false)}>ابدأ الآن</Link>
+        <Link href="/features" onClick={() => setMenuOpen(false)}>المزايا</Link><Link href="#community" onClick={() => setMenuOpen(false)}>المجتمع</Link><Link href="/subscriptions" onClick={() => setMenuOpen(false)}>الاشتراكات</Link><Link href="/team" onClick={() => setMenuOpen(false)}>الفريق</Link><Link href="#invite" onClick={() => setMenuOpen(false)}>ابدأ الآن</Link>
       </nav>
       <div className="atlas-header-actions">
         <button className="atlas-theme-toggle" type="button" onClick={toggleTheme} aria-label={theme === "light" ? "تفعيل الوضع الليلي" : "تفعيل الوضع النهاري"} aria-pressed={theme === "dark"} title={theme === "light" ? "الوضع الليلي" : "الوضع النهاري"}>{theme === "light" ? <Moon size={17} /> : <Sun size={17} />}</button>
@@ -291,6 +295,7 @@ export default function Home() {
         <div className="atlas-scroll-cue">اسحب للاستكشاف <ArrowDown size={15} /></div>
         <span className="atlas-index">0{i + 1}<i> / 04</i></span>
       </section>)}
+      <HomeHub />
       <section className="atlas-feature-band" id="features-band"><div><img className="atlas-banner-asset" src="/media/atlas/atlas-banner-ar.gif" alt="ATLAS Bot — الشعار والهوية العربية" loading="lazy" decoding="async"/><span>01 — مجتمع ديسكورد</span><h2>بوابة أوضح لإدارة مجتمعك.</h2><p>راجع خطط ATLAS واستحقاقاتها، وتعرّف على صلاحيات الوصول قبل فتح لوحة السيرفر. الإعداد الظاهر هنا لا يثبت وحده تنفيذ البوت للميزة.</p></div><div className="atlas-feature-icons"><div><ShineBorder /><Bot /><b>مصمم لـ Discord</b><small>إضافة مباشرة للسيرفر</small></div><div><ShineBorder /><Gauge /><b>صلاحيات مؤكدة</b><small>المالك أو Administrator</small></div><div><ShineBorder /><Command /><b>خطط واستحقاقات</b><small>وفق بيانات الخطط الحالية</small></div></div></section>
       <AtlasOrbitShowcase inviteUrl={botInvite} />
       <section className="atlas-video-section" aria-labelledby="atlas-video-title"><div><p className="atlas-kicker">داخل عالم ATLAS</p><h2 id="atlas-video-title">أدواتٌ عملية، ومجتمعٌ أكثر تنظيماً.</h2><p>شاهد لمحة عن الإشراف والتفاعل والحماية التي يقدمها ATLAS لمجتمعك.</p></div><video controls playsInline preload="metadata" poster="/media/atlas/atlas-ad-poster.jpg" aria-label="فيديو تعريفي عن ATLAS"><source src="/media/atlas/atlas-ad.mp4" type="video/mp4"/>متصفحك لا يدعم تشغيل الفيديو.</video></section>

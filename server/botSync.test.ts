@@ -92,10 +92,8 @@ it("saves ticket panels only for a bot that understands them, and keeps every se
     expect((await save({ ticket_panels: [panel, panel] })).status).toBe(400);
     expect((await save({ emoji_map: { ticket: "not an emoji" } })).status).toBe(400);
     expect((await save({ ticket_panels: [panel], ticket_publish: [{ panel: "p1", channel }] })).status).toBe(200);
-    expect((await save({ ticket_publish: [{ panel: "p2", channel }] })).status).toBe(400);
-    expect(row.pending.ticket_publish.map((x: any) => x.panel)).toEqual(["p1"]);
-    expect((await save({ ticket_publish: [{ panel: "p1", channel }] })).status).toBe(200);
-    expect(row.pending.ticket_publish.map((x: any) => x.panel)).toEqual(["p1", "p1"]);
+    expect((await save({ ticket_publish: [{ panel: "p2", channel }] })).status).toBe(200);
+    expect(row.pending.ticket_publish.map((x: any) => x.panel)).toEqual(["p1", "p2"]);
     expect(row.pending.ticket_panels).toHaveLength(1);
   } finally { server.close(); }
 });

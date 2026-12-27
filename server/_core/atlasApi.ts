@@ -1,11 +1,12 @@
 import { discordFetch } from "./discordCache.js";
 import { registerBotAdmin, registerBotSync } from "./atlasBotSync.js";
+import { registerAtlasMedia } from "./atlasMedia.js";
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response, NextFunction } from "express";
 import { parse as parseCookie } from "cookie";
 
 const COOKIE = "atlas_admin";
-const MAX_AGE = 60 * 60 * 3;
+const MAX_AGE = 60 * 60 * 24 * 30;
 const permissions = [
   "settings:read",
   "settings:write",
@@ -774,6 +775,9 @@ export function registerAtlasApi(app: Express) {
     return next();
   });
 
+  // After the admin same-origin guard above, so admin writes stay protected.
+  registerAtlasMedia(app, { db, auth, allow, sameOrigin, base, service });
+
   app.post("/api/atlas/admin/login", async (req, res) => {
     const ip = req.ip || "unknown";
     const now = Date.now();
@@ -843,7 +847,10 @@ export function registerAtlasApi(app: Express) {
 
   app.get("/api/atlas/admin/me", auth, async (req, res) => {
     const admin = (req as Request & { admin?: Admin }).admin!;
-    return res.json({ admin: { ...admin, mustChangePassword: admin.must_change_password } });
+    // Sliding session: every visit renews the cookie, so a trusted device stays signed in.
+    res.cookie(COOKIE, token(admin), secureCookie(req));
+    const { password_hash: _hidden, ...safe } = admin;
+    return res.json({ admin: { ...safe, mustChangePassword: admin.must_change_password } });
   });
 
   app.post("/api/atlas/admin/password", auth, async (req, res) => {
@@ -894,9 +901,15 @@ export function registerAtlasApi(app: Express) {
   app.get("/api/atlas/admin/subscription-codes", auth, allow("subscriptions:write"), async (_req, res) => {
     try {
       const rows = await db(`atlas_subscription_codes?select=${codeListFields}&order=created_at.desc`);
-      return res.json((rows || []).map((row: any) => {
+      res.set("Cache-Control", "no-store");
+      const now = Date.now();
+      // Expired and fully used codes disappear from the list (the database rows are kept).
+      const usable = (rows || []).filter((row: any) => !(Number(row.redeemed_count) >= Number(row.max_uses)) && !(Date.parse(row.valid_until) <= now));
+      return res.json(usable.map((row: any) => {
         const { code_ciphertext, ...safeRow } = row;
-        return { ...safeRow, can_copy_code: typeof code_ciphertext === "string" && code_ciphertext.length > 0 };
+        let code: string | undefined;
+        if (code_ciphertext) { try { code = decryptRecoverableCode(code_ciphertext); } catch { /* encrypted with an older server key */ } }
+        return { ...safeRow, can_copy_code: typeof code_ciphertext === "string" && code_ciphertext.length > 0, ...(code ? { code } : {}) };
       }));
     }
     catch { return res.status(503).json({ error: "Unable to load subscription codes" }); }

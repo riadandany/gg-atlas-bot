@@ -1,0 +1,19 @@
+/* Frosted glass shared by the public pages, the home page and the dashboard. */
+.gd{position:fixed;z-index:30;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;translate:-50% 0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:min(520px,calc(100vw - 20px));padding:6px;border-radius:99px;border:1px solid rgba(255,255,255,.24);background:linear-gradient(160deg,rgba(255,255,255,.17),rgba(255,255,255,.05) 45%,rgba(255,255,255,.11)),rgba(34,34,38,.52);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 1px 1px rgba(255,255,255,.35),inset 0 -1px 1px rgba(255,255,255,.12),0 14px 40px rgba(0,0,0,.45)}
+.gd a{display:grid;justify-items:center;gap:2px;padding:8px 2px;border-radius:99px;border:1px solid transparent;color:#eceae6;font:600 11px Cairo,sans-serif;text-decoration:none;white-space:nowrap;transition:background .25s,transform .15s}
+.gd a:active{transform:scale(.93)}
+.gd a.on{background:rgba(255,255,255,.17);border-color:rgba(255,255,255,.28);color:#f0cf85;box-shadow:inset 0 1px 1px rgba(255,255,255,.35)}
+@media(min-width:901px){.gd{display:none}}
+body:has(.gd){padding-bottom:0}
+@media(max-width:900px){.atlas-public-page,.atlas-dashboard,.atlas-footer{padding-bottom:110px!important}}
+
+/* Graphite glass instead of the flat navy. */
+html[data-atlas-theme="dark"]{--atlas-navy:#141416;--atlas-blue:#2b2b31;--atlas-cobalt:#8a6f37;--atlas-cyan:#eac97c;--atlas-ice:#f7f5f0;--atlas-muted:#cbc7be;--atlas-glass:rgba(38,38,43,.5);--atlas-line:rgba(255,255,255,.16)}
+html[data-atlas-theme="dark"] :is(.atlas-header,.dashboard-topbar,.public-topbar){border:1px solid rgba(255,255,255,.18);border-radius:99px;background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.04)),rgba(30,30,34,.5);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 14px 40px rgba(0,0,0,.35)}
+html[data-atlas-theme="dark"] .public-topbar{position:sticky;top:10px;z-index:20;margin-top:10px;padding:0 18px;height:66px}
+html[data-atlas-theme="dark"] .atlas-public-page{--pub-bg:#141416;--pub-card:rgba(255,255,255,.07);--pub-ink:#f5f3ee;--pub-muted:#c2beb4;--pub-gold:#e3bd6c;--pub-line:rgba(255,255,255,.14);background:radial-gradient(ellipse at 90% 0%,rgba(216,181,102,.17),transparent 40%),radial-gradient(ellipse at 0% 55%,rgba(150,155,190,.13),transparent 45%),#141416;overflow:clip}
+html[data-atlas-theme="dark"] .atlas-dashboard{background:radial-gradient(ellipse at 90% 0%,rgba(216,181,102,.14),transparent 40%),radial-gradient(ellipse at 0% 60%,rgba(150,155,190,.11),transparent 45%),#141416}
+html[data-atlas-theme="dark"] :is(.guild-card,.guild-overview-item,.ax-card,.guild-filters,.poster-status-card){border:1px solid rgba(255,255,255,.14)!important;background:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.035))!important;backdrop-filter:blur(18px) saturate(150%);box-shadow:inset 0 1px rgba(255,255,255,.18),0 16px 40px rgba(0,0,0,.3)}
+html[data-atlas-theme="dark"] .ax-bottom{background:rgba(34,34,38,.6)!important;backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 14px 40px rgba(0,0,0,.45)}
+/* Phones use the bottom bar, so the top bar keeps only the brand. */
+@media(max-width:900px){.public-topbar nav{display:none!important}.public-topbar{justify-content:center!important;height:62px!important}}

@@ -8,11 +8,11 @@ import "@/styles/tickets.css";
 import "@/styles/customize.css";
 
 export const THEMES = [
-  { id: "orbit", name: "ATLAS · الأساسي", desc: "مدارات ذهبية في سماء الليل", color: "#c9a84c" },
-  { id: "castle", name: "القلعة", desc: "بنفسجي وقمر فوق قلعة", color: "#8e5bd6" },
-  { id: "city", name: "المدينة", desc: "أبراج مضيئة وأزرق ليلي", color: "#2f9fc4" },
-  { id: "emerald", name: "الزمرد", desc: "جبال خضراء هادئة", color: "#2fae78" },
-  { id: "desert", name: "البادية", desc: "كثبان وغروب دافئ", color: "#d9783f" },
+  { id: "orbit", name: "ATLAS · الذهبي", desc: "حارس ATLAS فوق المدار", color: "#c9a84c" },
+  { id: "castle", name: "الأفق البنفسجي", desc: "شروق من الفضاء", color: "#8e5bd6" },
+  { id: "city", name: "المدينة", desc: "أضواء ليلية وأبراج", color: "#2f9fc4" },
+  { id: "emerald", name: "الزمرد", desc: "ساحل أخضر هادئ", color: "#2fae78" },
+  { id: "desert", name: "الغروب", desc: "ألوان دافئة على الساحل", color: "#d9783f" },
 ];
 const art = (id: string, kind: "banner" | "avatar") => `/themes/${id}-${kind}.jpg`;
 

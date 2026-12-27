@@ -14,15 +14,6 @@ describe("Discord token persistence", () => {
     withDiscordToken(session("abc"), 1000);
     expect(withDiscordToken(session(), 2000)?.provider_token).toBe("abc");
   });
-  it("stores the provider token only for the current tab", () => {
-    const persistent = memory();
-    const transient = memory();
-    vi.stubGlobal("localStorage", persistent);
-    vi.stubGlobal("sessionStorage", transient);
-    withDiscordToken(session("abc"), 1000);
-    expect(persistent.getItem("atlas-discord-token:v1")).toBeNull();
-    expect(transient.getItem("atlas-discord-token:v1")).toContain("abc");
-  });
   it("never hands the token to another account, an expired session or after logout", () => {
     withDiscordToken(session("abc"), 1000);
     expect(withDiscordToken(session(undefined, "u2"), 2000)?.provider_token).toBeUndefined();

@@ -206,17 +206,6 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
       if (("giveaway_start" in wanted || "send_message" in wanted) && (Date.now() - Date.parse(row.seen_at) > 90_000 || (row.current?.schema || 0) < 2)) return fail(res, 409, "البوت غير متصل أو يحتاج تحديثاً، لم يُرسل شيء");
       const clean = cleanSettings(wanted, typed(0, 5), ids(row.roles), { voice: typed(2), categories: typed(4) });
       if (!clean) return fail(res, 400, "قيمة غير صالحة");
-      if (Array.isArray(clean.ticket_publish)) {
-        const configuredPanels = Array.isArray(clean.ticket_panels)
-          ? clean.ticket_panels
-          : waiting && Array.isArray(row.pending?.ticket_panels)
-            ? row.pending.ticket_panels
-            : Array.isArray(row.current?.ticket_panels) ? row.current.ticket_panels : [];
-        const panelIds = new Set(configuredPanels.map((panel: any) => panel?.id));
-        if (clean.ticket_publish.some((item: any) => !panelIds.has(item.panel))) {
-          return fail(res, 400, "لوحة التذاكر المحددة غير موجودة أو لم تُحفظ؛ احفظ اللوحة أولاً");
-        }
-      }
       const pending: Record<string, unknown> = { ...(waiting ? row.pending : {}), ...clean };
       // Two sends before the bot's next sync must both happen.
       if (clean.ticket_publish) pending.ticket_publish = [...((waiting && row.pending?.ticket_publish) || []), ...(clean.ticket_publish as unknown[])].slice(-10);

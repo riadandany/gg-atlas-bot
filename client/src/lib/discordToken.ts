@@ -14,9 +14,7 @@ type Saved = { userId: string; token: string; savedAt: number };
 
 function read(): Saved | null {
   try {
-    // Remove the legacy persistent copy; the short-lived provider token is tab-scoped.
-    try { localStorage.removeItem(TOKEN_KEY); } catch { /* storage is optional */ }
-    return JSON.parse(sessionStorage.getItem(TOKEN_KEY) || "null") as Saved | null;
+    return JSON.parse(localStorage.getItem(TOKEN_KEY) || "null") as Saved | null;
   } catch {
     return null;
   }
@@ -29,7 +27,7 @@ export function withDiscordToken<T extends TokenSession>(session: T | null, now 
   if (session.provider_token) {
     // Same token as before: keep its original age.
     if (saved?.token !== session.provider_token || saved.userId !== session.user.id) {
-      try { sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ userId: session.user.id, token: session.provider_token, savedAt: now } satisfies Saved)); } catch { /* storage is optional */ }
+      try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ userId: session.user.id, token: session.provider_token, savedAt: now } satisfies Saved)); } catch { /* storage is optional */ }
     }
     return session;
   }
@@ -38,8 +36,7 @@ export function withDiscordToken<T extends TokenSession>(session: T | null, now 
 }
 
 export function clearDiscordToken() {
-  try { sessionStorage.removeItem(TOKEN_KEY); } catch { /* storage is optional */ }
-  try { localStorage.removeItem(TOKEN_KEY); } catch { /* remove a legacy persistent copy */ }
+  try { localStorage.removeItem(TOKEN_KEY); } catch { /* storage is optional */ }
 }
 
 export function clearRelinkGuard() {
@@ -56,4 +53,18 @@ export function claimSilentRelink(now = Date.now()) {
   } catch {
     return false;
   }
+}
+
+const CONSENT_KEY = "atlas-discord-consent";
+
+/** After a failed silent login, ask Discord for its consent screen instead of looping on "none". */
+export function discordPrompt(): "none" | "consent" {
+  try { return localStorage.getItem(CONSENT_KEY) ? "consent" : "none"; } catch { return "consent"; }
+}
+
+export function needDiscordConsent(needed: boolean) {
+  try {
+    if (needed) localStorage.setItem(CONSENT_KEY, "1");
+    else localStorage.removeItem(CONSENT_KEY);
+  } catch { /* storage is optional */ }
 }

@@ -1,5 +1,5 @@
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
-import { claimSilentRelink, clearDiscordToken } from "./discordToken";
+import { claimSilentRelink, clearDiscordToken, discordPrompt, needDiscordConsent } from "./discordToken";
 
 export type DiscordSession = Session & { provider_token?: string | null };
 export type GuildSummary = {
@@ -17,9 +17,9 @@ export function applySavedAtlasTheme() {
   if (typeof document === "undefined") return;
   try {
     const theme = localStorage.getItem("atlas-theme");
-    document.documentElement.dataset.atlasTheme = theme === "dark" ? "dark" : "light";
+    document.documentElement.dataset.atlasTheme = theme === "light" ? "light" : "dark";
   } catch {
-    document.documentElement.dataset.atlasTheme = "light";
+    document.documentElement.dataset.atlasTheme = "dark";
   }
 }
 
@@ -60,15 +60,15 @@ export async function getAtlasAuthClient() {
   return clientPromise;
 }
 
-export async function beginDiscordLogin(returnTo: string) {
+export async function beginDiscordLogin(returnTo: string, silent = false) {
   const client = await getAtlasAuthClient();
   const target = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/dashboard";
   const { error } = await client.auth.signInWithOAuth({
     provider: "discord",
     options: {
       scopes: "identify guilds",
-      // Already authorised members go straight back without the Discord screen.
-      queryParams: { prompt: "none" },
+      // Already authorised members skip the Discord screen; after a failure we show it.
+      queryParams: { prompt: silent ? "none" : discordPrompt() },
       redirectTo: `${location.origin}/?next=${encodeURIComponent(target)}`,
     },
   });
@@ -80,9 +80,11 @@ let relinking: Promise<boolean> | null = null;
 /** Renews the Discord permission by itself. Resolves false when the user must act. */
 export function relinkDiscordSilently(): Promise<boolean> {
   if (relinking) return relinking;
-  if (typeof window === "undefined" || !claimSilentRelink()) return Promise.resolve(false);
+  if (typeof window === "undefined" || discordPrompt() === "consent") return Promise.resolve(false);
+  // A second expiry inside the cooldown means silent renewal is not working.
+  if (!claimSilentRelink()) { needDiscordConsent(true); return Promise.resolve(false); }
   clearDiscordToken();
-  relinking = beginDiscordLogin(`${location.pathname}${location.search}${location.hash}`)
+  relinking = beginDiscordLogin(`${location.pathname}${location.search}${location.hash}`, true)
     .then(() => {
       // Returning with the Back button restores a frozen page: reload it.
       window.addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); }, { once: true });
