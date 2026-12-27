@@ -1,9 +1,9 @@
 import { clearDiscordToken, clearRelinkGuard, withDiscordToken } from "@/lib/discordToken";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { createClient, type User } from "@supabase/supabase-js";
 import { atlasAccountRequest, type DiscordSession } from "@/lib/atlasAuth";
-import { ArrowUpLeft, Bot, ChevronLeft, Command, Gauge, LayoutDashboard, LockKeyhole, MessageCircle, ShieldCheck, Globe2 } from "lucide-react";
+import { ArrowUpLeft, Bot, ChevronDown, ChevronLeft, Command, Gauge, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, ShieldCheck, Globe2, UserRound } from "lucide-react";
 import { themeConfig } from "@/config/themeConfig";
 import type { CloudController } from "@/lib/kin/cloud";
 import type { CursorController } from "@/lib/kin/cursor";
@@ -107,6 +107,8 @@ export default function Home() {
   const [supabaseUrl, setSupabaseUrl] = useState("");
   const [user, setUser] = useState<User | null>(null);
   const [discordSession, setDiscordSession] = useState<DiscordSession | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const stored = localStorage.getItem("atlas-theme");
@@ -185,6 +187,15 @@ export default function Home() {
   }, [discordSession?.access_token, discordSession?.provider_token]);
 
   useEffect(() => {
+    if (!accountOpen) return;
+    const closeOutside = (event: PointerEvent) => { if (!accountRef.current?.contains(event.target as Node)) setAccountOpen(false); };
+    const closeEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setAccountOpen(false); };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeEscape);
+    return () => { document.removeEventListener("pointerdown", closeOutside); document.removeEventListener("keydown", closeEscape); };
+  }, [accountOpen]);
+
+  useEffect(() => {
     document.documentElement.lang = "ar"; document.documentElement.dir = "rtl"; document.title = "ATLAS — عالم أكثر تنظيمًا";
     const stage = document.querySelector<HTMLElement>("[data-stage]");
     const sections = ["os", "memory", "agents"].map((key) => document.querySelector<HTMLElement>(`[data-screen=${key}]`)).filter(Boolean) as HTMLElement[];
@@ -218,11 +229,41 @@ export default function Home() {
     }
   };
 
+  const logout = async () => {
+    if (!supabase) return;
+    try {
+      const { error } = await supabase.auth.signOut();
+      setAccountOpen(false);
+      if (error) setNotice({ kind: "error", text: "تعذر إنهاء الجلسة الآن. أعد المحاولة بعد لحظات." });
+      else { setUser(null); setDiscordSession(null); setNotice({ kind: "success", text: "تم تسجيل الخروج من ATLAS بأمان." }); }
+    } catch {
+      setAccountOpen(false);
+      setNotice({ kind: "error", text: "تعذر الاتصال بخدمة تسجيل الخروج. تحقق من اتصالك وحاول مجدداً." });
+    }
+  };
+
+  const metadata = user?.user_metadata || {};
+  const displayName = String(metadata.global_name || metadata.full_name || metadata.name || user?.email?.split("@")[0] || "عضو Discord");
+  const avatarUrl = String(metadata.avatar_url || metadata.picture || "");
+
   return <>
     <AtlasLayers />
-    <header className="atlas-header atlas-header--minimal" data-header>
+    <header className="atlas-header atlas-header--account" data-header>
       <Link href="#top" className="atlas-brand" aria-label="ATLAS — الصفحة الرئيسية"><img src="/media/atlas/atlas-orbit-hd.webp" alt="" /><span>ATLAS</span><small>BOT</small></Link>
       <a className="atlas-site-url" href="https://gg-atlas-bot.vercel.app/" target="_blank" rel="noreferrer" aria-label="زيارة موقع ATLAS"><Globe2 size={15} /><span>gg-atlas-bot.vercel.app</span></a>
+      <div className="atlas-header-actions">
+        {!user ? <button className="atlas-login" onClick={() => void login()}><MessageCircle size={16} /><span>دخول Discord</span></button> : <div className="atlas-account" ref={accountRef}>
+          <button className="atlas-account-trigger" type="button" aria-haspopup="menu" aria-expanded={accountOpen} aria-label={`قائمة الحساب: ${displayName}`} onClick={() => setAccountOpen((open) => !open)}>
+            <span className="atlas-avatar" aria-hidden="true"><UserRound size={18} />{avatarUrl && <img src={avatarUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} />}</span>
+            <span className="atlas-account-name">{displayName}</span><ChevronDown size={15} />
+          </button>
+          {accountOpen && <div className="atlas-account-menu" role="menu">
+            <div className="atlas-account-summary"><b>{displayName}</b><small>{user.email || "حساب Discord متصل"}</small></div>
+            <Link className="atlas-dashboard-link" role="menuitem" href="/dashboard" onClick={() => setAccountOpen(false)}><LayoutDashboard size={16} /><span>لوحة التحكم</span><ChevronLeft size={15} /></Link>
+            <button className="atlas-account-logout" type="button" role="menuitem" onClick={() => void logout()}><LogOut size={16} />تسجيل الخروج</button>
+          </div>}
+        </div>}
+      </div>
     </header>
     {notice && <div className={`atlas-toast atlas-toast--${notice.kind}`} role="status"><span>{notice.text}</span><button aria-label="إغلاق" onClick={() => setNotice(null)}>×</button></div>}
     <main className="atlas-main" id="top">

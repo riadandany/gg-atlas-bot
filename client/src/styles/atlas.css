@@ -157,3 +157,29 @@ html[data-atlas-theme="dark"] .atlas-site-url svg{color:#e0bd70}
 .atlas-header--minimal .atlas-site-url{min-height:40px;padding-inline:18px;font-size:12px}
 @media(max-width:800px){.atlas-header--minimal{top:12px;inset-inline:12px;height:58px;gap:13px;padding-inline:12px}.atlas-header--minimal .atlas-brand img{width:31px;height:31px}.atlas-header--minimal .atlas-site-url{min-height:35px;padding-inline:11px;font-size:10px}}
 @media(max-width:390px){.atlas-header--minimal{gap:9px}.atlas-header--minimal .atlas-brand{font-size:14px}.atlas-header--minimal .atlas-site-url{font-size:9px;padding-inline:8px}}
+
+
+/* Restore the familiar account bar on the homepage without changing other routes. */
+.atlas-header--account{justify-content:space-between;gap:clamp(10px,2vw,24px);height:68px;padding-inline:clamp(12px,2vw,22px)}
+.atlas-header--account .atlas-site-url{margin-inline-start:auto}
+.atlas-header--account .atlas-header-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.atlas-account-trigger:focus-visible,.atlas-account-menu a:focus-visible,.atlas-account-menu button:focus-visible{outline:3px solid #b38b38;outline-offset:3px}
+@media(max-width:800px){
+ .atlas-header--account{top:12px;inset-inline:12px;left:12px;right:12px;width:auto;height:58px;gap:8px;padding-inline:10px}
+ .atlas-header--account .atlas-brand{font-size:14px;gap:4px}
+ .atlas-header--account .atlas-brand img{width:29px;height:29px}
+ .atlas-header--account .atlas-site-url{max-width:min(38vw,190px);min-height:34px;padding-inline:8px;font-size:9px;gap:5px}
+ .atlas-header--account .atlas-site-url span{overflow:hidden;text-overflow:ellipsis}
+ .atlas-header--account .atlas-header-actions{gap:5px}
+ .atlas-header--account .atlas-login{min-height:38px;padding:7px 9px;font-size:11px}
+}
+@media(max-width:560px){
+ .atlas-chapter{padding-top:clamp(92px,13svh,120px);padding-bottom:88px}
+ .atlas-copy{padding:15px 15px 17px;border:1px solid rgba(157,122,49,.18);border-radius:20px;background:rgba(255,254,250,.76);-webkit-backdrop-filter:blur(12px) saturate(1.12);backdrop-filter:blur(12px) saturate(1.12);box-shadow:0 12px 36px rgba(44,34,15,.08)}
+ .atlas-chapter h1{font-size:clamp(40px,10.7vw,54px);line-height:1.16}
+ .atlas-stage canvas,.stage canvas{opacity:.16!important;filter:saturate(.68)}
+ .atlas-plane--mid,.atlas-plane--near{opacity:.36}
+ html[data-atlas-theme="dark"] .atlas-copy{background:rgba(25,22,17,.80);border-color:rgba(205,169,91,.23);box-shadow:0 12px 36px rgba(0,0,0,.24)}
+ html[data-atlas-theme="dark"] .stage canvas{opacity:.2!important}
+}
+@media(max-width:390px){.atlas-header--account{gap:5px;padding-inline:8px}.atlas-header--account .atlas-site-url{max-width:33vw}.atlas-header--account .atlas-login span{display:none}.atlas-header--account .atlas-login{width:38px;justify-content:center;padding:0}}
