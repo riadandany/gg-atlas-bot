@@ -1,0 +1,15 @@
+.plan-lock{position:relative;min-height:190px}
+.plan-lock-preview{opacity:.45;user-select:none}
+.plan-lock-cover{position:absolute;inset:0;display:flex;justify-content:center;align-items:flex-start;padding-top:24px}
+.plan-lock-badge{position:sticky;top:38vh;align-self:flex-start}
+.plan-lock-badge,.plan-modal-box{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;color:#f6f1ea;background:rgba(6,19,38,.9);border:1px solid rgba(217,185,120,.45);border-radius:24px;padding:20px;max-width:min(340px,90vw);box-shadow:0 24px 50px -20px #000}
+.plan-lock-badge>svg,.plan-modal-box svg{color:#d9b978;flex:none}
+.plan-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:0}
+.plan-actions a,.plan-modal-box button{min-height:44px;display:inline-flex;align-items:center;padding:0 18px;border-radius:999px;border:1px solid rgba(217,185,120,.5);background:transparent;color:#f6f1ea}
+.plan-modal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:rgba(2,8,18,.62);animation:plan-fade .25s ease both}
+.plan-modal-box{width:100%;max-height:85dvh;overflow:auto;animation:plan-pop .5s cubic-bezier(.2,.9,.25,1.15) both}
+.plan-modal-box ul{list-style:none;margin:0;padding:0;align-self:stretch;text-align:start}
+.plan-modal-box li{display:flex;align-items:center;gap:8px;padding:6px 0}
+@keyframes plan-fade{from{opacity:0}}
+@keyframes plan-pop{from{opacity:0;transform:translateY(40px) scale(.9)}}
+@media(prefers-reduced-motion:reduce){.plan-modal,.plan-modal-box{animation:none}}

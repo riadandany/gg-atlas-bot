@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Check, Lock } from "lucide-react";
 import { publicSettingsToRecord } from "@/lib/maintenance";
 import { ACCESS_PAGES, PLAN_LABELS, parseRules, type PlanNeed } from "../../../shared/planAccess";
 
@@ -26,15 +27,40 @@ export function PlanAccessPanel({ value, onChange, onSave, saving }: { value: st
   </div>;
 }
 
-export function PlanLock({ need, discord }: { need: PlanNeed; discord: string }) {
-  return <section className="ax-card">
-    <header className="ax-card-head"><h3>🔒 رقِّ اشتراكك إلى {PLAN_LABELS[need]} أو أعلى</h3></header>
-    <p className="ax-note">فعّل رمز الاشتراك أو اطلبه من سيرفر Discord.</p>
-    <p style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-      <a href="/subscriptions?redeem=1">تفعيل رمز</a>
-      {/^https:\/\//.test(discord) && <a href={discord} target="_blank" rel="noreferrer">طلب الاشتراك من Discord ↗</a>}
-    </p>
-  </section>;
+const inert = (el: HTMLDivElement | null) => el?.setAttribute("inert", "");
+
+function PlanActions({ discord }: { discord: string }) {
+  return <p className="plan-actions">
+    <a href="/subscriptions?redeem=1">تفعيل رمز</a>
+    {/^https:\/\//.test(discord) && <a href={discord} target="_blank" rel="noreferrer">طلب الاشتراك</a>}
+  </p>;
+}
+
+/** Shows the locked content (scrollable, not editable) with a lock on top. */
+export function PlanLock({ need, discord, children }: { need?: PlanNeed; discord: string; children?: ReactNode }) {
+  if (!need) return <>{children}</>;
+  return <div className="plan-lock">
+    <div className="plan-lock-preview" ref={inert}>{children}</div>
+    <div className="plan-lock-cover"><div className="plan-lock-badge">
+      <Lock size={28} aria-hidden="true" />
+      <b>تفتح بعد الاشتراك في {PLAN_LABELS[need]}</b>
+      <PlanActions discord={discord} />
+    </div></div>
+  </div>;
+}
+
+export function PlanPageGate({ need, discord, title, features, onBack, children }: { need: PlanNeed; discord: string; title: string; features: string[]; onBack: () => void; children: ReactNode }) {
+  return <>
+    <div className="plan-lock-preview" ref={inert}>{children}</div>
+    <div className="plan-modal" role="dialog" aria-modal="true" aria-label={title}><div className="plan-modal-box">
+      <Lock size={34} aria-hidden="true" />
+      <h3>{title}</h3>
+      <p>اشترك في {PLAN_LABELS[need]} أو أعلى لفتح هذه الصفحة المميزة.</p>
+      {features.length > 0 && <ul>{features.map((f) => <li key={f}><Check size={16} aria-hidden="true" />{f}</li>)}</ul>}
+      <PlanActions discord={discord} />
+      <button type="button" onClick={onBack}>رجوع</button>
+    </div></div>
+  </>;
 }
 
 /** "Request a subscription" link, using the Discord server saved in the admin settings. */

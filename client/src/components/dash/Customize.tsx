@@ -80,7 +80,7 @@ export default function Customize({ guildId, session, resources, supported, colo
   return <div className="tk">
     <div className="tk-tools" role="tablist">{TABS.map(([id, label]) => <button type="button" role="tab" key={id} aria-selected={tab === id} className={tab === id ? "ax-primary" : "ax-ghost"} onClick={() => setTab(id)}>{label}</button>)}</div>
     {message && <p className={`cz-message${message.bad ? " bad" : ""}`} role="status">{message.text}</p>}
-    {tab === "themes" && (needed("identity_themes") ? <PlanLock need={needed("identity_themes")!} discord={discord} /> : <>
+    {tab === "themes" && (<PlanLock need={needed("identity_themes")} discord={discord}><>
     <section className="ax-card">
       <header className="ax-card-head"><h3>ثيم البوت في السيرفر</h3></header>
       <p className="ax-note">صورة البوت والبانر ولون رسائله، في سيرفرك فقط.</p>
@@ -88,9 +88,9 @@ export default function Customize({ guildId, session, resources, supported, colo
         <img src={t.banner} alt="" /><img className="cz-face" src={t.avatar} alt="" /><b>{t.name}</b><small>ATLAS · {t.name}</small></button>)}</div>
       <button type="button" className="ax-primary" disabled={busy || !chosen} onClick={() => void applyTheme()}>{busy ? "جارٍ التطبيق…" : chosen ? `تطبيق ثيم ${chosen.name}` : "اختر ثيماً"}</button>
     </section>
-    </>)}
+    </></PlanLock>)}
 
-    {tab === "manual" && (needed("identity_manual") ? <PlanLock need={needed("identity_manual")!} discord={discord} /> : <>
+    {tab === "manual" && (<PlanLock need={needed("identity_manual")} discord={discord}><>
     <section className="ax-card">
       <header className="ax-card-head"><h3>شكل البوت في السيرفر</h3></header>
       <p className="ax-note">اسم وصورة وبانر ونبذة للبوت بسيرفرك فقط. اترك الحقل فارغاً ليبقى كما هو.</p>
@@ -105,17 +105,17 @@ export default function Customize({ guildId, session, resources, supported, colo
       {picture("بانر البوت", banner, setBanner, 680, 240, "المقاس المقترح 680×240.")}
       <div className="tk-tools"><button type="button" className="ax-primary" disabled={busy || !Object.keys(changes).length} onClick={() => void saveLook()}>حفظ الشكل</button><button type="button" className="ax-ghost" disabled={busy} onClick={() => void reset()}>إرجاع الأصلي</button></div>
     </section>
-    </>)}
+    </></PlanLock>)}
 
-    {tab === "style" && (needed("brand_color") ? <PlanLock need={needed("brand_color")!} discord={discord} /> : <>
+    {tab === "style" && (<PlanLock need={needed("brand_color")} discord={discord}><>
     <section className="ax-card">
       <header className="ax-card-head"><h3>لون رسائل البوت</h3></header>
       <div className="tk-tools"><input aria-label="لون رسائل البوت" type="color" disabled={!supported} value={color || "#c9a84c"} onChange={(e) => set("brand_color", e.target.value)} />
         {color && <button type="button" className="ax-ghost" onClick={() => set("brand_color", "")}>اللون الافتراضي</button>}</div>
     </section>
-    </>)}
+    </></PlanLock>)}
 
-    {tab === "style" && (needed("emoji_map") ? <PlanLock need={needed("emoji_map")!} discord={discord} /> : <>
+    {tab === "style" && (<PlanLock need={needed("emoji_map")} discord={discord}><>
     <section className="ax-card">
       <header className="ax-card-head"><h3>إيموجيات البوت في السيرفر</h3></header>
       <p className="ax-note">اضغط على خانة ثم اختر إيموجي من حزمة ATLAS أو من سيرفرك، ليظهر بدل الافتراضي في رسائل البوت وأزراره. الخانة الفارغة تبقى على إيموجي البوت.</p>
@@ -126,7 +126,7 @@ export default function Customize({ guildId, session, resources, supported, colo
       </div>)}
       {Object.keys(emojiMap).length > 0 && <button type="button" className="ax-ghost" onClick={() => set("emoji_map", {})}>إرجاع كل الإيموجيات الافتراضية</button>}
     </section>
-    </>)}
+    </></PlanLock>)}
 
     {slot && <div className="ax-modal"><section role="dialog" aria-modal="true" aria-label={`إيموجي ${slotName}`} className="tk-modal">
       <header><h3>إيموجي {slotName}</h3><button type="button" className="ax-icon" aria-label="إغلاق" onClick={() => setSlot("")}><X size={16} /></button></header>

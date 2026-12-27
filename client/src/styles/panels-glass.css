@@ -1,872 +1,912 @@
-html:where([data-atlas-theme="dark"]) body .atlas-dashboard{background:radial-gradient(ellipse at 12% 0%,rgba(26,115,172,.21),transparent 35%),radial-gradient(ellipse at 90% 35%,rgba(26,84,139,.13),transparent 38%),rgba(22,18,25,1);color:#edf8ff}
-html:where([data-atlas-theme="dark"]) body .dashboard-topbar{border:1px solid rgba(255,255,255,.12);background:rgba(24,19,28,0.78)}
-html:where([data-atlas-theme="dark"]) body .dashboard-brand small{color:#81d9f0}
-html:where([data-atlas-theme="dark"]) body .dashboard-nav a{color:#a9c2d1}
-html:where([data-atlas-theme="dark"]) body .dashboard-nav a:hover,html:where([data-atlas-theme="dark"]) body .dashboard-nav a.active{background:rgba(82,177,214,.13);color:#e7faff}
-html:where([data-atlas-theme="dark"]) body .dashboard-account-trigger{border:1px solid rgba(255,255,255,.12);background:rgba(42,34,48,0.72);color:#eefaff}
-html:where([data-atlas-theme="dark"]) body .dashboard-avatar{background:linear-gradient(145deg,#5fcbe8,#1b5687);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-account-menu{border:1px solid rgba(255,255,255,.12);background:rgba(27,22,31,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-account-menu small{color:#8faabb}
-html:where([data-atlas-theme="dark"]) body .dashboard-account-menu button{border:0;background:rgba(175,67,67,.12);color:#ffc9c1}
-html:where([data-atlas-theme="dark"]) body .dashboard-heading>div>small,html:where([data-atlas-theme="dark"]) body .guild-dev-card>small{color:#86d7ed}
-html:where([data-atlas-theme="dark"]) body .dashboard-heading h1{color:#f2fbff}
-html:where([data-atlas-theme="dark"]) body .dashboard-heading p{color:#aec4d2}
-html:where([data-atlas-theme="dark"]) body .dashboard-refresh,html:where([data-atlas-theme="dark"]) body .dashboard-alert button{border:1px solid rgba(255,255,255,.12);background:rgba(45,36,53,0.76);color:#cceefa}
-html:where([data-atlas-theme="dark"]) body .guild-overview-item{border:1px solid rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(42,34,48,0.78),rgba(27,22,31,0.68))}
-html:where([data-atlas-theme="dark"]) body .guild-overview-item>span{border:1px solid rgba(109,211,238,.2);background:rgba(73,176,211,.09);color:#83ddf3}
-html:where([data-atlas-theme="dark"]) body .guild-overview-item small{color:#92aebf}
-html:where([data-atlas-theme="dark"]) body .guild-list-heading p{color:#8faabb}
-html:where([data-atlas-theme="dark"]) body .guild-filters{border:1px solid rgba(255,255,255,.12);background:rgba(18,14,21,0.6)}
-html:where([data-atlas-theme="dark"]) body .guild-filters button{border:0;background:transparent;color:#9ab2c1}
-html:where([data-atlas-theme="dark"]) body .guild-filters button.active{background:rgba(76,173,211,.18);color:#e7faff}
-html:where([data-atlas-theme="dark"]) body .guild-card{border:1px solid rgba(255,255,255,.12);background:rgba(31,25,35,0.78);color:#eefaff}
-html:where([data-atlas-theme="dark"]) body .guild-card-owner:hover{border-color:rgba(111,215,242,.4);background:rgba(42,34,48,0.92)}
-html:where([data-atlas-theme="dark"]) body .guild-avatar{background:linear-gradient(145deg,rgba(69,56,80,1),rgba(42,34,48,1));color:#8cdcf0}
-html:where([data-atlas-theme="dark"]) body .guild-card-copy small{color:#89a9bb}
-html:where([data-atlas-theme="dark"]) body .guild-tag{border:1px solid rgba(255,255,255,.12);color:#9bb2c0;background:rgba(118,144,166,.08)}
-html:where([data-atlas-theme="dark"]) body .guild-tag-owner{border-color:rgba(240,196,111,.22);background:rgba(225,170,68,.09);color:#f4d18b}
-html:where([data-atlas-theme="dark"]) body .guild-arrow{color:#6caec4}
-html:where([data-atlas-theme="dark"]) body .dashboard-loading{color:#b5ccda}
-html:where([data-atlas-theme="dark"]) body .dashboard-alert{border:1px solid rgba(244,174,112,.26);background:rgba(143,69,37,.12);color:#f4d7bb}
-html:where([data-atlas-theme="dark"]) body .dashboard-alert>svg{color:#ffc178}
-html:where([data-atlas-theme="dark"]) body .dashboard-alert p{color:#d3bca6}
-html:where([data-atlas-theme="dark"]) body .dashboard-alert button{border-color:rgba(244,174,112,.24);background:rgba(146,84,45,.18);color:#ffe5c7}
-html:where([data-atlas-theme="dark"]) body .dashboard-empty{border:1px dashed rgba(255,255,255,.12);color:#83d6ed}
-html:where([data-atlas-theme="dark"]) body .dashboard-empty b{color:#e6f5fb}
-html:where([data-atlas-theme="dark"]) body .dashboard-empty p{color:#9fb6c5}
-html:where([data-atlas-theme="dark"]) body .dashboard-empty a{color:#8cdef2}
-html:where([data-atlas-theme="dark"]) body .dashboard-back{color:#9edff0}
-html:where([data-atlas-theme="dark"]) body .guild-dev-card{border:1px solid rgba(121,213,241,.19);background:radial-gradient(ellipse at 50% 0%,rgba(39,140,180,.16),transparent 60%),rgba(31,25,35,0.82)}
-html:where([data-atlas-theme="dark"]) body .guild-dev-icon{border:1px solid rgba(130,219,241,.23);background:rgba(69,172,207,.1);color:#8de4f6}
-html:where([data-atlas-theme="dark"]) body .guild-dev-card>p{color:#a8c0cf}
-html:where([data-atlas-theme="dark"]) body .guild-dev-card>div{color:#82ddc3}
-html:where([data-atlas-theme="dark"]) body .guild-access-denied{border:1px solid rgba(255,255,255,.12);background:rgba(44,36,51,0.3)}
-html:where([data-atlas-theme="dark"]) body .guild-access-denied>span{background:rgba(220,107,94,.11);color:#ffc2b7}
-html:where([data-atlas-theme="dark"]) body .guild-access-denied>small{color:#ffb8a8}
-html:where([data-atlas-theme="dark"]) body .guild-access-denied p{color:#d1b8b4}
-html:where([data-atlas-theme="dark"]) body .dashboard-button{border:1px solid rgba(255,255,255,.12);background:linear-gradient(125deg,rgba(33,27,38,0.8),#72d2ee);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-button.secondary{background:transparent;color:#cee6f0}
-html:where([data-atlas-theme="dark"]) body .dashboard-state{background:radial-gradient(ellipse at 50% 20%,rgba(25,99,149,.21),transparent 50%),rgba(22,18,25,1);color:#edf8ff}
-html:where([data-atlas-theme="dark"]) body .dashboard-state-icon{background:rgba(67,176,213,.1);color:#8ce2f4}
-html:where([data-atlas-theme="dark"]) body .dashboard-state p{color:#aac3d1}
-html:where([data-atlas-theme="dark"]) body .dashboard-state>a{color:#91dbee}
-html:where([data-atlas-theme="dark"]) body .dashboard-footer{color:#728fa1}
-@media(max-width:420px){html:where([data-atlas-theme="dark"]) body .dashboard-nav{border-top:1px solid rgba(255,255,255,.12)}
+html body .atlas-dashboard{background:radial-gradient(ellipse at 12% 0%,rgba(26,115,172,.21),transparent 35%),radial-gradient(ellipse at 90% 35%,rgba(26,84,139,.13),transparent 38%),rgba(10,19,32,1);color:#edf8ff}
+html body .dashboard-topbar{border:1px solid rgba(255,255,255,.12);background:rgba(11,21,35,0.78)}
+html body .dashboard-brand small{color:#81d9f0}
+html body .dashboard-nav a{color:#a9c2d1}
+html body .dashboard-nav a:hover,html body .dashboard-nav a.active{background:rgba(82,177,214,.13);color:#e7faff}
+html body .dashboard-account-trigger{border:1px solid rgba(255,255,255,.12);background:rgba(20,36,61,0.72);color:#eefaff}
+html body .dashboard-avatar{background:linear-gradient(145deg,#5fcbe8,#1b5687);color:rgba(240,237,233,1)}
+html body .dashboard-account-menu{border:1px solid rgba(255,255,255,.12);background:rgba(13,23,39,1)}
+html body .dashboard-account-menu small{color:#8faabb}
+html body .dashboard-account-menu button{border:0;background:rgba(175,67,67,.12);color:#ffc9c1}
+html body .dashboard-heading>div>small,html body .guild-dev-card>small{color:#86d7ed}
+html body .dashboard-heading h1{color:#f2fbff}
+html body .dashboard-heading p{color:#aec4d2}
+html body .dashboard-refresh,html body .dashboard-alert button{border:1px solid rgba(255,255,255,.12);background:rgba(22,40,66,0.76);color:#cceefa}
+html body .guild-overview-item{border:1px solid rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(20,36,61,0.78),rgba(13,23,39,0.68))}
+html body .guild-overview-item>span{border:1px solid rgba(109,211,238,.2);background:rgba(73,176,211,.09);color:#83ddf3}
+html body .guild-overview-item small{color:#92aebf}
+html body .guild-list-heading p{color:#8faabb}
+html body .guild-filters{border:1px solid rgba(255,255,255,.12);background:rgba(8,15,26,0.6)}
+html body .guild-filters button{border:0;background:transparent;color:#9ab2c1}
+html body .guild-filters button.active{background:rgba(76,173,211,.18);color:#e7faff}
+html body .guild-card{border:1px solid rgba(255,255,255,.12);background:rgba(15,26,44,0.78);color:#eefaff}
+html body .guild-card-owner:hover{border-color:rgba(111,215,242,.4);background:rgba(20,36,61,0.92)}
+html body .guild-avatar{background:linear-gradient(145deg,rgba(33,61,102,1),rgba(20,36,61,1));color:#8cdcf0}
+html body .guild-card-copy small{color:#89a9bb}
+html body .guild-tag{border:1px solid rgba(255,255,255,.12);color:#9bb2c0;background:rgba(118,144,166,.08)}
+html body .guild-tag-owner{border-color:rgba(240,196,111,.22);background:rgba(225,170,68,.09);color:#f4d18b}
+html body .guild-arrow{color:#6caec4}
+html body .dashboard-loading{color:#b5ccda}
+html body .dashboard-alert{border:1px solid rgba(244,174,112,.26);background:rgba(143,69,37,.12);color:#f4d7bb}
+html body .dashboard-alert>svg{color:#ffc178}
+html body .dashboard-alert p{color:#d3bca6}
+html body .dashboard-alert button{border-color:rgba(244,174,112,.24);background:rgba(146,84,45,.18);color:#ffe5c7}
+html body .dashboard-empty{border:1px dashed rgba(255,255,255,.12);color:#83d6ed}
+html body .dashboard-empty b{color:#e6f5fb}
+html body .dashboard-empty p{color:#9fb6c5}
+html body .dashboard-empty a{color:#8cdef2}
+html body .dashboard-back{color:#9edff0}
+html body .guild-dev-card{border:1px solid rgba(121,213,241,.19);background:radial-gradient(ellipse at 50% 0%,rgba(39,140,180,.16),transparent 60%),rgba(15,26,44,0.82)}
+html body .guild-dev-icon{border:1px solid rgba(130,219,241,.23);background:rgba(69,172,207,.1);color:#8de4f6}
+html body .guild-dev-card>p{color:#a8c0cf}
+html body .guild-dev-card>div{color:#82ddc3}
+html body .guild-access-denied{border:1px solid rgba(255,255,255,.12);background:rgba(21,39,65,0.3)}
+html body .guild-access-denied>span{background:rgba(220,107,94,.11);color:#ffc2b7}
+html body .guild-access-denied>small{color:#ffb8a8}
+html body .guild-access-denied p{color:#d1b8b4}
+html body .dashboard-button{border:1px solid rgba(255,255,255,.12);background:linear-gradient(125deg,rgba(16,29,48,0.8),#72d2ee);color:rgba(240,237,233,1)}
+html body .dashboard-button.secondary{background:transparent;color:#cee6f0}
+html body .dashboard-state{background:radial-gradient(ellipse at 50% 20%,rgba(25,99,149,.21),transparent 50%),rgba(10,19,32,1);color:#edf8ff}
+html body .dashboard-state-icon{background:rgba(67,176,213,.1);color:#8ce2f4}
+html body .dashboard-state p{color:#aac3d1}
+html body .dashboard-state>a{color:#91dbee}
+html body .dashboard-footer{color:#728fa1}
+@media(max-width:760px){}
+@media(max-width:420px){html body .dashboard-nav{border-top:1px solid rgba(255,255,255,.12)}
 }
-html:where([data-atlas-theme="dark"]) body .server-plans-heading small{color:#84d9ef}
-html:where([data-atlas-theme="dark"]) body .server-plans-heading p{color:#9ab3c3}
-html:where([data-atlas-theme="dark"]) body .server-plans-heading>a,html:where([data-atlas-theme="dark"]) body .redeem-success>a{color:#90e0f1}
-html:where([data-atlas-theme="dark"]) body .server-plan-card{border:1px solid rgba(255,255,255,.12);background:rgba(31,25,35,0.78)}
-html:where([data-atlas-theme="dark"]) body .server-plan-card.featured{border-color:rgba(105,217,242,.35);background:linear-gradient(150deg,rgba(69,55,80,0.78),rgba(31,25,35,0.88))}
-html:where([data-atlas-theme="dark"]) body .server-plan-card>small{color:#8bdcf0}
-html:where([data-atlas-theme="dark"]) body .server-plan-card>strong{color:#f2fbff}
-html:where([data-atlas-theme="dark"]) body .server-plan-card>strong span{color:#9db6c4}
-html:where([data-atlas-theme="dark"]) body .server-plan-card>p{color:#9fb7c5}
-html:where([data-atlas-theme="dark"]) body .server-plan-card>button{border:1px solid rgba(255,255,255,.12);background:rgba(71,170,205,.13);color:#d9f8ff}
-html:where([data-atlas-theme="dark"]) body .server-plan-card>button:hover{background:rgba(71,170,205,.23)}
-html:where([data-atlas-theme="dark"]) body .plan-free-label{color:#9edecf}
-html:where([data-atlas-theme="dark"]) body .server-plans-footnote{color:#738fa1}
-html:where([data-atlas-theme="dark"]) body .purchase-notice{border:1px solid rgba(243,187,102,.25);background:rgba(146,90,31,.12);color:#f3d9ae}
-html:where([data-atlas-theme="dark"]) body .purchase-notice>svg{color:#ffc67a}
-html:where([data-atlas-theme="dark"]) body .purchase-notice button{border:0;background:transparent;color:#efd5aa}
-html:where([data-atlas-theme="dark"]) body .redeem-form{border:1px solid rgba(121,213,241,.2);background:rgba(31,25,35,0.82)}
-html:where([data-atlas-theme="dark"]) body .redeem-form-title p{color:#9ab3c2}
-html:where([data-atlas-theme="dark"]) body .redeem-form>label{color:#c9dce7}
-html:where([data-atlas-theme="dark"]) body .redeem-form input,html:where([data-atlas-theme="dark"]) body .redeem-form select{border:1px solid rgba(255,255,255,.12);background:rgba(24,19,28,1);color:#f2fbff}
-html:where([data-atlas-theme="dark"]) body .redeem-form input::placeholder{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .redeem-form>button{border:0;background:linear-gradient(120deg,rgba(33,27,38,0.8),#72d2ee);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .redeem-form>small{color:#7f9bad}
-html:where([data-atlas-theme="dark"]) body .redeem-inline-error{border:1px solid rgba(255,255,255,.12);background:rgba(159,48,48,.14);color:#ffd0c8}
-html:where([data-atlas-theme="dark"]) body .redeem-inline-note{border:1px solid rgba(255,255,255,.12);background:rgba(46,37,54,0.5);color:#a8c1cf}
-html:where([data-atlas-theme="dark"]) body .redeem-success{border:1px solid rgba(91,224,189,.32);background:rgba(27,130,117,.1);color:#b4f4de}
-html:where([data-atlas-theme="dark"]) body .redeem-success h2{color:#eafff7}
-html:where([data-atlas-theme="dark"]) body .redeem-success p{color:#b6d4ca}
-html:where([data-atlas-theme="dark"]) body .atlas-dashboard{background:radial-gradient(ellipse at 10% 0%,rgba(202,170,101,.15),transparent 36%),rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-topbar{background:rgba(33,27,38,0.8);border-color:rgba(142,106,39,.2)}
-html:where([data-atlas-theme="dark"]) body .dashboard-brand{color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-brand small,html:where([data-atlas-theme="dark"]) body .dashboard-heading>div>small,html:where([data-atlas-theme="dark"]) body .guild-dev-card>small{color:#95712c}
-html:where([data-atlas-theme="dark"]) body .dashboard-nav a{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-nav a:hover,html:where([data-atlas-theme="dark"]) body .dashboard-nav a.active{background:rgba(33,27,38,0.8);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-account-trigger{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-avatar{background:linear-gradient(145deg,#d7c18a,#98732a);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-account-menu{background:rgba(33,27,38,0.8);border-color:rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .dashboard-account-menu small{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-heading h1{color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-heading p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-refresh,html:where([data-atlas-theme="dark"]) body .dashboard-alert button{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .guild-overview-item{border-color:rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(33,27,38,0.8),rgba(33,27,38,0.8))}
-html:where([data-atlas-theme="dark"]) body .guild-overview-item>span{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:#94712d}
-html:where([data-atlas-theme="dark"]) body .guild-overview-item small{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .guild-list-heading p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .guild-filters{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .guild-filters button{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .guild-filters button.active{background:rgba(26,20,30,1);color:#f8f4e9}
-html:where([data-atlas-theme="dark"]) body .guild-card{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .guild-card-owner:hover{border-color:#bb974b;background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .guild-avatar{background:linear-gradient(145deg,rgba(33,27,38,0.8),#b39453);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .guild-card-copy small{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .guild-tag{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .guild-tag-owner{border-color:#ddc88f;background:rgba(33,27,38,0.8);color:#77591d}
-html:where([data-atlas-theme="dark"]) body .guild-arrow{color:#96722a}
-html:where([data-atlas-theme="dark"]) body .dashboard-loading{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-alert{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:#5f4930}
-html:where([data-atlas-theme="dark"]) body .dashboard-alert p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-empty{border-color:rgba(255,255,255,.12);color:#8a6a28}
-html:where([data-atlas-theme="dark"]) body .dashboard-empty b{color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-empty p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-empty a,html:where([data-atlas-theme="dark"]) body .dashboard-back{color:#80601e}
-html:where([data-atlas-theme="dark"]) body .guild-dev-card{border-color:rgba(255,255,255,.12);background:radial-gradient(ellipse at 50% 0%,rgba(204,172,103,.14),transparent 60%),rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .guild-dev-icon{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:#9b762d}
-html:where([data-atlas-theme="dark"]) body .guild-dev-card>p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .guild-dev-card>div{color:#6f5b2e}
-html:where([data-atlas-theme="dark"]) body .guild-access-denied{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .guild-access-denied h1{color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .guild-access-denied p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-button{border-color:#c7a95b;background:linear-gradient(125deg,#dfc47f,#bd913b);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-button.secondary{border-color:#d8c99f;color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-state{background:radial-gradient(ellipse at 50% 20%,rgba(199,165,89,.16),transparent 50%),rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-state-icon{background:rgba(33,27,38,0.8);color:#8f6b28}
-html:where([data-atlas-theme="dark"]) body .dashboard-state p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-state>a{color:#8a6825}
-html:where([data-atlas-theme="dark"]) body .dashboard-footer{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .server-plan-card{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .server-plan-card.featured{border-color:#c4a257;background:linear-gradient(150deg,rgba(33,27,38,0.8),rgba(33,27,38,0.8))}
-html:where([data-atlas-theme="dark"]) body .server-plan-card>small{color:#8f6b28}
-html:where([data-atlas-theme="dark"]) body .server-plan-card h3,html:where([data-atlas-theme="dark"]) body .server-plan-card>strong{color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .server-plan-card>strong span,html:where([data-atlas-theme="dark"]) body .server-plan-card>p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .server-plan-card>button{border-color:#c6a451;background:rgba(26,20,30,1);color:#fffaf0}
-html:where([data-atlas-theme="dark"]) body .server-plan-card>button:hover{background:rgba(46,37,53,1)}
-html:where([data-atlas-theme="dark"]) body .plan-free-label{color:#71602f}
-html:where([data-atlas-theme="dark"]) body .server-plans-heading small,html:where([data-atlas-theme="dark"]) body .server-plans-heading>a,html:where([data-atlas-theme="dark"]) body .redeem-success>a{color:#8b6825}
-html:where([data-atlas-theme="dark"]) body .server-plans-heading p,html:where([data-atlas-theme="dark"]) body .server-plans-footnote{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .purchase-notice{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .purchase-notice>svg{color:#98712b}
-html:where([data-atlas-theme="dark"]) body .purchase-notice button{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .redeem-form{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .redeem-form-title p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .redeem-form>label{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .redeem-form input,html:where([data-atlas-theme="dark"]) body .redeem-form select{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .redeem-form input::placeholder{color:#958d7e}
-html:where([data-atlas-theme="dark"]) body .redeem-form>button{background:linear-gradient(125deg,#dfc47f,#bd913b);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .redeem-form>small{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .redeem-inline-note{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .redeem-success{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .redeem-success h2{color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .redeem-success p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-notification-trigger{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-notification-trigger>i{border:1px solid rgba(255,255,255,.12);background:#b23a2f}
-html:where([data-atlas-theme="dark"]) body .dashboard-notification-popover{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-notification-popover>p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-notification-popover article{border-top:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .dashboard-notification-popover article.unread{background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .dashboard-notification-popover article small{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-notification-popover a{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .dashboard-refresh,html:where([data-atlas-theme="dark"]) body .dashboard-alert button,html:where([data-atlas-theme="dark"]) body .dashboard-button,html:where([data-atlas-theme="dark"]) body .redeem-form>button{background:rgba(30,24,34,1);color:#fffaf0;border-color:rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .dashboard-refresh:hover,html:where([data-atlas-theme="dark"]) body .dashboard-alert button:hover,html:where([data-atlas-theme="dark"]) body .dashboard-button:hover,html:where([data-atlas-theme="dark"]) body .redeem-form>button:hover{background:rgba(45,36,52,1);color:#fffaf0}
-html:where([data-atlas-theme="dark"]) body .poster-status-card,html:where([data-atlas-theme="dark"]) body .guild-entitlements{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .poster-status-card h2,html:where([data-atlas-theme="dark"]) body .guild-entitlements h2{color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .poster-status-card p,html:where([data-atlas-theme="dark"]) body .guild-entitlements p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .poster-status-card>div>small,html:where([data-atlas-theme="dark"]) body .guild-entitlements>small{color:#8f6b28}
-html:where([data-atlas-theme="dark"]) body .guild-entitlements li code{background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .poster-status-card a{color:#80601e}
-html:where([data-atlas-theme="dark"]) body .guild-bot-presence-present{color:#39734c!important}
-html:where([data-atlas-theme="dark"]) body .guild-bot-presence-absent{color:#93631f!important}
-html:where([data-atlas-theme="dark"]) body .guild-bot-presence-unavailable{color:rgba(206,196,181,1)!important}
-html:where([data-atlas-theme="dark"]) body .guild-invite{border:1px solid #c7a95b;background:rgba(30,24,34,1);color:#fffaf0}
-html:where([data-atlas-theme="dark"]) body .guild-invite:hover{background:rgba(45,36,52,1);color:#fffaf0}
-html[data-atlas-theme="dark"] .atlas-dashboard{background:radial-gradient(ellipse at 12% 0%,rgba(157,119,43,.13),transparent 35%),radial-gradient(ellipse at 90% 35%,rgba(68,55,79,0.1),transparent 38%),rgba(15,12,18,1);color:#f4eddf}
-html[data-atlas-theme="dark"] .dashboard-topbar{background:rgba(22,18,26,1);border-color:rgba(205,169,91,.27)}
+@media(prefers-reduced-motion:reduce){}
+html body .server-plans-heading small{color:#84d9ef}
+html body .server-plans-heading p{color:#9ab3c3}
+html body .server-plans-heading>a,html body .redeem-success>a{color:#90e0f1}
+html body .server-plan-card{border:1px solid rgba(255,255,255,.12);background:rgba(15,26,44,0.78)}
+html body .server-plan-card.featured{border-color:rgba(105,217,242,.35);background:linear-gradient(150deg,rgba(33,60,101,0.78),rgba(15,26,44,0.88))}
+html body .server-plan-card>small{color:#8bdcf0}
+html body .server-plan-card>strong{color:#f2fbff}
+html body .server-plan-card>strong span{color:#9db6c4}
+html body .server-plan-card>p{color:#9fb7c5}
+html body .server-plan-card>button{border:1px solid rgba(255,255,255,.12);background:rgba(71,170,205,.13);color:#d9f8ff}
+html body .server-plan-card>button:hover{background:rgba(71,170,205,.23)}
+html body .plan-free-label{color:#9edecf}
+html body .server-plans-footnote{color:#738fa1}
+html body .purchase-notice{border:1px solid rgba(243,187,102,.25);background:rgba(146,90,31,.12);color:#f3d9ae}
+html body .purchase-notice>svg{color:#ffc67a}
+html body .purchase-notice button{border:0;background:transparent;color:#efd5aa}
+html body .redeem-form{border:1px solid rgba(121,213,241,.2);background:rgba(15,26,44,0.82)}
+html body .redeem-form-title p{color:#9ab3c2}
+html body .redeem-form>label{color:#c9dce7}
+html body .redeem-form input,html body .redeem-form select{border:1px solid rgba(255,255,255,.12);background:rgba(11,21,35,1);color:#f2fbff}
+html body .redeem-form input::placeholder{color:rgba(206,196,181,1)}
+html body .redeem-form>button{border:0;background:linear-gradient(120deg,rgba(16,29,48,0.8),#72d2ee);color:rgba(240,237,233,1)}
+html body .redeem-form>small{color:#7f9bad}
+html body .redeem-inline-error{border:1px solid rgba(255,255,255,.12);background:rgba(159,48,48,.14);color:#ffd0c8}
+html body .redeem-inline-note{border:1px solid rgba(255,255,255,.12);background:rgba(22,40,68,0.5);color:#a8c1cf}
+html body .redeem-success{border:1px solid rgba(91,224,189,.32);background:rgba(27,130,117,.1);color:#b4f4de}
+html body .redeem-success h2{color:#eafff7}
+html body .redeem-success p{color:#b6d4ca}
+@media(max-width:760px){}
+html body .atlas-dashboard{background:radial-gradient(ellipse at 10% 0%,rgba(202,170,101,.15),transparent 36%),rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .dashboard-topbar{background:rgba(16,29,48,0.8);border-color:rgba(142,106,39,.2)}
+html body .dashboard-brand{color:rgba(240,237,233,1)}
+html body .dashboard-brand small,html body .dashboard-heading>div>small,html body .guild-dev-card>small{color:#95712c}
+html body .dashboard-nav a{color:rgba(206,196,181,1)}
+html body .dashboard-nav a:hover,html body .dashboard-nav a.active{background:rgba(16,29,48,0.8);color:rgba(206,196,181,1)}
+html body .dashboard-account-trigger{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .dashboard-avatar{background:linear-gradient(145deg,#d7c18a,#98732a);color:rgba(240,237,233,1)}
+html body .dashboard-account-menu{background:rgba(16,29,48,0.8);border-color:rgba(255,255,255,.12)}
+html body .dashboard-account-menu small{color:rgba(206,196,181,1)}
+html body .dashboard-heading h1{color:rgba(240,237,233,1)}
+html body .dashboard-heading p{color:rgba(206,196,181,1)}
+html body .dashboard-refresh,html body .dashboard-alert button{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(206,196,181,1)}
+html body .guild-overview-item{border-color:rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(16,29,48,0.8),rgba(16,29,48,0.8))}
+html body .guild-overview-item>span{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:#94712d}
+html body .guild-overview-item small{color:rgba(206,196,181,1)}
+html body .guild-list-heading p{color:rgba(206,196,181,1)}
+html body .guild-filters{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8)}
+html body .guild-filters button{color:rgba(206,196,181,1)}
+html body .guild-filters button.active{background:rgba(12,22,37,1);color:#f8f4e9}
+html body .guild-card{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .guild-card-owner:hover{border-color:#bb974b;background:rgba(16,29,48,0.8)}
+html body .guild-avatar{background:linear-gradient(145deg,rgba(16,29,48,0.8),#b39453);color:rgba(240,237,233,1)}
+html body .guild-card-copy small{color:rgba(206,196,181,1)}
+html body .guild-tag{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(206,196,181,1)}
+html body .guild-tag-owner{border-color:#ddc88f;background:rgba(16,29,48,0.8);color:#77591d}
+html body .guild-arrow{color:#96722a}
+html body .dashboard-loading{color:rgba(206,196,181,1)}
+html body .dashboard-alert{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:#5f4930}
+html body .dashboard-alert p{color:rgba(206,196,181,1)}
+html body .dashboard-empty{border-color:rgba(255,255,255,.12);color:#8a6a28}
+html body .dashboard-empty b{color:rgba(240,237,233,1)}
+html body .dashboard-empty p{color:rgba(206,196,181,1)}
+html body .dashboard-empty a,html body .dashboard-back{color:#80601e}
+html body .guild-dev-card{border-color:rgba(255,255,255,.12);background:radial-gradient(ellipse at 50% 0%,rgba(204,172,103,.14),transparent 60%),rgba(16,29,48,0.8)}
+html body .guild-dev-icon{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:#9b762d}
+html body .guild-dev-card>p{color:rgba(206,196,181,1)}
+html body .guild-dev-card>div{color:#6f5b2e}
+html body .guild-access-denied{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8)}
+html body .guild-access-denied h1{color:rgba(240,237,233,1)}
+html body .guild-access-denied p{color:rgba(206,196,181,1)}
+html body .dashboard-button{border-color:#c7a95b;background:linear-gradient(125deg,#dfc47f,#bd913b);color:rgba(240,237,233,1)}
+html body .dashboard-button.secondary{border-color:#d8c99f;color:rgba(240,237,233,1)}
+html body .dashboard-state{background:radial-gradient(ellipse at 50% 20%,rgba(199,165,89,.16),transparent 50%),rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .dashboard-state-icon{background:rgba(16,29,48,0.8);color:#8f6b28}
+html body .dashboard-state p{color:rgba(206,196,181,1)}
+html body .dashboard-state>a{color:#8a6825}
+html body .dashboard-footer{color:rgba(206,196,181,1)}
+html body .server-plan-card{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8)}
+html body .server-plan-card.featured{border-color:#c4a257;background:linear-gradient(150deg,rgba(16,29,48,0.8),rgba(16,29,48,0.8))}
+html body .server-plan-card>small{color:#8f6b28}
+html body .server-plan-card h3,html body .server-plan-card>strong{color:rgba(240,237,233,1)}
+html body .server-plan-card>strong span,html body .server-plan-card>p{color:rgba(206,196,181,1)}
+html body .server-plan-card>button{border-color:#c6a451;background:rgba(12,22,37,1);color:#fffaf0}
+html body .server-plan-card>button:hover{background:rgba(22,40,67,1)}
+html body .plan-free-label{color:#71602f}
+html body .server-plans-heading small,html body .server-plans-heading>a,html body .redeem-success>a{color:#8b6825}
+html body .server-plans-heading p,html body .server-plans-footnote{color:rgba(206,196,181,1)}
+html body .purchase-notice{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(206,196,181,1)}
+html body .purchase-notice>svg{color:#98712b}
+html body .purchase-notice button{color:rgba(206,196,181,1)}
+html body .redeem-form{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8)}
+html body .redeem-form-title p{color:rgba(206,196,181,1)}
+html body .redeem-form>label{color:rgba(206,196,181,1)}
+html body .redeem-form input,html body .redeem-form select{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .redeem-form input::placeholder{color:#958d7e}
+html body .redeem-form>button{background:linear-gradient(125deg,#dfc47f,#bd913b);color:rgba(240,237,233,1)}
+html body .redeem-form>small{color:rgba(206,196,181,1)}
+html body .redeem-inline-note{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(206,196,181,1)}
+html body .redeem-success{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .redeem-success h2{color:rgba(240,237,233,1)}
+html body .redeem-success p{color:rgba(206,196,181,1)}
+@media(prefers-reduced-motion:reduce){}
+html body .dashboard-notification-trigger{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .dashboard-notification-trigger>i{border:1px solid rgba(255,255,255,.12);background:#b23a2f}
+html body .dashboard-notification-popover{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .dashboard-notification-popover>p{color:rgba(206,196,181,1)}
+html body .dashboard-notification-popover article{border-top:1px solid rgba(255,255,255,.12)}
+html body .dashboard-notification-popover article.unread{background:rgba(16,29,48,0.8)}
+html body .dashboard-notification-popover article small{color:rgba(206,196,181,1)}
+html body .dashboard-notification-popover a{color:rgba(206,196,181,1)}
+@media(max-width:560px){}
+html body .dashboard-refresh,html body .dashboard-alert button,html body .dashboard-button,html body .redeem-form>button{background:rgba(14,26,43,1);color:#fffaf0;border-color:rgba(255,255,255,.12)}
+html body .dashboard-refresh:hover,html body .dashboard-alert button:hover,html body .dashboard-button:hover,html body .redeem-form>button:hover{background:rgba(22,39,65,1);color:#fffaf0}
+html body .poster-status-card,html body .guild-entitlements{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8)}
+html body .poster-status-card h2,html body .guild-entitlements h2{color:rgba(240,237,233,1)}
+html body .poster-status-card p,html body .guild-entitlements p{color:rgba(206,196,181,1)}
+html body .poster-status-card>div>small,html body .guild-entitlements>small{color:#8f6b28}
+html body .guild-entitlements li code{background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .poster-status-card a{color:#80601e}
+@media(max-width:560px){}
+html body .guild-bot-presence-present{color:#39734c!important}
+html body .guild-bot-presence-absent{color:#93631f!important}
+html body .guild-bot-presence-unavailable{color:rgba(206,196,181,1)!important}
+html body .guild-invite{border:1px solid #c7a95b;background:rgba(14,26,43,1);color:#fffaf0}
+html body .guild-invite:hover{background:rgba(22,39,65,1);color:#fffaf0}
+html[data-atlas-theme="dark"] .atlas-dashboard{background:radial-gradient(ellipse at 12% 0%,rgba(157,119,43,.13),transparent 35%),radial-gradient(ellipse at 90% 35%,rgba(33,60,100,0.1),transparent 38%),rgba(7,13,22,1);color:#f4eddf}
+html[data-atlas-theme="dark"] .dashboard-topbar{background:rgba(11,19,32,1);border-color:rgba(205,169,91,.27)}
 html[data-atlas-theme="dark"] .dashboard-brand,html[data-atlas-theme="dark"] .dashboard-heading h1,html[data-atlas-theme="dark"] .guild-list-heading h2,html[data-atlas-theme="dark"] .guild-card,html[data-atlas-theme="dark"] .guild-dev-card h2{color:#f4eddf}
 html[data-atlas-theme="dark"] .dashboard-brand small,html[data-atlas-theme="dark"] .dashboard-heading>div>small,html[data-atlas-theme="dark"] .guild-dev-card>small,html[data-atlas-theme="dark"] .server-plans-heading small{color:#dfbd70}
 html[data-atlas-theme="dark"] .dashboard-nav a{color:#c6bda9}
 html[data-atlas-theme="dark"] .dashboard-nav a:hover,html[data-atlas-theme="dark"] .dashboard-nav a.active{background:rgba(199,169,91,.14);color:#f7e8bd}
-html[data-atlas-theme="dark"] .dashboard-account-trigger{background:rgba(30,24,35,1);border-color:rgba(205,169,91,.35);color:#f4eddf}
+html[data-atlas-theme="dark"] .dashboard-account-trigger{background:rgba(14,26,44,1);border-color:rgba(205,169,91,.35);color:#f4eddf}
 html[data-atlas-theme="dark"] .dashboard-avatar{background:linear-gradient(145deg,#d9bc70,#71551e);color:rgba(240,237,233,1)}
-html[data-atlas-theme="dark"] .dashboard-account-menu,html[data-atlas-theme="dark"] .dashboard-notification-popover{background:rgba(24,19,28,1);border-color:rgba(205,169,91,.28);color:#f1e9d8}
+html[data-atlas-theme="dark"] .dashboard-account-menu,html[data-atlas-theme="dark"] .dashboard-notification-popover{background:rgba(11,21,35,1);border-color:rgba(205,169,91,.28);color:#f1e9d8}
 html[data-atlas-theme="dark"] .dashboard-account-menu small,html[data-atlas-theme="dark"] .dashboard-notification-popover>p,html[data-atlas-theme="dark"] .dashboard-notification-popover article small{color:#c0b69f}
-html[data-atlas-theme="dark"] .dashboard-notification-trigger{background:rgba(30,24,35,1);border-color:rgba(205,169,91,.35);color:#e7c875}
+html[data-atlas-theme="dark"] .dashboard-notification-trigger{background:rgba(14,26,44,1);border-color:rgba(205,169,91,.35);color:#e7c875}
 html[data-atlas-theme="dark"] .dashboard-notification-popover article{border-color:rgba(205,169,91,.16)}
-html[data-atlas-theme="dark"] .dashboard-notification-popover article.unread{background:rgba(35,28,41,1)}
+html[data-atlas-theme="dark"] .dashboard-notification-popover article.unread{background:rgba(17,31,51,1)}
 html[data-atlas-theme="dark"] .dashboard-notification-popover a{color:#e2bd70}
 html[data-atlas-theme="dark"] .dashboard-heading p,html[data-atlas-theme="dark"] .guild-list-heading p,html[data-atlas-theme="dark"] .server-plans-heading p{color:#c3b9a5}
-html[data-atlas-theme="dark"] .dashboard-refresh,html[data-atlas-theme="dark"] .dashboard-alert button,html[data-atlas-theme="dark"] .dashboard-button,html[data-atlas-theme="dark"] .redeem-form>button{background:rgba(33,27,38,1);border-color:#8b6c2e;color:#f5e9c8}
-html[data-atlas-theme="dark"] .dashboard-refresh:hover,html[data-atlas-theme="dark"] .dashboard-alert button:hover,html[data-atlas-theme="dark"] .dashboard-button:hover,html[data-atlas-theme="dark"] .redeem-form>button:hover{background:rgba(44,35,51,1);color:#fff2ce}
-html[data-atlas-theme="dark"] .guild-overview-item{border-color:rgba(205,169,91,.2);background:linear-gradient(145deg,rgba(29,23,34,1),rgba(22,18,26,1))}
+html[data-atlas-theme="dark"] .dashboard-refresh,html[data-atlas-theme="dark"] .dashboard-alert button,html[data-atlas-theme="dark"] .dashboard-button,html[data-atlas-theme="dark"] .redeem-form>button{background:rgba(16,29,48,1);border-color:#8b6c2e;color:#f5e9c8}
+html[data-atlas-theme="dark"] .dashboard-refresh:hover,html[data-atlas-theme="dark"] .dashboard-alert button:hover,html[data-atlas-theme="dark"] .dashboard-button:hover,html[data-atlas-theme="dark"] .redeem-form>button:hover{background:rgba(21,38,64,1);color:#fff2ce}
+html[data-atlas-theme="dark"] .guild-overview-item{border-color:rgba(205,169,91,.2);background:linear-gradient(145deg,rgba(14,25,42,1),rgba(11,19,32,1))}
 html[data-atlas-theme="dark"] .guild-overview-item>span{border-color:rgba(205,169,91,.25);background:rgba(199,169,91,.1);color:#e0bd70}
 html[data-atlas-theme="dark"] .guild-overview-item small{color:#c3b9a5}
-html[data-atlas-theme="dark"] .guild-filters{border-color:rgba(205,169,91,.2);background:rgba(22,18,26,1)}
+html[data-atlas-theme="dark"] .guild-filters{border-color:rgba(205,169,91,.2);background:rgba(11,19,32,1)}
 html[data-atlas-theme="dark"] .guild-filters button{color:#c4baa7}
-html[data-atlas-theme="dark"] .guild-filters button.active{background:rgba(44,35,51,1);color:#f4e3b6}
-html[data-atlas-theme="dark"] .guild-card{border-color:rgba(205,169,91,.2);background:rgba(24,19,28,1);color:#f1e9d8}
-html[data-atlas-theme="dark"] .guild-card-owner:hover{border-color:#b08c42;background:rgba(30,24,35,1)}
-html[data-atlas-theme="dark"] .guild-avatar{background:linear-gradient(145deg,rgba(49,39,57,1),rgba(31,25,35,1));color:#e0bd70}
+html[data-atlas-theme="dark"] .guild-filters button.active{background:rgba(21,38,64,1);color:#f4e3b6}
+html[data-atlas-theme="dark"] .guild-card{border-color:rgba(205,169,91,.2);background:rgba(11,21,35,1);color:#f1e9d8}
+html[data-atlas-theme="dark"] .guild-card-owner:hover{border-color:#b08c42;background:rgba(14,26,44,1)}
+html[data-atlas-theme="dark"] .guild-avatar{background:linear-gradient(145deg,rgba(24,43,72,1),rgba(15,26,44,1));color:#e0bd70}
 html[data-atlas-theme="dark"] .guild-card-copy small{color:#b9ad96}
 html[data-atlas-theme="dark"] .guild-bot-presence-present{color:#9bd2a9!important}
 html[data-atlas-theme="dark"] .guild-bot-presence-absent{color:#e2bd70!important}
 html[data-atlas-theme="dark"] .guild-bot-presence-unavailable{color:#e5aaa0!important}
-html[data-atlas-theme="dark"] .guild-tag{border-color:rgba(205,169,91,.18);background:rgba(33,26,38,1);color:#c8bda6}
-html[data-atlas-theme="dark"] .guild-tag-owner{border-color:rgba(205,169,91,.38);background:rgba(36,29,41,1);color:#ecd28f}
+html[data-atlas-theme="dark"] .guild-tag{border-color:rgba(205,169,91,.18);background:rgba(16,28,48,1);color:#c8bda6}
+html[data-atlas-theme="dark"] .guild-tag-owner{border-color:rgba(205,169,91,.38);background:rgba(17,31,52,1);color:#ecd28f}
 html[data-atlas-theme="dark"] .guild-arrow{color:#d8b65e}
 html[data-atlas-theme="dark"] .guild-invite{background:#dfbd70;border-color:#dfbd70;color:rgba(240,237,233,1)}
 html[data-atlas-theme="dark"] .guild-invite:hover{background:#f0d58e;color:rgba(240,237,233,1)}
-html[data-atlas-theme="dark"] .dashboard-alert{border-color:rgba(224,160,96,.28);background:rgba(68,54,79,0.22);color:#f2d5b4}
+html[data-atlas-theme="dark"] .dashboard-alert{border-color:rgba(224,160,96,.28);background:rgba(33,59,99,0.22);color:#f2d5b4}
 html[data-atlas-theme="dark"] .dashboard-alert p{color:#d7bea2}
 html[data-atlas-theme="dark"] .dashboard-empty{border-color:rgba(205,169,91,.25);color:#dfbd70}
 html[data-atlas-theme="dark"] .dashboard-empty b{color:#f4eddf}
 html[data-atlas-theme="dark"] .dashboard-empty p{color:#c1b69f}
 html[data-atlas-theme="dark"] .dashboard-empty a,html[data-atlas-theme="dark"] .dashboard-back{color:#e2bd70}
-html[data-atlas-theme="dark"] .guild-dev-card{border-color:rgba(205,169,91,.25);background:radial-gradient(ellipse at 50% 0%,rgba(157,119,43,.15),transparent 60%),rgba(24,19,28,1)}
-html[data-atlas-theme="dark"] .guild-dev-icon{border-color:rgba(205,169,91,.28);background:rgba(33,27,38,1);color:#e0bd70}
+html[data-atlas-theme="dark"] .guild-dev-card{border-color:rgba(205,169,91,.25);background:radial-gradient(ellipse at 50% 0%,rgba(157,119,43,.15),transparent 60%),rgba(11,21,35,1)}
+html[data-atlas-theme="dark"] .guild-dev-icon{border-color:rgba(205,169,91,.28);background:rgba(16,29,48,1);color:#e0bd70}
 html[data-atlas-theme="dark"] .guild-dev-card>p{color:#d0c5b0}
 html[data-atlas-theme="dark"] .guild-dev-card>div{color:#9bd2c0}
-html[data-atlas-theme="dark"] .guild-access-denied{border-color:rgba(229,142,124,.26);background:rgba(31,25,36,1)}
+html[data-atlas-theme="dark"] .guild-access-denied{border-color:rgba(229,142,124,.26);background:rgba(15,27,45,1)}
 html[data-atlas-theme="dark"] .guild-access-denied h1{color:#f4eddf}
 html[data-atlas-theme="dark"] .guild-access-denied p{color:#d7bdb6}
-html[data-atlas-theme="dark"] .dashboard-state{background:radial-gradient(ellipse at 50% 20%,rgba(157,119,43,.14),transparent 50%),rgba(15,12,18,1);color:#f4eddf}
-html[data-atlas-theme="dark"] .dashboard-state-icon{background:rgba(33,27,38,1);color:#e0bd70}
+html[data-atlas-theme="dark"] .dashboard-state{background:radial-gradient(ellipse at 50% 20%,rgba(157,119,43,.14),transparent 50%),rgba(7,13,22,1);color:#f4eddf}
+html[data-atlas-theme="dark"] .dashboard-state-icon{background:rgba(16,29,48,1);color:#e0bd70}
 html[data-atlas-theme="dark"] .dashboard-state p{color:#c3b9a5}
 html[data-atlas-theme="dark"] .dashboard-state>a{color:#dfbd70}
 html[data-atlas-theme="dark"] .dashboard-footer{color:#a99f8b}
 html[data-atlas-theme="dark"] .dashboard-loading{color:#d1c7b3}
-html[data-atlas-theme="dark"] .poster-status-card,html[data-atlas-theme="dark"] .guild-entitlements,html[data-atlas-theme="dark"] .server-plan-card,html[data-atlas-theme="dark"] .redeem-form{border-color:rgba(205,169,91,.2);background:rgba(24,19,28,1);color:#f1e9d8}
+html[data-atlas-theme="dark"] .poster-status-card,html[data-atlas-theme="dark"] .guild-entitlements,html[data-atlas-theme="dark"] .server-plan-card,html[data-atlas-theme="dark"] .redeem-form{border-color:rgba(205,169,91,.2);background:rgba(11,21,35,1);color:#f1e9d8}
 html[data-atlas-theme="dark"] .poster-status-card h2,html[data-atlas-theme="dark"] .guild-entitlements h2,html[data-atlas-theme="dark"] .server-plan-card h3,html[data-atlas-theme="dark"] .server-plan-card>strong,html[data-atlas-theme="dark"] .redeem-form-title h2{color:#f4eddf}
 html[data-atlas-theme="dark"] .poster-status-card p,html[data-atlas-theme="dark"] .guild-entitlements p,html[data-atlas-theme="dark"] .server-plan-card>p,html[data-atlas-theme="dark"] .server-plan-card>strong span,html[data-atlas-theme="dark"] .redeem-form-title p{color:#c3b9a5}
-html[data-atlas-theme="dark"] .server-plan-card.featured{border-color:rgba(205,169,91,.35);background:linear-gradient(150deg,rgba(36,29,41,1),rgba(24,19,28,1))}
-html[data-atlas-theme="dark"] .server-plan-card>button{border-color:#8b6c2e;background:rgba(33,27,38,1);color:#f5e9c8}
+html[data-atlas-theme="dark"] .server-plan-card.featured{border-color:rgba(205,169,91,.35);background:linear-gradient(150deg,rgba(17,31,52,1),rgba(11,21,35,1))}
+html[data-atlas-theme="dark"] .server-plan-card>button{border-color:#8b6c2e;background:rgba(16,29,48,1);color:#f5e9c8}
 html[data-atlas-theme="dark"] .plan-free-label{color:#d7c184}
 html[data-atlas-theme="dark"] .redeem-form>label{color:#e2d8c5}
-html[data-atlas-theme="dark"] .redeem-form input,html[data-atlas-theme="dark"] .redeem-form select{border-color:rgba(205,169,91,.25);background:rgba(15,12,18,1);color:#f4eddf}
+html[data-atlas-theme="dark"] .redeem-form input,html[data-atlas-theme="dark"] .redeem-form select{border-color:rgba(205,169,91,.25);background:rgba(7,13,22,1);color:#f4eddf}
 html[data-atlas-theme="dark"] .redeem-form input::placeholder{color:#a99f8b}
 html[data-atlas-theme="dark"] .redeem-form>small,html[data-atlas-theme="dark"] .server-plans-footnote{color:#a99f8b}
-html[data-atlas-theme="dark"] .redeem-inline-note{border-color:rgba(205,169,91,.2);background:rgba(30,24,35,1);color:#d4c9b4}
-html[data-atlas-theme="dark"] .purchase-notice{border-color:rgba(205,169,91,.28);background:rgba(36,29,41,1);color:#f1d99d}
+html[data-atlas-theme="dark"] .redeem-inline-note{border-color:rgba(205,169,91,.2);background:rgba(14,26,44,1);color:#d4c9b4}
+html[data-atlas-theme="dark"] .purchase-notice{border-color:rgba(205,169,91,.28);background:rgba(17,31,52,1);color:#f1d99d}
 html[data-atlas-theme="dark"] .purchase-notice button{color:#f1d99d}
-html[data-atlas-theme="dark"] .redeem-success{border-color:rgba(255,255,255,.12);background:rgba(35,28,40,1);color:#c9efd5}
+html[data-atlas-theme="dark"] .redeem-success{border-color:rgba(255,255,255,.12);background:rgba(16,30,51,1);color:#c9efd5}
 html[data-atlas-theme="dark"] .redeem-success h2{color:#e7faec}
 html[data-atlas-theme="dark"] .redeem-success p{color:#c2ddc9}
-html:where([data-atlas-theme="dark"]) body .guild-bot-presence-present{color:#39734c!important}
-html:where([data-atlas-theme="dark"]) body .guild-bot-presence-absent{color:#93631f!important}
-html:where([data-atlas-theme="dark"]) body .guild-bot-presence-unavailable{color:rgba(206,196,181,1)!important}
-html:where([data-atlas-theme="dark"]) body .guild-invite{border:1px solid #c7a95b;background:rgba(30,24,34,1);color:#fffaf0}
-html:where([data-atlas-theme="dark"]) body .guild-invite:hover{background:rgba(45,36,52,1);color:#fffaf0}
-html[data-atlas-theme="dark"] .atlas-dashboard{background:radial-gradient(ellipse at 12% 0%,rgba(157,119,43,.13),transparent 35%),rgba(15,12,18,1);color:#f4eddf}
-html[data-atlas-theme="dark"] .dashboard-topbar{background:rgba(22,18,26,1);border-color:rgba(205,169,91,.27)}
+@media(max-width:560px){}
+html body .guild-bot-presence-present{color:#39734c!important}
+html body .guild-bot-presence-absent{color:#93631f!important}
+html body .guild-bot-presence-unavailable{color:rgba(206,196,181,1)!important}
+html body .guild-invite{border:1px solid #c7a95b;background:rgba(14,26,43,1);color:#fffaf0}
+html body .guild-invite:hover{background:rgba(22,39,65,1);color:#fffaf0}
+html[data-atlas-theme="dark"] .atlas-dashboard{background:radial-gradient(ellipse at 12% 0%,rgba(157,119,43,.13),transparent 35%),rgba(7,13,22,1);color:#f4eddf}
+html[data-atlas-theme="dark"] .dashboard-topbar{background:rgba(11,19,32,1);border-color:rgba(205,169,91,.27)}
 html[data-atlas-theme="dark"] .dashboard-brand,html[data-atlas-theme="dark"] .dashboard-heading h1,html[data-atlas-theme="dark"] .guild-list-heading h2,html[data-atlas-theme="dark"] .guild-card,html[data-atlas-theme="dark"] .guild-dev-card h2{color:#f4eddf}
 html[data-atlas-theme="dark"] .dashboard-brand small,html[data-atlas-theme="dark"] .dashboard-heading>div>small,html[data-atlas-theme="dark"] .guild-dev-card>small,html[data-atlas-theme="dark"] .server-plans-heading small{color:#dfbd70}
 html[data-atlas-theme="dark"] .dashboard-nav a{color:#c6bda9}
-html[data-atlas-theme="dark"] .dashboard-nav a:hover,html[data-atlas-theme="dark"] .dashboard-nav a.active{background:rgba(36,29,41,1);color:#f7e8bd}
-html[data-atlas-theme="dark"] .dashboard-account-trigger,html[data-atlas-theme="dark"] .dashboard-notification-trigger{background:rgba(30,24,35,1);border-color:rgba(205,169,91,.35);color:#e7c875}
+html[data-atlas-theme="dark"] .dashboard-nav a:hover,html[data-atlas-theme="dark"] .dashboard-nav a.active{background:rgba(17,31,52,1);color:#f7e8bd}
+html[data-atlas-theme="dark"] .dashboard-account-trigger,html[data-atlas-theme="dark"] .dashboard-notification-trigger{background:rgba(14,26,44,1);border-color:rgba(205,169,91,.35);color:#e7c875}
 html[data-atlas-theme="dark"] .dashboard-avatar{background:linear-gradient(145deg,#d9bc70,#71551e);color:rgba(240,237,233,1)}
-html[data-atlas-theme="dark"] .dashboard-account-menu,html[data-atlas-theme="dark"] .dashboard-notification-popover{background:rgba(24,19,28,1);border-color:rgba(205,169,91,.28);color:#f1e9d8}
+html[data-atlas-theme="dark"] .dashboard-account-menu,html[data-atlas-theme="dark"] .dashboard-notification-popover{background:rgba(11,21,35,1);border-color:rgba(205,169,91,.28);color:#f1e9d8}
 html[data-atlas-theme="dark"] .dashboard-account-menu small,html[data-atlas-theme="dark"] .dashboard-notification-popover small,html[data-atlas-theme="dark"] .dashboard-notification-popover>p{color:#c0b69f}
 html[data-atlas-theme="dark"] .dashboard-notification-popover article{border-color:rgba(255,255,255,.12)}
-html[data-atlas-theme="dark"] .dashboard-notification-popover article.unread{background:rgba(35,28,41,1)}
+html[data-atlas-theme="dark"] .dashboard-notification-popover article.unread{background:rgba(17,31,51,1)}
 html[data-atlas-theme="dark"] .dashboard-notification-popover a{color:#e2bd70}
 html[data-atlas-theme="dark"] .dashboard-heading p,html[data-atlas-theme="dark"] .guild-list-heading p,html[data-atlas-theme="dark"] .server-plans-heading p{color:#c3b9a5}
-html[data-atlas-theme="dark"] .dashboard-refresh,html[data-atlas-theme="dark"] .dashboard-alert button,html[data-atlas-theme="dark"] .dashboard-button,html[data-atlas-theme="dark"] .redeem-form>button{background:rgba(33,27,38,1);border-color:#8b6c2e;color:#f5e9c8}
-html[data-atlas-theme="dark"] .guild-overview-item{border-color:rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(29,23,34,1),rgba(22,18,26,1))}
-html[data-atlas-theme="dark"] .guild-overview-item>span{border-color:rgba(255,255,255,.12);background:rgba(36,29,41,1);color:#e0bd70}
+html[data-atlas-theme="dark"] .dashboard-refresh,html[data-atlas-theme="dark"] .dashboard-alert button,html[data-atlas-theme="dark"] .dashboard-button,html[data-atlas-theme="dark"] .redeem-form>button{background:rgba(16,29,48,1);border-color:#8b6c2e;color:#f5e9c8}
+html[data-atlas-theme="dark"] .guild-overview-item{border-color:rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(14,25,42,1),rgba(11,19,32,1))}
+html[data-atlas-theme="dark"] .guild-overview-item>span{border-color:rgba(255,255,255,.12);background:rgba(17,31,52,1);color:#e0bd70}
 html[data-atlas-theme="dark"] .guild-overview-item small{color:#c3b9a5}
-html[data-atlas-theme="dark"] .guild-filters{border-color:rgba(255,255,255,.12);background:rgba(22,18,26,1)}
+html[data-atlas-theme="dark"] .guild-filters{border-color:rgba(255,255,255,.12);background:rgba(11,19,32,1)}
 html[data-atlas-theme="dark"] .guild-filters button{color:#c4baa7}
-html[data-atlas-theme="dark"] .guild-filters button.active{background:rgba(44,35,51,1);color:#f4e3b6}
-html[data-atlas-theme="dark"] .guild-card{border-color:rgba(255,255,255,.12);background:rgba(24,19,28,1);color:#f1e9d8}
-html[data-atlas-theme="dark"] .guild-card-owner:hover{border-color:#b08c42;background:rgba(30,24,35,1)}
-html[data-atlas-theme="dark"] .guild-avatar{background:linear-gradient(145deg,rgba(49,39,57,1),rgba(31,25,35,1));color:#e0bd70}
+html[data-atlas-theme="dark"] .guild-filters button.active{background:rgba(21,38,64,1);color:#f4e3b6}
+html[data-atlas-theme="dark"] .guild-card{border-color:rgba(255,255,255,.12);background:rgba(11,21,35,1);color:#f1e9d8}
+html[data-atlas-theme="dark"] .guild-card-owner:hover{border-color:#b08c42;background:rgba(14,26,44,1)}
+html[data-atlas-theme="dark"] .guild-avatar{background:linear-gradient(145deg,rgba(24,43,72,1),rgba(15,26,44,1));color:#e0bd70}
 html[data-atlas-theme="dark"] .guild-card-copy small{color:#b9ad96}
 html[data-atlas-theme="dark"] .guild-bot-presence-present{color:#9bd2a9!important}
 html[data-atlas-theme="dark"] .guild-bot-presence-absent{color:#e2bd70!important}
 html[data-atlas-theme="dark"] .guild-bot-presence-unavailable{color:#e5aaa0!important}
-html[data-atlas-theme="dark"] .guild-tag{border-color:rgba(255,255,255,.12);background:rgba(33,26,38,1);color:#c8bda6}
-html[data-atlas-theme="dark"] .guild-tag-owner{background:rgba(36,29,41,1);color:#ecd28f}
+html[data-atlas-theme="dark"] .guild-tag{border-color:rgba(255,255,255,.12);background:rgba(16,28,48,1);color:#c8bda6}
+html[data-atlas-theme="dark"] .guild-tag-owner{background:rgba(17,31,52,1);color:#ecd28f}
 html[data-atlas-theme="dark"] .guild-invite{background:#dfbd70;border-color:#dfbd70;color:rgba(240,237,233,1)}
-html[data-atlas-theme="dark"] .dashboard-alert{border-color:#694326;background:rgba(41,33,48,1);color:#f2d5b4}
+html[data-atlas-theme="dark"] .dashboard-alert{border-color:#694326;background:rgba(20,36,60,1);color:#f2d5b4}
 html[data-atlas-theme="dark"] .dashboard-alert p{color:#d7bea2}
 html[data-atlas-theme="dark"] .dashboard-empty{border-color:rgba(255,255,255,.12);color:#dfbd70}
 html[data-atlas-theme="dark"] .dashboard-empty b,html[data-atlas-theme="dark"] .dashboard-state h1{color:#f4eddf}
 html[data-atlas-theme="dark"] .dashboard-empty p,html[data-atlas-theme="dark"] .dashboard-state p{color:#c1b69f}
 html[data-atlas-theme="dark"] .dashboard-empty a,html[data-atlas-theme="dark"] .dashboard-back,html[data-atlas-theme="dark"] .dashboard-state>a{color:#e2bd70}
-html[data-atlas-theme="dark"] .guild-dev-card,html[data-atlas-theme="dark"] .poster-status-card,html[data-atlas-theme="dark"] .guild-entitlements,html[data-atlas-theme="dark"] .server-plan-card,html[data-atlas-theme="dark"] .redeem-form{border-color:rgba(255,255,255,.12);background:rgba(24,19,28,1);color:#f1e9d8}
+html[data-atlas-theme="dark"] .guild-dev-card,html[data-atlas-theme="dark"] .poster-status-card,html[data-atlas-theme="dark"] .guild-entitlements,html[data-atlas-theme="dark"] .server-plan-card,html[data-atlas-theme="dark"] .redeem-form{border-color:rgba(255,255,255,.12);background:rgba(11,21,35,1);color:#f1e9d8}
 html[data-atlas-theme="dark"] .guild-dev-card>p,html[data-atlas-theme="dark"] .poster-status-card p,html[data-atlas-theme="dark"] .guild-entitlements p,html[data-atlas-theme="dark"] .server-plan-card>p,html[data-atlas-theme="dark"] .server-plan-card>strong span,html[data-atlas-theme="dark"] .redeem-form-title p{color:#c3b9a5}
 html[data-atlas-theme="dark"] .server-plan-card h3,html[data-atlas-theme="dark"] .server-plan-card>strong,html[data-atlas-theme="dark"] .poster-status-card h2,html[data-atlas-theme="dark"] .guild-entitlements h2{color:#f4eddf}
 html[data-atlas-theme="dark"] .redeem-form>label{color:#e2d8c5}
-html[data-atlas-theme="dark"] .redeem-form input,html[data-atlas-theme="dark"] .redeem-form select{border-color:rgba(255,255,255,.12);background:rgba(15,12,18,1);color:#f4eddf}
+html[data-atlas-theme="dark"] .redeem-form input,html[data-atlas-theme="dark"] .redeem-form select{border-color:rgba(255,255,255,.12);background:rgba(7,13,22,1);color:#f4eddf}
 html[data-atlas-theme="dark"] .redeem-form>small,html[data-atlas-theme="dark"] .server-plans-footnote,html[data-atlas-theme="dark"] .dashboard-footer{color:#a99f8b}
-html[data-atlas-theme="dark"] .redeem-inline-note{border-color:rgba(255,255,255,.12);background:rgba(30,24,35,1);color:#d4c9b4}
-html[data-atlas-theme="dark"] .purchase-notice{border-color:rgba(255,255,255,.12);background:rgba(36,29,41,1);color:#f1d99d}
-html[data-atlas-theme="dark"] .redeem-success{border-color:rgba(255,255,255,.12);background:rgba(35,28,40,1);color:#c9efd5}
+html[data-atlas-theme="dark"] .redeem-inline-note{border-color:rgba(255,255,255,.12);background:rgba(14,26,44,1);color:#d4c9b4}
+html[data-atlas-theme="dark"] .purchase-notice{border-color:rgba(255,255,255,.12);background:rgba(17,31,52,1);color:#f1d99d}
+html[data-atlas-theme="dark"] .redeem-success{border-color:rgba(255,255,255,.12);background:rgba(16,30,51,1);color:#c9efd5}
 html[data-atlas-theme="dark"] .redeem-success h2{color:#e7faec}
 html[data-atlas-theme="dark"] .redeem-success p{color:#c2ddc9}
-html[data-atlas-theme="dark"] .dashboard-state{background:radial-gradient(ellipse at 50% 20%,rgba(157,119,43,.14),transparent 50%),rgba(15,12,18,1);color:#f4eddf}
-html[data-atlas-theme="dark"] .dashboard-state-icon{background:rgba(33,27,38,1);color:#e0bd70}
+html[data-atlas-theme="dark"] .dashboard-state{background:radial-gradient(ellipse at 50% 20%,rgba(157,119,43,.14),transparent 50%),rgba(7,13,22,1);color:#f4eddf}
+html[data-atlas-theme="dark"] .dashboard-state-icon{background:rgba(16,29,48,1);color:#e0bd70}
 html[data-atlas-theme="dark"] .dashboard-loading{color:#d1c7b3}
-html[data-atlas-theme="dark"] .guild-access-denied{border-color:rgba(255,255,255,.12);background:rgba(31,25,36,1)}
+html[data-atlas-theme="dark"] .guild-access-denied{border-color:rgba(255,255,255,.12);background:rgba(15,27,45,1)}
 html[data-atlas-theme="dark"] .guild-access-denied h1{color:#f4eddf}
 html[data-atlas-theme="dark"] .guild-access-denied p{color:#d7bdb6}
-@media(max-width:560px){html:where([data-atlas-theme="dark"]) body .dashboard-nav{border-top:1px solid rgba(142,106,39,.16)}
+@media(max-width:560px){}
+@media(max-width:560px){html body .dashboard-nav{border-top:1px solid rgba(142,106,39,.16)}
 }
-html:where([data-atlas-theme="dark"]) body .dashboard-nav-redeem{border:0;background:transparent;color:#a9c2d1}
-html:where([data-atlas-theme="dark"]) body .dashboard-nav-redeem:hover,html:where([data-atlas-theme="dark"]) body .dashboard-nav-redeem.active{background:rgba(82,177,214,.13);color:#e7faff}
-html:where([data-atlas-theme="dark"]) body .dashboard-inline-action{border:0;background:transparent;color:#80601e}
-html:where([data-atlas-theme="dark"]) body .dashboard-inline-action:hover{color:#a77e31}
+@media(max-width:360px){}
+@media(prefers-reduced-motion:reduce){}
+html body .dashboard-nav-redeem{border:0;background:transparent;color:#a9c2d1}
+html body .dashboard-nav-redeem:hover,html body .dashboard-nav-redeem.active{background:rgba(82,177,214,.13);color:#e7faff}
+html body .dashboard-inline-action{border:0;background:transparent;color:#80601e}
+html body .dashboard-inline-action:hover{color:#a77e31}
 html[data-atlas-theme="dark"] .dashboard-inline-action{color:#e0bd70}
 html[data-atlas-theme="dark"] .dashboard-nav-redeem{color:#c6bda9}
-html[data-atlas-theme="dark"] .dashboard-nav-redeem:hover,html[data-atlas-theme="dark"] .dashboard-nav-redeem.active{background:rgba(36,29,41,1);color:#f7e8bd}
-html:where([data-atlas-theme="dark"]) body .admin-shell{background:radial-gradient(ellipse at 75% 5%,rgba(23,102,163,.2),transparent 45%),rgba(22,18,25,1);color:#edf7fc}
-html:where([data-atlas-theme="dark"]) body .admin-login{border:1px solid rgba(255,255,255,.12);background:rgba(32,26,37,0.84)}
-html:where([data-atlas-theme="dark"]) body .admin-login>small{color:#8fdcf2}
-html:where([data-atlas-theme="dark"]) body .admin-login>p{color:#b7cedd}
-html:where([data-atlas-theme="dark"]) body .admin-back{color:#a9dbed}
-html:where([data-atlas-theme="dark"]) body .admin-login label,html:where([data-atlas-theme="dark"]) body .admin-form label{color:#cbe0ed}
-html:where([data-atlas-theme="dark"]) body .admin-login input,html:where([data-atlas-theme="dark"]) body .admin-form input,html:where([data-atlas-theme="dark"]) body .admin-form textarea,html:where([data-atlas-theme="dark"]) body .password-banner input,html:where([data-atlas-theme="dark"]) body .admin-feature select{border:1px solid rgba(255,255,255,.12);background:rgba(15,12,18,0.68);color:#effaff}
-html:where([data-atlas-theme="dark"]) body .admin-login form>button,html:where([data-atlas-theme="dark"]) body .admin-form>button,html:where([data-atlas-theme="dark"]) body .password-banner button,html:where([data-atlas-theme="dark"]) body .admin-subhead>button{border:0;background:linear-gradient(120deg,rgba(33,27,38,0.8),#72d2ee);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-security{color:#90acbd!important}
-html:where([data-atlas-theme="dark"]) body .admin-sidebar{border-inline-end:1px solid rgba(255,255,255,.12);background:rgba(18,15,21,0.72)}
-html:where([data-atlas-theme="dark"]) body .admin-sidebar-brand small{color:#84d8f0}
-html:where([data-atlas-theme="dark"]) body .admin-sidebar-label{color:#7694a8}
-html:where([data-atlas-theme="dark"]) body .admin-sidebar>button{border:0;background:transparent;color:#a9c0cf}
-html:where([data-atlas-theme="dark"]) body .admin-sidebar>button.active,html:where([data-atlas-theme="dark"]) body .admin-sidebar>button:hover{background:rgba(82,177,214,.13);color:#ecfaff}
-html:where([data-atlas-theme="dark"]) body .admin-side-bottom{border-top:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-side-bottom span{color:#b8d0df}
-html:where([data-atlas-theme="dark"]) body .admin-side-bottom i,html:where([data-atlas-theme="dark"]) body .admin-dot{background:#5be0bd}
-html:where([data-atlas-theme="dark"]) body .admin-side-bottom button{border:0;background:transparent;color:#aac2d0}
-html:where([data-atlas-theme="dark"]) body .admin-content>header small{color:#7cbcd7}
-html:where([data-atlas-theme="dark"]) body .admin-content>header>a{color:#98ddf2}
-html:where([data-atlas-theme="dark"]) body .admin-card{border:1px solid rgba(255,255,255,.12);background:rgba(32,26,37,0.69)}
-html:where([data-atlas-theme="dark"]) body .admin-card>small{color:#8daabd}
-html:where([data-atlas-theme="dark"]) body .admin-card p,html:where([data-atlas-theme="dark"]) body .admin-subhead p{color:#aac0cf}
-html:where([data-atlas-theme="dark"]) body .admin-card a{color:#8cdbf2}
-html:where([data-atlas-theme="dark"]) body .admin-feature{border-top:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-feature button{border:0;background:transparent;color:#82d9ef}
-html:where([data-atlas-theme="dark"]) body .admin-feature label,html:where([data-atlas-theme="dark"]) body .admin-feature details label{color:#bed3e0}
-html:where([data-atlas-theme="dark"]) body .admin-feature details{color:#c5dce8}
-html:where([data-atlas-theme="dark"]) body .admin-empty{border:1px dashed rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-error,html:where([data-atlas-theme="dark"]) body .admin-toast{background:rgba(159,48,48,.2);color:#ffd4d1;border:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-error button{background:transparent;border:0;color:inherit}
-html:where([data-atlas-theme="dark"]) body .admin-toast{background:rgba(27,130,117,.18);color:#b4f4de}
-html:where([data-atlas-theme="dark"]) body .password-banner{border-color:rgba(247,203,117,.3)}
-html:where([data-atlas-theme="dark"]) body .admin-footnote{color:#7d9bad}
-html:where([data-atlas-theme="dark"]) body .admin-add-form{border:1px solid rgba(116,206,235,.27);background:rgba(18,15,21,0.48)}
-html:where([data-atlas-theme="dark"]) body .admin-role-notice{background:rgba(232,177,89,.1);border:1px solid rgba(232,177,89,.27);color:#f2d7a6!important}
-html:where([data-atlas-theme="dark"]) body .admin-add-fields>label,html:where([data-atlas-theme="dark"]) body .admin-inline-field{color:#cbe0ed}
-html:where([data-atlas-theme="dark"]) body .admin-add-fields input,html:where([data-atlas-theme="dark"]) body .admin-add-fields select,html:where([data-atlas-theme="dark"]) body .admin-inline-field select{border:1px solid rgba(255,255,255,.12);background:rgba(26,21,30,1);color:#effaff}
-html:where([data-atlas-theme="dark"]) body .admin-password-help{color:#98b4c5}
-html:where([data-atlas-theme="dark"]) body .admin-show-password{border:0;background:transparent;color:#91d9ef}
-html:where([data-atlas-theme="dark"]) body .admin-permission-set{border:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-permission-set legend{color:#cbe0ed}
-html:where([data-atlas-theme="dark"]) body .admin-permission-set label,html:where([data-atlas-theme="dark"]) body .admin-edit-permissions label{color:#c1d4df}
-html:where([data-atlas-theme="dark"]) body .admin-permission-set small{color:#7f9aad}
-html:where([data-atlas-theme="dark"]) body .admin-add-actions button{border:0;background:linear-gradient(120deg,rgba(33,27,38,0.8),#72d2ee);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-add-actions .admin-cancel{background:transparent;border:1px solid rgba(255,255,255,.12);color:#c6dbe7}
-html:where([data-atlas-theme="dark"]) body .admin-account{border-top:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-account-status,html:where([data-atlas-theme="dark"]) body .admin-role-badge{background:rgba(69,198,156,.12);color:#9ce5cd}
-html:where([data-atlas-theme="dark"]) body .admin-account-status.inactive{background:rgba(235,140,116,.12);color:#ffb7a7}
-html:where([data-atlas-theme="dark"]) body .admin-role-badge{background:rgba(91,177,216,.13);color:#a7e2f2}
-html:where([data-atlas-theme="dark"]) body .admin-active-toggle{color:#bdd3df}
-html:where([data-atlas-theme="dark"]) body .admin-edit-permissions{color:#c5dce8}
-html:where([data-atlas-theme="dark"]) body .admin-edit-permissions summary{color:#91d9ef}
-html:where([data-atlas-theme="dark"]) body .admin-plan>label{color:#cbe0ed}
-html:where([data-atlas-theme="dark"]) body .admin-price-input input,html:where([data-atlas-theme="dark"]) body .admin-code-form input,html:where([data-atlas-theme="dark"]) body .admin-code-form select{border:1px solid rgba(255,255,255,.12);background:rgba(26,21,30,1);color:#effaff}
-html:where([data-atlas-theme="dark"]) body .admin-price-input>span{color:#93bbce}
-html:where([data-atlas-theme="dark"]) body .admin-code-form>label{color:#cbe0ed}
-html:where([data-atlas-theme="dark"]) body .admin-code-form button,html:where([data-atlas-theme="dark"]) body .admin-generated-code button{border:0;background:linear-gradient(120deg,rgba(33,27,38,0.8),#72d2ee);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-generated-code{border:1px solid rgba(91,224,189,.42);background:rgba(27,130,117,.13)}
-html:where([data-atlas-theme="dark"]) body .admin-generated-code b{color:#b4f4de}
-html:where([data-atlas-theme="dark"]) body .admin-generated-code p{color:#b6cec9}
-html:where([data-atlas-theme="dark"]) body .admin-generated-code code{border:1px solid rgba(91,224,189,.25);background:rgba(19,15,23,1);color:#d5fff0}
-html:where([data-atlas-theme="dark"]) body .admin-code-row{border-top:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-code-row>div:nth-child(2) small{color:#8daabd}
-@media(max-width:560px){html:where([data-atlas-theme="dark"]) body .admin-sidebar{border-inline-end:0;border-bottom:1px solid rgba(255,255,255,.12);background:rgba(22,18,25,1)}
-html:where([data-atlas-theme="dark"]) body .admin-side-bottom{border:0}
+html[data-atlas-theme="dark"] .dashboard-nav-redeem:hover,html[data-atlas-theme="dark"] .dashboard-nav-redeem.active{background:rgba(17,31,52,1);color:#f7e8bd}
+@media(max-width:760px){}
+@media (max-width:700px){}
+html body .admin-shell{background:radial-gradient(ellipse at 75% 5%,rgba(23,102,163,.2),transparent 45%),rgba(10,19,32,1);color:#edf7fc}
+html body .admin-login{border:1px solid rgba(255,255,255,.12);background:rgba(15,28,47,0.84)}
+html body .admin-login>small{color:#8fdcf2}
+html body .admin-login>p{color:#b7cedd}
+html body .admin-back{color:#a9dbed}
+html body .admin-login label,html body .admin-form label{color:#cbe0ed}
+html body .admin-login input,html body .admin-form input,html body .admin-form textarea,html body .password-banner input,html body .admin-feature select{border:1px solid rgba(255,255,255,.12);background:rgba(7,13,22,0.68);color:#effaff}
+html body .admin-login form>button,html body .admin-form>button,html body .password-banner button,html body .admin-subhead>button{border:0;background:linear-gradient(120deg,rgba(16,29,48,0.8),#72d2ee);color:rgba(240,237,233,1)}
+html body .admin-security{color:#90acbd!important}
+html body .admin-sidebar{border-inline-end:1px solid rgba(255,255,255,.12);background:rgba(9,16,27,0.72)}
+html body .admin-sidebar-brand small{color:#84d8f0}
+html body .admin-sidebar-label{color:#7694a8}
+html body .admin-sidebar>button{border:0;background:transparent;color:#a9c0cf}
+html body .admin-sidebar>button.active,html body .admin-sidebar>button:hover{background:rgba(82,177,214,.13);color:#ecfaff}
+html body .admin-side-bottom{border-top:1px solid rgba(255,255,255,.12)}
+html body .admin-side-bottom span{color:#b8d0df}
+html body .admin-side-bottom i,html body .admin-dot{background:#5be0bd}
+html body .admin-side-bottom button{border:0;background:transparent;color:#aac2d0}
+html body .admin-content>header small{color:#7cbcd7}
+html body .admin-content>header>a{color:#98ddf2}
+html body .admin-card{border:1px solid rgba(255,255,255,.12);background:rgba(15,28,47,0.69)}
+html body .admin-card>small{color:#8daabd}
+html body .admin-card p,html body .admin-subhead p{color:#aac0cf}
+html body .admin-card a{color:#8cdbf2}
+html body .admin-feature{border-top:1px solid rgba(255,255,255,.12)}
+html body .admin-feature button{border:0;background:transparent;color:#82d9ef}
+html body .admin-feature label,html body .admin-feature details label{color:#bed3e0}
+html body .admin-feature details{color:#c5dce8}
+html body .admin-empty{border:1px dashed rgba(255,255,255,.12)}
+html body .admin-error,html body .admin-toast{background:rgba(159,48,48,.2);color:#ffd4d1;border:1px solid rgba(255,255,255,.12)}
+html body .admin-error button{background:transparent;border:0;color:inherit}
+html body .admin-toast{background:rgba(27,130,117,.18);color:#b4f4de}
+html body .password-banner{border-color:rgba(247,203,117,.3)}
+html body .admin-footnote{color:#7d9bad}
+html body .admin-add-form{border:1px solid rgba(116,206,235,.27);background:rgba(9,16,27,0.48)}
+html body .admin-role-notice{background:rgba(232,177,89,.1);border:1px solid rgba(232,177,89,.27);color:#f2d7a6!important}
+html body .admin-add-fields>label,html body .admin-inline-field{color:#cbe0ed}
+html body .admin-add-fields input,html body .admin-add-fields select,html body .admin-inline-field select{border:1px solid rgba(255,255,255,.12);background:rgba(12,22,38,1);color:#effaff}
+html body .admin-password-help{color:#98b4c5}
+html body .admin-show-password{border:0;background:transparent;color:#91d9ef}
+html body .admin-permission-set{border:1px solid rgba(255,255,255,.12)}
+html body .admin-permission-set legend{color:#cbe0ed}
+html body .admin-permission-set label,html body .admin-edit-permissions label{color:#c1d4df}
+html body .admin-permission-set small{color:#7f9aad}
+html body .admin-add-actions button{border:0;background:linear-gradient(120deg,rgba(16,29,48,0.8),#72d2ee);color:rgba(240,237,233,1)}
+html body .admin-add-actions .admin-cancel{background:transparent;border:1px solid rgba(255,255,255,.12);color:#c6dbe7}
+html body .admin-account{border-top:1px solid rgba(255,255,255,.12)}
+html body .admin-account-status,html body .admin-role-badge{background:rgba(69,198,156,.12);color:#9ce5cd}
+html body .admin-account-status.inactive{background:rgba(235,140,116,.12);color:#ffb7a7}
+html body .admin-role-badge{background:rgba(91,177,216,.13);color:#a7e2f2}
+html body .admin-active-toggle{color:#bdd3df}
+html body .admin-edit-permissions{color:#c5dce8}
+html body .admin-edit-permissions summary{color:#91d9ef}
+html body .admin-plan>label{color:#cbe0ed}
+html body .admin-price-input input,html body .admin-code-form input,html body .admin-code-form select{border:1px solid rgba(255,255,255,.12);background:rgba(12,22,38,1);color:#effaff}
+html body .admin-price-input>span{color:#93bbce}
+html body .admin-code-form>label{color:#cbe0ed}
+html body .admin-code-form button,html body .admin-generated-code button{border:0;background:linear-gradient(120deg,rgba(16,29,48,0.8),#72d2ee);color:rgba(240,237,233,1)}
+html body .admin-generated-code{border:1px solid rgba(91,224,189,.42);background:rgba(27,130,117,.13)}
+html body .admin-generated-code b{color:#b4f4de}
+html body .admin-generated-code p{color:#b6cec9}
+html body .admin-generated-code code{border:1px solid rgba(91,224,189,.25);background:rgba(9,17,28,1);color:#d5fff0}
+html body .admin-code-row{border-top:1px solid rgba(255,255,255,.12)}
+html body .admin-code-row>div:nth-child(2) small{color:#8daabd}
+@media(max-width:850px){}
+@media(max-width:560px){html body .admin-sidebar{border-inline-end:0;border-bottom:1px solid rgba(255,255,255,.12);background:rgba(10,19,32,1)}
+html body .admin-side-bottom{border:0}
 }
-html:where([data-atlas-theme="dark"]) body .admin-shell{background:radial-gradient(ellipse at 75% 5%,rgba(198,164,88,.13),transparent 44%),rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-login,html:where([data-atlas-theme="dark"]) body .admin-card{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .admin-login>small,html:where([data-atlas-theme="dark"]) body .admin-content>header small{color:#8d6b2b}
-html:where([data-atlas-theme="dark"]) body .admin-login h1,html:where([data-atlas-theme="dark"]) body .admin-content h1,html:where([data-atlas-theme="dark"]) body .admin-card h2,html:where([data-atlas-theme="dark"]) body .admin-add-form h3{color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-login>p,html:where([data-atlas-theme="dark"]) body .admin-card p,html:where([data-atlas-theme="dark"]) body .admin-subhead p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-back,html:where([data-atlas-theme="dark"]) body .admin-content>header>a,html:where([data-atlas-theme="dark"]) body .admin-card a{color:#83621f}
-html:where([data-atlas-theme="dark"]) body .admin-login label,html:where([data-atlas-theme="dark"]) body .admin-form label,html:where([data-atlas-theme="dark"]) body .admin-add-fields>label,html:where([data-atlas-theme="dark"]) body .admin-inline-field,html:where([data-atlas-theme="dark"]) body .admin-plan>label,html:where([data-atlas-theme="dark"]) body .admin-code-form>label{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-login input,html:where([data-atlas-theme="dark"]) body .admin-form input,html:where([data-atlas-theme="dark"]) body .admin-form textarea,html:where([data-atlas-theme="dark"]) body .password-banner input,html:where([data-atlas-theme="dark"]) body .admin-add-fields input,html:where([data-atlas-theme="dark"]) body .admin-add-fields select,html:where([data-atlas-theme="dark"]) body .admin-inline-field select,html:where([data-atlas-theme="dark"]) body .admin-price-input input,html:where([data-atlas-theme="dark"]) body .admin-code-form input,html:where([data-atlas-theme="dark"]) body .admin-code-form select{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-login form>button,html:where([data-atlas-theme="dark"]) body .admin-form>button,html:where([data-atlas-theme="dark"]) body .password-banner button,html:where([data-atlas-theme="dark"]) body .admin-subhead>button,html:where([data-atlas-theme="dark"]) body .admin-add-actions button,html:where([data-atlas-theme="dark"]) body .admin-code-form button,html:where([data-atlas-theme="dark"]) body .admin-generated-code button{background:linear-gradient(125deg,#dfc47f,#bd913b);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-security{color:rgba(206,196,181,1)!important}
-html:where([data-atlas-theme="dark"]) body .admin-sidebar{border-color:rgba(255,255,255,.12);background:rgba(21,17,24,1)}
-html:where([data-atlas-theme="dark"]) body .admin-sidebar-brand{color:#fffaf0}
-html:where([data-atlas-theme="dark"]) body .admin-sidebar-brand small{color:#dfc47f}
-html:where([data-atlas-theme="dark"]) body .admin-sidebar-label{color:#aaa18e}
-html:where([data-atlas-theme="dark"]) body .admin-sidebar>button{color:#d2cbbb}
-html:where([data-atlas-theme="dark"]) body .admin-sidebar>button.active,html:where([data-atlas-theme="dark"]) body .admin-sidebar>button:hover{background:rgba(199,163,82,.17);color:#f4d88e}
-html:where([data-atlas-theme="dark"]) body .admin-side-bottom{border-color:rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-side-bottom span{color:#e5ddcb}
-html:where([data-atlas-theme="dark"]) body .admin-side-bottom i,html:where([data-atlas-theme="dark"]) body .admin-dot{background:#c7a24e}
-html:where([data-atlas-theme="dark"]) body .admin-side-bottom button{color:#d8cfbd}
-html:where([data-atlas-theme="dark"]) body .admin-feature{border-color:rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-feature label,html:where([data-atlas-theme="dark"]) body .admin-feature details label,html:where([data-atlas-theme="dark"]) body .admin-account-controls,html:where([data-atlas-theme="dark"]) body .admin-account-main{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-empty{border-color:rgba(255,255,255,.12);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-error{background:rgba(33,27,38,0.8);color:#813e32;border-color:rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-toast{background:rgba(33,27,38,0.8);color:rgba(206,196,181,1);border-color:rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .password-banner{border-color:#ddc88f;background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .password-banner p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-footnote{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-add-form{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .admin-role-notice{background:rgba(33,27,38,0.8);border-color:rgba(255,255,255,.12);color:rgba(206,196,181,1)!important}
-html:where([data-atlas-theme="dark"]) body .admin-add-fields input,html:where([data-atlas-theme="dark"]) body .admin-add-fields select,html:where([data-atlas-theme="dark"]) body .admin-inline-field select{background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .admin-password-help{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-show-password,html:where([data-atlas-theme="dark"]) body .admin-edit-permissions summary{color:#83621f}
-html:where([data-atlas-theme="dark"]) body .admin-permission-set{border-color:rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-permission-set legend{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-permission-set label,html:where([data-atlas-theme="dark"]) body .admin-edit-permissions label{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-permission-set small{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-add-actions .admin-cancel{background:transparent;border-color:rgba(255,255,255,.12);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-account{border-color:rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-account-main>p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-account-status{background:rgba(33,27,38,0.8);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-account-status.inactive{background:rgba(33,27,38,0.8);color:#874c40}
-html:where([data-atlas-theme="dark"]) body .admin-role-badge{background:rgba(33,27,38,0.8);color:#785c22}
-html:where([data-atlas-theme="dark"]) body .admin-plan-grid .admin-card{background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .admin-plan h2{color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-price-input>span{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-code-form button,html:where([data-atlas-theme="dark"]) body .admin-generated-code button{border:0}
-html:where([data-atlas-theme="dark"]) body .admin-generated-code{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .admin-generated-code b{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-generated-code p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-generated-code code{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-code-row{border-color:rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-code-row>div:nth-child(2) small{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-login .admin-remember{color:rgba(206,196,181,1)}
-@media(max-width:560px){html:where([data-atlas-theme="dark"]) body .admin-sidebar{background:rgba(21,17,24,1);border-color:rgba(255,255,255,.12)}
+html body .admin-shell{background:radial-gradient(ellipse at 75% 5%,rgba(198,164,88,.13),transparent 44%),rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .admin-login,html body .admin-card{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8)}
+html body .admin-login>small,html body .admin-content>header small{color:#8d6b2b}
+html body .admin-login h1,html body .admin-content h1,html body .admin-card h2,html body .admin-add-form h3{color:rgba(240,237,233,1)}
+html body .admin-login>p,html body .admin-card p,html body .admin-subhead p{color:rgba(206,196,181,1)}
+html body .admin-back,html body .admin-content>header>a,html body .admin-card a{color:#83621f}
+html body .admin-login label,html body .admin-form label,html body .admin-add-fields>label,html body .admin-inline-field,html body .admin-plan>label,html body .admin-code-form>label{color:rgba(206,196,181,1)}
+html body .admin-login input,html body .admin-form input,html body .admin-form textarea,html body .password-banner input,html body .admin-add-fields input,html body .admin-add-fields select,html body .admin-inline-field select,html body .admin-price-input input,html body .admin-code-form input,html body .admin-code-form select{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .admin-login form>button,html body .admin-form>button,html body .password-banner button,html body .admin-subhead>button,html body .admin-add-actions button,html body .admin-code-form button,html body .admin-generated-code button{background:linear-gradient(125deg,#dfc47f,#bd913b);color:rgba(240,237,233,1)}
+html body .admin-security{color:rgba(206,196,181,1)!important}
+html body .admin-sidebar{border-color:rgba(255,255,255,.12);background:rgba(10,18,30,1)}
+html body .admin-sidebar-brand{color:#fffaf0}
+html body .admin-sidebar-brand small{color:#dfc47f}
+html body .admin-sidebar-label{color:#aaa18e}
+html body .admin-sidebar>button{color:#d2cbbb}
+html body .admin-sidebar>button.active,html body .admin-sidebar>button:hover{background:rgba(199,163,82,.17);color:#f4d88e}
+html body .admin-side-bottom{border-color:rgba(255,255,255,.12)}
+html body .admin-side-bottom span{color:#e5ddcb}
+html body .admin-side-bottom i,html body .admin-dot{background:#c7a24e}
+html body .admin-side-bottom button{color:#d8cfbd}
+html body .admin-feature{border-color:rgba(255,255,255,.12)}
+html body .admin-feature label,html body .admin-feature details label,html body .admin-account-controls,html body .admin-account-main{color:rgba(206,196,181,1)}
+html body .admin-empty{border-color:rgba(255,255,255,.12);color:rgba(206,196,181,1)}
+html body .admin-error{background:rgba(16,29,48,0.8);color:#813e32;border-color:rgba(255,255,255,.12)}
+html body .admin-toast{background:rgba(16,29,48,0.8);color:rgba(206,196,181,1);border-color:rgba(255,255,255,.12)}
+html body .password-banner{border-color:#ddc88f;background:rgba(16,29,48,0.8)}
+html body .password-banner p{color:rgba(206,196,181,1)}
+html body .admin-footnote{color:rgba(206,196,181,1)}
+html body .admin-add-form{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8)}
+html body .admin-role-notice{background:rgba(16,29,48,0.8);border-color:rgba(255,255,255,.12);color:rgba(206,196,181,1)!important}
+html body .admin-add-fields input,html body .admin-add-fields select,html body .admin-inline-field select{background:rgba(16,29,48,0.8)}
+html body .admin-password-help{color:rgba(206,196,181,1)}
+html body .admin-show-password,html body .admin-edit-permissions summary{color:#83621f}
+html body .admin-permission-set{border-color:rgba(255,255,255,.12)}
+html body .admin-permission-set legend{color:rgba(206,196,181,1)}
+html body .admin-permission-set label,html body .admin-edit-permissions label{color:rgba(206,196,181,1)}
+html body .admin-permission-set small{color:rgba(206,196,181,1)}
+html body .admin-add-actions .admin-cancel{background:transparent;border-color:rgba(255,255,255,.12);color:rgba(206,196,181,1)}
+html body .admin-account{border-color:rgba(255,255,255,.12)}
+html body .admin-account-main>p{color:rgba(206,196,181,1)}
+html body .admin-account-status{background:rgba(16,29,48,0.8);color:rgba(206,196,181,1)}
+html body .admin-account-status.inactive{background:rgba(16,29,48,0.8);color:#874c40}
+html body .admin-role-badge{background:rgba(16,29,48,0.8);color:#785c22}
+html body .admin-plan-grid .admin-card{background:rgba(16,29,48,0.8)}
+html body .admin-plan h2{color:rgba(240,237,233,1)}
+html body .admin-price-input>span{color:rgba(206,196,181,1)}
+html body .admin-code-form button,html body .admin-generated-code button{border:0}
+html body .admin-generated-code{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8)}
+html body .admin-generated-code b{color:rgba(206,196,181,1)}
+html body .admin-generated-code p{color:rgba(206,196,181,1)}
+html body .admin-generated-code code{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(206,196,181,1)}
+html body .admin-code-row{border-color:rgba(255,255,255,.12)}
+html body .admin-code-row>div:nth-child(2) small{color:rgba(206,196,181,1)}
+html body .admin-login .admin-remember{color:rgba(206,196,181,1)}
+@media(max-width:560px){html body .admin-sidebar{background:rgba(10,18,30,1);border-color:rgba(255,255,255,.12)}
 }
-html:where([data-atlas-theme="dark"]) body .atlas-discord-user{border-top:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .atlas-discord-user>img{background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .atlas-discord-user small{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-discord-user .user-ban-reason{color:#a34434}
-html:where([data-atlas-theme="dark"]) body .atlas-discord-user>button,html:where([data-atlas-theme="dark"]) body .atlas-notice-form>button{border:0;background:rgba(30,24,34,1);color:#fffaf0}
-html:where([data-atlas-theme="dark"]) body .atlas-discord-user>button.user-unban{background:rgba(33,27,38,0.8);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-notice-form>label{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-notice-form input,html:where([data-atlas-theme="dark"]) body .atlas-notice-form select,html:where([data-atlas-theme="dark"]) body .notice-tools select{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .notice-tools>button{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .notice-tools label{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-notice-editor{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-notice-editor:empty:before{color:#958d7e}
-html:where([data-atlas-theme="dark"]) body .atlas-notice-form>small{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-add-actions button:not(:disabled){background:#bd913b;color:rgba(240,237,233,1)}
-@media(max-width:560px){html:where([data-atlas-theme="dark"]) body .admin-sidebar::-webkit-scrollbar-thumb{background:#bd913b}
+html body .atlas-discord-user{border-top:1px solid rgba(255,255,255,.12)}
+html body .atlas-discord-user>img{background:rgba(16,29,48,0.8)}
+html body .atlas-discord-user small{color:rgba(206,196,181,1)}
+html body .atlas-discord-user .user-ban-reason{color:#a34434}
+html body .atlas-discord-user>button,html body .atlas-notice-form>button{border:0;background:rgba(14,26,43,1);color:#fffaf0}
+html body .atlas-discord-user>button.user-unban{background:rgba(16,29,48,0.8);color:rgba(206,196,181,1)}
+html body .atlas-notice-form>label{color:rgba(206,196,181,1)}
+html body .atlas-notice-form input,html body .atlas-notice-form select,html body .notice-tools select{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .notice-tools>button{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .notice-tools label{color:rgba(206,196,181,1)}
+html body .atlas-notice-editor{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .atlas-notice-editor:empty:before{color:#958d7e}
+html body .atlas-notice-form>small{color:rgba(206,196,181,1)}
+html body .admin-add-actions button:not(:disabled){background:#bd913b;color:rgba(240,237,233,1)}
+@media(max-width:560px){}
+@media(max-width:560px){html body .admin-sidebar::-webkit-scrollbar-thumb{background:#bd913b}
 }
-@media(max-width:560px){html:where([data-atlas-theme="dark"]) body .admin-menu-trigger{border:1px solid rgba(255,255,255,.12);background:rgba(30,24,34,1);color:#fffaf0}
-html:where([data-atlas-theme="dark"]) body .admin-sidebar{border:0}
-html:where([data-atlas-theme="dark"]) body .admin-drawer-close{border:0;background:transparent;color:inherit}
-html:where([data-atlas-theme="dark"]) body .admin-drawer-overlay{border:0;background:rgba(14,11,17,0.8)}
+@media(max-width:560px){html body .admin-menu-trigger{border:1px solid rgba(255,255,255,.12);background:rgba(14,26,43,1);color:#fffaf0}
+html body .admin-sidebar{border:0}
+html body .admin-drawer-close{border:0;background:transparent;color:inherit}
+html body .admin-drawer-overlay{border:0;background:rgba(7,12,21,0.8)}
 }
-html:where([data-atlas-theme="dark"]) body .admin-plan label{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-plan input:not([type=checkbox]),html:where([data-atlas-theme="dark"]) body .admin-plan textarea{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-plan-save{border:0;background:rgba(30,24,34,1);color:#fffaf0}
-html[data-atlas-theme="dark"] .admin-shell{background:radial-gradient(ellipse at 75% 5%,rgba(157,119,43,.14),transparent 44%),rgba(15,12,18,1);color:#f4eddf}
-html[data-atlas-theme="dark"] .admin-login,html[data-atlas-theme="dark"] .admin-card{border-color:rgba(255,255,255,.12);background:rgba(24,19,28,1);color:#f1e9d8}
+html body .admin-plan label{color:rgba(206,196,181,1)}
+html body .admin-plan input:not([type=checkbox]),html body .admin-plan textarea{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .admin-plan-save{border:0;background:rgba(14,26,43,1);color:#fffaf0}
+html[data-atlas-theme="dark"] .admin-shell{background:radial-gradient(ellipse at 75% 5%,rgba(157,119,43,.14),transparent 44%),rgba(7,13,22,1);color:#f4eddf}
+html[data-atlas-theme="dark"] .admin-login,html[data-atlas-theme="dark"] .admin-card{border-color:rgba(255,255,255,.12);background:rgba(11,21,35,1);color:#f1e9d8}
 html[data-atlas-theme="dark"] .admin-login h1,html[data-atlas-theme="dark"] .admin-content h1,html[data-atlas-theme="dark"] .admin-card h2,html[data-atlas-theme="dark"] .admin-add-form h3{color:#f4eddf}
 html[data-atlas-theme="dark"] .admin-login>small,html[data-atlas-theme="dark"] .admin-content>header small{color:#dfbd70}
 html[data-atlas-theme="dark"] .admin-login>p,html[data-atlas-theme="dark"] .admin-card p,html[data-atlas-theme="dark"] .admin-subhead p{color:#c3b9a5}
 html[data-atlas-theme="dark"] .admin-back,html[data-atlas-theme="dark"] .admin-content>header>a,html[data-atlas-theme="dark"] .admin-card a,html[data-atlas-theme="dark"] .admin-feature button,html[data-atlas-theme="dark"] .admin-show-password,html[data-atlas-theme="dark"] .admin-edit-permissions summary{color:#e2bd70}
 html[data-atlas-theme="dark"] .admin-login label,html[data-atlas-theme="dark"] .admin-form label,html[data-atlas-theme="dark"] .admin-add-fields>label,html[data-atlas-theme="dark"] .admin-inline-field,html[data-atlas-theme="dark"] .admin-plan>label,html[data-atlas-theme="dark"] .admin-code-form>label,html[data-atlas-theme="dark"] .admin-notice-form>label{color:#e2d8c5}
-html[data-atlas-theme="dark"] .admin-login input,html[data-atlas-theme="dark"] .admin-form input,html[data-atlas-theme="dark"] .admin-form textarea,html[data-atlas-theme="dark"] .password-banner input,html[data-atlas-theme="dark"] .admin-add-fields input,html[data-atlas-theme="dark"] .admin-add-fields select,html[data-atlas-theme="dark"] .admin-inline-field select,html[data-atlas-theme="dark"] .admin-price-input input,html[data-atlas-theme="dark"] .admin-code-form input,html[data-atlas-theme="dark"] .admin-code-form select,html[data-atlas-theme="dark"] .admin-plan input:not([type=checkbox]),html[data-atlas-theme="dark"] .admin-plan textarea,html[data-atlas-theme="dark"] .atlas-notice-form input,html[data-atlas-theme="dark"] .atlas-notice-form select,html[data-atlas-theme="dark"] .notice-tools select{border-color:rgba(255,255,255,.12);background:rgba(15,12,18,1);color:#f4eddf}
+html[data-atlas-theme="dark"] .admin-login input,html[data-atlas-theme="dark"] .admin-form input,html[data-atlas-theme="dark"] .admin-form textarea,html[data-atlas-theme="dark"] .password-banner input,html[data-atlas-theme="dark"] .admin-add-fields input,html[data-atlas-theme="dark"] .admin-add-fields select,html[data-atlas-theme="dark"] .admin-inline-field select,html[data-atlas-theme="dark"] .admin-price-input input,html[data-atlas-theme="dark"] .admin-code-form input,html[data-atlas-theme="dark"] .admin-code-form select,html[data-atlas-theme="dark"] .admin-plan input:not([type=checkbox]),html[data-atlas-theme="dark"] .admin-plan textarea,html[data-atlas-theme="dark"] .atlas-notice-form input,html[data-atlas-theme="dark"] .atlas-notice-form select,html[data-atlas-theme="dark"] .notice-tools select{border-color:rgba(255,255,255,.12);background:rgba(7,13,22,1);color:#f4eddf}
 html[data-atlas-theme="dark"] .admin-login form>button,html[data-atlas-theme="dark"] .admin-form>button,html[data-atlas-theme="dark"] .password-banner button,html[data-atlas-theme="dark"] .admin-subhead>button,html[data-atlas-theme="dark"] .admin-add-actions button:not(.admin-cancel),html[data-atlas-theme="dark"] .admin-code-form button,html[data-atlas-theme="dark"] .admin-generated-code button,html[data-atlas-theme="dark"] .admin-plan-save,html[data-atlas-theme="dark"] .atlas-discord-user>button,html[data-atlas-theme="dark"] .atlas-notice-form>button{background:#dfbd70;color:rgba(240,237,233,1)}
 html[data-atlas-theme="dark"] .admin-security,html[data-atlas-theme="dark"] .admin-footnote{color:#a99f8b!important}
-html[data-atlas-theme="dark"] .admin-sidebar{border-color:rgba(255,255,255,.12);background:rgba(10,8,12,1)}
+html[data-atlas-theme="dark"] .admin-sidebar{border-color:rgba(255,255,255,.12);background:rgba(5,9,15,1)}
 html[data-atlas-theme="dark"] .admin-sidebar-brand{color:#f5eddd}
 html[data-atlas-theme="dark"] .admin-sidebar-brand small{color:#dfbd70}
 html[data-atlas-theme="dark"] .admin-sidebar-label{color:#b6aa91}
 html[data-atlas-theme="dark"] .admin-sidebar>button{color:#d4cbb8}
-html[data-atlas-theme="dark"] .admin-sidebar>button.active,html[data-atlas-theme="dark"] .admin-sidebar>button:hover{background:rgba(36,29,41,1);color:#f4d88e}
+html[data-atlas-theme="dark"] .admin-sidebar>button.active,html[data-atlas-theme="dark"] .admin-sidebar>button:hover{background:rgba(17,31,52,1);color:#f4d88e}
 html[data-atlas-theme="dark"] .admin-side-bottom{border-color:rgba(255,255,255,.12)}
 html[data-atlas-theme="dark"] .admin-side-bottom span,html[data-atlas-theme="dark"] .admin-side-bottom button{color:#d4cbb8}
 html[data-atlas-theme="dark"] .admin-feature,html[data-atlas-theme="dark"] .admin-account,html[data-atlas-theme="dark"] .admin-code-row,html[data-atlas-theme="dark"] .atlas-discord-user{border-color:rgba(255,255,255,.12)}
 html[data-atlas-theme="dark"] .admin-feature label,html[data-atlas-theme="dark"] .admin-feature details label,html[data-atlas-theme="dark"] .admin-account-controls,html[data-atlas-theme="dark"] .admin-account-main,html[data-atlas-theme="dark"] .admin-permission-set label,html[data-atlas-theme="dark"] .admin-edit-permissions label{color:#e0d7c5}
-html[data-atlas-theme="dark"] .admin-add-form{border-color:rgba(255,255,255,.12);background:rgba(27,21,31,1)}
-html[data-atlas-theme="dark"] .admin-role-notice{border-color:rgba(255,255,255,.12);background:rgba(36,29,41,1);color:#f0d995!important}
+html[data-atlas-theme="dark"] .admin-add-form{border-color:rgba(255,255,255,.12);background:rgba(12,23,39,1)}
+html[data-atlas-theme="dark"] .admin-role-notice{border-color:rgba(255,255,255,.12);background:rgba(17,31,52,1);color:#f0d995!important}
 html[data-atlas-theme="dark"] .admin-password-help,html[data-atlas-theme="dark"] .admin-permission-set small,html[data-atlas-theme="dark"] .admin-code-row>div:nth-child(2) small,html[data-atlas-theme="dark"] .atlas-discord-user small{color:#b8ad97}
 html[data-atlas-theme="dark"] .admin-permission-set,html[data-atlas-theme="dark"] .admin-add-actions .admin-cancel{border-color:rgba(255,255,255,.12)}
 html[data-atlas-theme="dark"] .admin-add-actions .admin-cancel{background:transparent;color:#e1d6c2}
 html[data-atlas-theme="dark"] .admin-empty{border-color:rgba(255,255,255,.12);color:#c9bea9}
-html[data-atlas-theme="dark"] .admin-error{border-color:rgba(255,255,255,.12);background:rgba(34,27,40,1);color:#ffd2c9}
-html[data-atlas-theme="dark"] .admin-toast{border-color:rgba(255,255,255,.12);background:rgba(35,28,40,1);color:#c6f2d7}
-html[data-atlas-theme="dark"] .password-banner{border-color:rgba(255,255,255,.12);background:rgba(30,24,35,1)}
+html[data-atlas-theme="dark"] .admin-error{border-color:rgba(255,255,255,.12);background:rgba(16,30,50,1);color:#ffd2c9}
+html[data-atlas-theme="dark"] .admin-toast{border-color:rgba(255,255,255,.12);background:rgba(16,30,51,1);color:#c6f2d7}
+html[data-atlas-theme="dark"] .password-banner{border-color:rgba(255,255,255,.12);background:rgba(14,26,44,1)}
 html[data-atlas-theme="dark"] .password-banner p{color:#d0c5b0}
-html[data-atlas-theme="dark"] .admin-account-status{background:rgba(40,32,47,1);color:#a9dfb6}
-html[data-atlas-theme="dark"] .admin-account-status.inactive{background:rgba(44,36,51,1);color:#ffb7a7}
-html[data-atlas-theme="dark"] .admin-role-badge{background:rgba(33,27,38,1);color:#e5c978}
+html[data-atlas-theme="dark"] .admin-account-status{background:rgba(19,35,59,1);color:#a9dfb6}
+html[data-atlas-theme="dark"] .admin-account-status.inactive{background:rgba(21,39,65,1);color:#ffb7a7}
+html[data-atlas-theme="dark"] .admin-role-badge{background:rgba(16,29,48,1);color:#e5c978}
 html[data-atlas-theme="dark"] .admin-account-main>p{color:#c3b9a5}
-html[data-atlas-theme="dark"] .admin-generated-code{border-color:rgba(255,255,255,.12);background:rgba(35,28,40,1)}
+html[data-atlas-theme="dark"] .admin-generated-code{border-color:rgba(255,255,255,.12);background:rgba(16,30,51,1)}
 html[data-atlas-theme="dark"] .admin-generated-code b{color:#c6f2d7}
 html[data-atlas-theme="dark"] .admin-generated-code p{color:#c2ddc9}
-html[data-atlas-theme="dark"] .admin-generated-code code{border-color:rgba(255,255,255,.12);background:rgba(23,18,27,1);color:#d5fff0}
+html[data-atlas-theme="dark"] .admin-generated-code code{border-color:rgba(255,255,255,.12);background:rgba(11,20,33,1);color:#d5fff0}
 html[data-atlas-theme="dark"] .notice-tools label{color:#e0d7c5}
-html[data-atlas-theme="dark"] .notice-tools>button{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,1);color:#ebd79f}
-html[data-atlas-theme="dark"] .atlas-notice-editor{border-color:rgba(255,255,255,.12);background:rgba(15,12,18,1);color:#f4eddf}
+html[data-atlas-theme="dark"] .notice-tools>button{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,1);color:#ebd79f}
+html[data-atlas-theme="dark"] .atlas-notice-editor{border-color:rgba(255,255,255,.12);background:rgba(7,13,22,1);color:#f4eddf}
 html[data-atlas-theme="dark"] .atlas-notice-editor:empty:before{color:#a99f8b}
 html[data-atlas-theme="dark"] .admin-plan-save{background:#dfbd70;color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-content>header{border-bottom:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-content>header small{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:#816328}
-html:where([data-atlas-theme="dark"]) body .admin-subhead{border-bottom:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-content>header>a{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .admin-content>header>a:hover{background:rgba(33,27,38,0.8)}
+html body .admin-content>header{border-bottom:1px solid rgba(255,255,255,.12)}
+html body .admin-content>header small{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:#816328}
+html body .admin-subhead{border-bottom:1px solid rgba(255,255,255,.12)}
+html body .admin-content>header>a{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8)}
+html body .admin-content>header>a:hover{background:rgba(16,29,48,0.8)}
+@media(max-width:850px){}
+@media(max-width:560px){}
+@media(prefers-reduced-motion:reduce){}
 html[data-atlas-theme="dark"] .admin-content>header{border-color:rgba(255,255,255,.12)}
-html[data-atlas-theme="dark"] .admin-content>header small{border-color:rgba(255,255,255,.12);background:rgba(27,21,31,1);color:#e2bd70}
-html[data-atlas-theme="dark"] .admin-content>header>a{border-color:rgba(255,255,255,.12);background:rgba(24,19,28,1);color:#e2bd70}
-html[data-atlas-theme="dark"] .admin-content>header>a:hover{background:rgba(33,27,38,1)}
+html[data-atlas-theme="dark"] .admin-content>header small{border-color:rgba(255,255,255,.12);background:rgba(12,23,39,1);color:#e2bd70}
+html[data-atlas-theme="dark"] .admin-content>header>a{border-color:rgba(255,255,255,.12);background:rgba(11,21,35,1);color:#e2bd70}
+html[data-atlas-theme="dark"] .admin-content>header>a:hover{background:rgba(16,29,48,1)}
 html[data-atlas-theme="dark"] .admin-subhead{border-color:rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-feature-title>button{border:1px solid rgba(255,255,255,.12)!important;background:rgba(33,27,38,0.8)!important;color:#76591e!important}
-html:where([data-atlas-theme="dark"]) body .admin-editor-backdrop{background:rgba(11,9,12,0.56)}
-html:where([data-atlas-theme="dark"]) body .admin-editor-dialog{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-editor-dialog>small{color:#9a742a}
-html:where([data-atlas-theme="dark"]) body .admin-editor-dialog h2{color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-editor-dialog>p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-editor-dialog>label{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-editor-dialog input,html:where([data-atlas-theme="dark"]) body .admin-editor-dialog textarea{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-editor-dialog label small{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-editor-close{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-editor-actions button{border:0;background:linear-gradient(125deg,#dfc47f,#bd913b);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-editor-actions .admin-editor-cancel{border:1px solid rgba(255,255,255,.12);background:transparent;color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-entitlement-editor{border:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-entitlement-editor legend{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-entitlement-chips>small{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-entitlement-chip{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .admin-entitlement-chip>button{border:0;background:transparent;color:#8e553d}
-html:where([data-atlas-theme="dark"]) body .admin-entitlement-add>input{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-entitlement-add>button{border:0;background:rgba(30,24,34,1);color:#fffaf0}
-html[data-atlas-theme="dark"] .admin-editor-dialog{border-color:rgba(255,255,255,.12);background:rgba(24,19,28,1);color:#f4eddf}
+@media(max-width:560px){}
+html body .admin-feature-title>button{border:1px solid rgba(255,255,255,.12)!important;background:rgba(16,29,48,0.8)!important;color:#76591e!important}
+html body .admin-editor-backdrop{background:rgba(5,9,15,0.56)}
+html body .admin-editor-dialog{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .admin-editor-dialog>small{color:#9a742a}
+html body .admin-editor-dialog h2{color:rgba(240,237,233,1)}
+html body .admin-editor-dialog>p{color:rgba(206,196,181,1)}
+html body .admin-editor-dialog>label{color:rgba(206,196,181,1)}
+html body .admin-editor-dialog input,html body .admin-editor-dialog textarea{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .admin-editor-dialog label small{color:rgba(206,196,181,1)}
+html body .admin-editor-close{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(206,196,181,1)}
+html body .admin-editor-actions button{border:0;background:linear-gradient(125deg,#dfc47f,#bd913b);color:rgba(240,237,233,1)}
+html body .admin-editor-actions .admin-editor-cancel{border:1px solid rgba(255,255,255,.12);background:transparent;color:rgba(206,196,181,1)}
+html body .admin-entitlement-editor{border:1px solid rgba(255,255,255,.12)}
+html body .admin-entitlement-editor legend{color:rgba(206,196,181,1)}
+html body .admin-entitlement-chips>small{color:rgba(206,196,181,1)}
+html body .admin-entitlement-chip{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(206,196,181,1)}
+html body .admin-entitlement-chip>button{border:0;background:transparent;color:#8e553d}
+html body .admin-entitlement-add>input{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .admin-entitlement-add>button{border:0;background:rgba(14,26,43,1);color:#fffaf0}
+html[data-atlas-theme="dark"] .admin-editor-dialog{border-color:rgba(255,255,255,.12);background:rgba(11,21,35,1);color:#f4eddf}
 html[data-atlas-theme="dark"] .admin-editor-dialog h2{color:#f4eddf}
 html[data-atlas-theme="dark"] .admin-editor-dialog>p,html[data-atlas-theme="dark"] .admin-editor-dialog label small{color:#c3b9a5}
 html[data-atlas-theme="dark"] .admin-editor-dialog>label{color:#e2d8c5}
-html[data-atlas-theme="dark"] .admin-editor-dialog input,html[data-atlas-theme="dark"] .admin-editor-dialog textarea,html[data-atlas-theme="dark"] .admin-entitlement-add>input{border-color:rgba(255,255,255,.12);background:rgba(15,12,18,1);color:#f4eddf}
-html[data-atlas-theme="dark"] .admin-editor-close{border-color:rgba(255,255,255,.12);background:rgba(30,24,35,1);color:#e5dcc9}
+html[data-atlas-theme="dark"] .admin-editor-dialog input,html[data-atlas-theme="dark"] .admin-editor-dialog textarea,html[data-atlas-theme="dark"] .admin-entitlement-add>input{border-color:rgba(255,255,255,.12);background:rgba(7,13,22,1);color:#f4eddf}
+html[data-atlas-theme="dark"] .admin-editor-close{border-color:rgba(255,255,255,.12);background:rgba(14,26,44,1);color:#e5dcc9}
 html[data-atlas-theme="dark"] .admin-editor-actions .admin-editor-cancel{border-color:rgba(255,255,255,.12);color:#e1d6c2}
 html[data-atlas-theme="dark"] .admin-entitlement-editor{border-color:rgba(255,255,255,.12)}
 html[data-atlas-theme="dark"] .admin-entitlement-editor legend{color:#e2d8c5}
-html[data-atlas-theme="dark"] .admin-entitlement-chip{border-color:rgba(255,255,255,.12);background:rgba(30,24,35,1);color:#e5dcc9}
+html[data-atlas-theme="dark"] .admin-entitlement-chip{border-color:rgba(255,255,255,.12);background:rgba(14,26,44,1);color:#e5dcc9}
 html[data-atlas-theme="dark"] .admin-entitlement-chip>button{color:#f0a28e}
 html[data-atlas-theme="dark"] .admin-entitlement-add>button{background:#dfbd70;color:rgba(240,237,233,1)}
-html[data-atlas-theme="dark"] .admin-feature-title>button{border-color:rgba(255,255,255,.12)!important;background:rgba(30,24,35,1)!important;color:#e2bd70!important}
-html:where([data-atlas-theme="dark"]) body .admin-code-actions button{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-code-actions button:hover{background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .admin-code-actions small{color:rgba(206,196,181,1)}
-html[data-atlas-theme="dark"] .admin-code-actions button{border-color:rgba(255,255,255,.12);background:rgba(30,24,35,1);color:#e2bd70}
-html[data-atlas-theme="dark"] .admin-code-actions button:hover{background:rgba(39,31,45,1)}
+html[data-atlas-theme="dark"] .admin-feature-title>button{border-color:rgba(255,255,255,.12)!important;background:rgba(14,26,44,1)!important;color:#e2bd70!important}
+@media(max-width:560px){}
+@media(prefers-reduced-motion:reduce){}
+html body .admin-code-actions button{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .admin-code-actions button:hover{background:rgba(16,29,48,0.8)}
+html body .admin-code-actions small{color:rgba(206,196,181,1)}
+html[data-atlas-theme="dark"] .admin-code-actions button{border-color:rgba(255,255,255,.12);background:rgba(14,26,44,1);color:#e2bd70}
+html[data-atlas-theme="dark"] .admin-code-actions button:hover{background:rgba(19,34,56,1)}
 html[data-atlas-theme="dark"] .admin-code-actions small{color:#c3b9a5}
-html:where([data-atlas-theme="dark"]) body .admin-page-picker{border:1px solid rgba(223,189,112,.5)}
-html:where([data-atlas-theme="dark"]) body .admin-page-picker button{border:1px solid rgba(223,189,112,.45);background:transparent;color:inherit}
-html:where([data-atlas-theme="dark"]) body .admin-page-picker button[aria-pressed="true"]{background:#dfbd70;border-color:#bd913b;color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .admin-content .admin-card{border-color:rgba(223,189,112,.5)}
-html:where([data-atlas-theme="dark"]) body .admin-layout .admin-content :is(input:not([type=checkbox]):not([type=color]), select, textarea){border:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .admin-layout details{border:1px solid rgba(255,255,255,.12) !important}
-html:where([data-atlas-theme="dark"]) body .admin-layout fieldset{border:1px solid #c9a84c88}
-html:where([data-atlas-theme="dark"]) body .admin-layout .admin-themes article{border:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .atlas-overview header,html:where([data-atlas-theme="dark"]) body .atlas-overview section,html:where([data-atlas-theme="dark"]) body .atlas-overview dl>div{border:1px solid rgba(223,189,112,.55);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-overview header :is(img,span){background:#dfbd70}
-html:where([data-atlas-theme="dark"]) body .atlas-systems button{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-systems button.on{background:#dfbd70;border-color:#bd913b}
-html:where([data-atlas-theme="dark"]) body .atlas-chart{border-bottom:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .atlas-chart span{background:#bd913b}
-html:where([data-atlas-theme="dark"]) body .atlas-server-panel{border:1px solid var(--ad-line);background:linear-gradient(145deg,rgba(33,27,38,0.8),rgba(33,27,38,0.8));color:var(--ad-ink)}
-html:where([data-atlas-theme="dark"]) body .atlas-server-panel-intro{border-bottom:1px solid var(--ad-line)}
-html:where([data-atlas-theme="dark"]) body .atlas-server-panel-mark{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:#8d6c2a}
-html:where([data-atlas-theme="dark"]) body .atlas-server-panel-intro>div:nth-child(2)>span,html:where([data-atlas-theme="dark"]) body .atlas-draft-heading>div>span{color:var(--ad-gold)}
-html:where([data-atlas-theme="dark"]) body .atlas-server-panel-intro p{color:var(--ad-muted)}
-html:where([data-atlas-theme="dark"]) body .atlas-server-panel-intro p b{color:#785a1e}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-badge{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:#80621f}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-sidebar{border:1px solid var(--ad-line);background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-search{border:1px solid var(--ad-line);background:var(--ad-paper);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-search input{border:0;background:transparent;color:var(--ad-ink)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-nav-group>small{color:#9b8c6d}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-nav-group button{border:0;background:transparent;color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-nav-group button:hover{background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-nav-group button.active{background:rgba(34,27,40,1);color:#f7efd9}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-nav-group button.active svg{color:#e0c173}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-sidebar-note{border-top:1px solid var(--ad-line);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-sidebar-note svg{color:#a17c2c}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-heading p{color:var(--ad-muted)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-heading-actions button{border:1px solid var(--ad-line);background:rgba(33,27,38,0.8);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-heading-actions button:hover{border-color:#cbb77f;background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-card{border:1px solid var(--ad-line);background:var(--ad-paper)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-card-title{border-bottom:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-card-title p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-field{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-field input,html:where([data-atlas-theme="dark"]) body .atlas-draft-field select,html:where([data-atlas-theme="dark"]) body .atlas-draft-field textarea{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-field input:focus,html:where([data-atlas-theme="dark"]) body .atlas-draft-field select:focus,html:where([data-atlas-theme="dark"]) body .atlas-draft-field textarea:focus{border-color:#b5954e}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-field>small{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-toggle{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-toggle>span{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-toggle small{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-toggle i{background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-toggle i:after{background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-toggle input:checked+i{background:#9b762d}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-disclaimer{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:#705a2b}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-disclaimer svg{color:#a27d2e}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-savebar{border:1px solid rgba(218,190,123,.42);background:rgba(29,23,34,0.97);color:#f5e9c9}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-savebar i{background:#e4b958}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-savebar button{border:0;background:#d8b65f;color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-savebar button:hover{background:#edcf83}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-toast{border:1px solid #ddc989;background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html[data-atlas-theme="dark"] .atlas-server-panel{background:linear-gradient(145deg,rgba(26,21,30,1),rgba(18,14,21,1));color:#f1e9d8}
+@media(max-width:760px){}
+html body .admin-page-picker{border:1px solid rgba(223,189,112,.5)}
+html body .admin-page-picker button{border:1px solid rgba(223,189,112,.45);background:transparent;color:inherit}
+html body .admin-page-picker button[aria-pressed="true"]{background:#dfbd70;border-color:#bd913b;color:rgba(240,237,233,1)}
+html body .admin-content .admin-card{border-color:rgba(223,189,112,.5)}
+html body .admin-layout .admin-content :is(input:not([type=checkbox]):not([type=color]), select, textarea){border:1px solid rgba(255,255,255,.12)}
+html body .admin-layout details{border:1px solid rgba(255,255,255,.12) !important}
+html body .admin-layout fieldset{border:1px solid #c9a84c88}
+html body .admin-layout .admin-themes article{border:1px solid rgba(255,255,255,.12)}
+@media (max-width: 700px){}
+html body .atlas-overview header,html body .atlas-overview section,html body .atlas-overview dl>div{border:1px solid rgba(223,189,112,.55);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .atlas-overview header :is(img,span){background:#dfbd70}
+html body .atlas-systems button{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .atlas-systems button.on{background:#dfbd70;border-color:#bd913b}
+html body .atlas-chart{border-bottom:1px solid rgba(255,255,255,.12)}
+html body .atlas-chart span{background:#bd913b}
+@media(max-width:480px){}
+html body .atlas-server-panel{border:1px solid var(--ad-line);background:linear-gradient(145deg,rgba(16,29,48,0.8),rgba(16,29,48,0.8));color:var(--ad-ink)}
+html body .atlas-server-panel-intro{border-bottom:1px solid var(--ad-line)}
+html body .atlas-server-panel-mark{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:#8d6c2a}
+html body .atlas-server-panel-intro>div:nth-child(2)>span,html body .atlas-draft-heading>div>span{color:var(--ad-gold)}
+html body .atlas-server-panel-intro p{color:var(--ad-muted)}
+html body .atlas-server-panel-intro p b{color:#785a1e}
+html body .atlas-draft-badge{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:#80621f}
+html body .atlas-draft-sidebar{border:1px solid var(--ad-line);background:rgba(16,29,48,0.8)}
+html body .atlas-draft-search{border:1px solid var(--ad-line);background:var(--ad-paper);color:rgba(206,196,181,1)}
+html body .atlas-draft-search input{border:0;background:transparent;color:var(--ad-ink)}
+html body .atlas-draft-nav-group>small{color:#9b8c6d}
+html body .atlas-draft-nav-group button{border:0;background:transparent;color:rgba(206,196,181,1)}
+html body .atlas-draft-nav-group button:hover{background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .atlas-draft-nav-group button.active{background:rgba(16,30,50,1);color:#f7efd9}
+html body .atlas-draft-nav-group button.active svg{color:#e0c173}
+html body .atlas-draft-sidebar-note{border-top:1px solid var(--ad-line);color:rgba(206,196,181,1)}
+html body .atlas-draft-sidebar-note svg{color:#a17c2c}
+html body .atlas-draft-heading p{color:var(--ad-muted)}
+html body .atlas-draft-heading-actions button{border:1px solid var(--ad-line);background:rgba(16,29,48,0.8);color:rgba(206,196,181,1)}
+html body .atlas-draft-heading-actions button:hover{border-color:#cbb77f;background:rgba(16,29,48,0.8)}
+html body .atlas-draft-card{border:1px solid var(--ad-line);background:var(--ad-paper)}
+html body .atlas-draft-card-title{border-bottom:1px solid rgba(255,255,255,.12)}
+html body .atlas-draft-card-title p{color:rgba(206,196,181,1)}
+html body .atlas-draft-field{color:rgba(206,196,181,1)}
+html body .atlas-draft-field input,html body .atlas-draft-field select,html body .atlas-draft-field textarea{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .atlas-draft-field input:focus,html body .atlas-draft-field select:focus,html body .atlas-draft-field textarea:focus{border-color:#b5954e}
+html body .atlas-draft-field>small{color:rgba(206,196,181,1)}
+html body .atlas-draft-toggle{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8)}
+html body .atlas-draft-toggle>span{color:rgba(206,196,181,1)}
+html body .atlas-draft-toggle small{color:rgba(206,196,181,1)}
+html body .atlas-draft-toggle i{background:rgba(16,29,48,0.8)}
+html body .atlas-draft-toggle i:after{background:rgba(16,29,48,0.8)}
+html body .atlas-draft-toggle input:checked+i{background:#9b762d}
+html body .atlas-draft-disclaimer{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:#705a2b}
+html body .atlas-draft-disclaimer svg{color:#a27d2e}
+html body .atlas-draft-savebar{border:1px solid rgba(218,190,123,.42);background:rgba(14,25,42,0.97);color:#f5e9c9}
+html body .atlas-draft-savebar i{background:#e4b958}
+html body .atlas-draft-savebar button{border:0;background:#d8b65f;color:rgba(240,237,233,1)}
+html body .atlas-draft-savebar button:hover{background:#edcf83}
+html body .atlas-draft-toast{border:1px solid #ddc989;background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html[data-atlas-theme="dark"] .atlas-server-panel{background:linear-gradient(145deg,rgba(12,22,38,1),rgba(8,15,26,1));color:#f1e9d8}
 html[data-atlas-theme="dark"] .atlas-server-panel-intro{border-color:rgba(255,255,255,.12)}
-html[data-atlas-theme="dark"] .atlas-server-panel-mark{border-color:rgba(255,255,255,.12);background:rgba(36,29,41,1);color:#e0bd70}
+html[data-atlas-theme="dark"] .atlas-server-panel-mark{border-color:rgba(255,255,255,.12);background:rgba(17,31,52,1);color:#e0bd70}
 html[data-atlas-theme="dark"] .atlas-server-panel-intro p b{color:#e6c774}
-html[data-atlas-theme="dark"] .atlas-draft-badge{border-color:rgba(255,255,255,.12);background:rgba(36,29,41,1);color:#e7cb82}
-html[data-atlas-theme="dark"] .atlas-draft-sidebar{border-color:rgba(255,255,255,.12);background:rgba(19,15,23,1)}
-html[data-atlas-theme="dark"] .atlas-draft-search,html[data-atlas-theme="dark"] .atlas-draft-field input,html[data-atlas-theme="dark"] .atlas-draft-field select,html[data-atlas-theme="dark"] .atlas-draft-field textarea{border-color:rgba(255,255,255,.12);background:rgba(15,12,18,1);color:#f1e9d8}
+html[data-atlas-theme="dark"] .atlas-draft-badge{border-color:rgba(255,255,255,.12);background:rgba(17,31,52,1);color:#e7cb82}
+html[data-atlas-theme="dark"] .atlas-draft-sidebar{border-color:rgba(255,255,255,.12);background:rgba(9,17,28,1)}
+html[data-atlas-theme="dark"] .atlas-draft-search,html[data-atlas-theme="dark"] .atlas-draft-field input,html[data-atlas-theme="dark"] .atlas-draft-field select,html[data-atlas-theme="dark"] .atlas-draft-field textarea{border-color:rgba(255,255,255,.12);background:rgba(7,13,22,1);color:#f1e9d8}
 html[data-atlas-theme="dark"] .atlas-draft-search input{background:transparent}
 html[data-atlas-theme="dark"] .atlas-draft-nav-group>small{color:#aa9b7b}
 html[data-atlas-theme="dark"] .atlas-draft-nav-group button{color:#c8bea8}
-html[data-atlas-theme="dark"] .atlas-draft-nav-group button:hover{background:rgba(33,26,38,1);color:#f1e9d8}
-html[data-atlas-theme="dark"] .atlas-draft-nav-group button.active{background:rgba(44,35,51,1);color:#f7e9c3}
+html[data-atlas-theme="dark"] .atlas-draft-nav-group button:hover{background:rgba(16,28,48,1);color:#f1e9d8}
+html[data-atlas-theme="dark"] .atlas-draft-nav-group button.active{background:rgba(21,38,64,1);color:#f7e9c3}
 html[data-atlas-theme="dark"] .atlas-draft-sidebar-note{border-color:rgba(255,255,255,.12);color:#c9b886}
 html[data-atlas-theme="dark"] .atlas-draft-heading p,html[data-atlas-theme="dark"] .atlas-draft-field>small{color:#b6ab95}
-html[data-atlas-theme="dark"] .atlas-draft-heading-actions button{border-color:rgba(255,255,255,.12);background:rgba(30,24,35,1);color:#ddcfb0}
-html[data-atlas-theme="dark"] .atlas-draft-card{border-color:rgba(255,255,255,.12);background:rgba(24,19,28,1)}
+html[data-atlas-theme="dark"] .atlas-draft-heading-actions button{border-color:rgba(255,255,255,.12);background:rgba(14,26,44,1);color:#ddcfb0}
+html[data-atlas-theme="dark"] .atlas-draft-card{border-color:rgba(255,255,255,.12);background:rgba(11,21,35,1)}
 html[data-atlas-theme="dark"] .atlas-draft-card-title{border-color:rgba(255,255,255,.12)}
 html[data-atlas-theme="dark"] .atlas-draft-card-title p{color:#b6ab95}
 html[data-atlas-theme="dark"] .atlas-draft-field{color:#e5dcc9}
 html[data-atlas-theme="dark"] .atlas-draft-field input:focus,html[data-atlas-theme="dark"] .atlas-draft-field select:focus,html[data-atlas-theme="dark"] .atlas-draft-field textarea:focus{border-color:#b5954e}
-html[data-atlas-theme="dark"] .atlas-draft-toggle{border-color:rgba(255,255,255,.12);background:rgba(28,22,32,1)}
+html[data-atlas-theme="dark"] .atlas-draft-toggle{border-color:rgba(255,255,255,.12);background:rgba(13,24,40,1)}
 html[data-atlas-theme="dark"] .atlas-draft-toggle>span{color:#e5dcc9}
 html[data-atlas-theme="dark"] .atlas-draft-toggle small{color:#b6ab95}
-html[data-atlas-theme="dark"] .atlas-draft-disclaimer{border-color:rgba(255,255,255,.12);background:rgba(36,29,41,1);color:#e0cfaa}
-html[data-atlas-theme="dark"] .atlas-draft-toast{border-color:rgba(255,255,255,.12);background:rgba(29,23,33,1);color:#f1e4c3}
-@media(max-width:680px){html:where([data-atlas-theme="dark"]) body .atlas-draft-mobile-toggle{border:1px solid var(--ad-line);background:var(--ad-paper);color:var(--ad-ink)}
+html[data-atlas-theme="dark"] .atlas-draft-disclaimer{border-color:rgba(255,255,255,.12);background:rgba(17,31,52,1);color:#e0cfaa}
+html[data-atlas-theme="dark"] .atlas-draft-toast{border-color:rgba(255,255,255,.12);background:rgba(14,25,42,1);color:#f1e4c3}
+@media(max-width:900px){}
+@media(max-width:680px){html body .atlas-draft-mobile-toggle{border:1px solid var(--ad-line);background:var(--ad-paper);color:var(--ad-ink)}
 }
-html:where([data-atlas-theme="dark"]) body .atlas-draft-home{border:1px solid transparent;background:transparent;color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-home:hover,html:where([data-atlas-theme="dark"]) body .atlas-draft-home.active{border-color:#d9c68f;background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-overview-hero{border:1px solid rgba(197,160,76,.34);background:radial-gradient(ellipse at 18% 0%,rgba(184,145,56,.19),transparent 48%),linear-gradient(120deg,rgba(31,25,35,1),rgba(17,14,20,1));color:#f8f2e4}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-overview-hero>div:first-child>span{color:#e1c477}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-overview-hero p{color:#d0c6b2}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-overview-mark{border:1px solid rgba(229,198,125,.42);background:linear-gradient(145deg,rgba(229,198,125,.2),rgba(69,55,80,0.14));color:#f2d27e}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-overview-stats>div{border:1px solid rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(33,27,38,0.8),rgba(33,27,38,0.8))}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-overview-stats b{color:#866522}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-overview-stats span{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-overview-title small{color:#94712c}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-overview-title h3{color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-overview-title>span{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-overview-title>span i{background:#c39a42}
-html:where([data-atlas-theme="dark"]) body .atlas-system-tile{border:1px solid rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(33,27,38,0.8),rgba(33,27,38,0.8));color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-system-tile:hover{border-color:#c6a85a;background:linear-gradient(145deg,rgba(33,27,38,0.8),rgba(33,27,38,0.8))}
-html:where([data-atlas-theme="dark"]) body .atlas-system-icon{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:#94712b}
-html:where([data-atlas-theme="dark"]) body .atlas-system-copy small{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-system-state{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-system-open{border-top:1px solid rgba(255,255,255,.12);color:#81621f}
-html:where([data-atlas-theme="dark"]) body .atlas-glare-hover:before{background:linear-gradient(90deg,transparent,rgba(33,27,38,0.52),transparent)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-heading-actions button:first-child{background:rgba(31,25,35,1);color:#f6edda;border-color:rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-heading-actions button:first-child:hover{background:rgba(45,36,52,1);border-color:#9c7b32}
+@media(prefers-reduced-motion:reduce){}
+html body .atlas-draft-home{border:1px solid transparent;background:transparent;color:rgba(206,196,181,1)}
+html body .atlas-draft-home:hover,html body .atlas-draft-home.active{border-color:#d9c68f;background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .atlas-draft-overview-hero{border:1px solid rgba(197,160,76,.34);background:radial-gradient(ellipse at 18% 0%,rgba(184,145,56,.19),transparent 48%),linear-gradient(120deg,rgba(15,26,44,1),rgba(8,15,25,1));color:#f8f2e4}
+html body .atlas-draft-overview-hero>div:first-child>span{color:#e1c477}
+html body .atlas-draft-overview-hero p{color:#d0c6b2}
+html body .atlas-draft-overview-mark{border:1px solid rgba(229,198,125,.42);background:linear-gradient(145deg,rgba(229,198,125,.2),rgba(33,60,101,0.14));color:#f2d27e}
+html body .atlas-draft-overview-stats>div{border:1px solid rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(16,29,48,0.8),rgba(16,29,48,0.8))}
+html body .atlas-draft-overview-stats b{color:#866522}
+html body .atlas-draft-overview-stats span{color:rgba(206,196,181,1)}
+html body .atlas-draft-overview-title small{color:#94712c}
+html body .atlas-draft-overview-title h3{color:rgba(240,237,233,1)}
+html body .atlas-draft-overview-title>span{color:rgba(206,196,181,1)}
+html body .atlas-draft-overview-title>span i{background:#c39a42}
+html body .atlas-system-tile{border:1px solid rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(16,29,48,0.8),rgba(16,29,48,0.8));color:rgba(240,237,233,1)}
+html body .atlas-system-tile:hover{border-color:#c6a85a;background:linear-gradient(145deg,rgba(16,29,48,0.8),rgba(16,29,48,0.8))}
+html body .atlas-system-icon{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:#94712b}
+html body .atlas-system-copy small{color:rgba(206,196,181,1)}
+html body .atlas-system-state{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(206,196,181,1)}
+html body .atlas-system-open{border-top:1px solid rgba(255,255,255,.12);color:#81621f}
+html body .atlas-glare-hover:before{background:linear-gradient(90deg,transparent,rgba(16,29,48,0.52),transparent)}
+html body .atlas-draft-heading-actions button:first-child{background:rgba(15,26,44,1);color:#f6edda;border-color:rgba(255,255,255,.12)}
+html body .atlas-draft-heading-actions button:first-child:hover{background:rgba(22,39,65,1);border-color:#9c7b32}
 html[data-atlas-theme="dark"] .atlas-draft-home{color:#c8bea8}
-html[data-atlas-theme="dark"] .atlas-draft-home:hover,html[data-atlas-theme="dark"] .atlas-draft-home.active{border-color:rgba(255,255,255,.12);background:rgba(36,29,41,1);color:#f4e4bb}
-html[data-atlas-theme="dark"] .atlas-draft-overview-stats>div{border-color:rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(29,23,34,1),rgba(22,18,26,1))}
+html[data-atlas-theme="dark"] .atlas-draft-home:hover,html[data-atlas-theme="dark"] .atlas-draft-home.active{border-color:rgba(255,255,255,.12);background:rgba(17,31,52,1);color:#f4e4bb}
+html[data-atlas-theme="dark"] .atlas-draft-overview-stats>div{border-color:rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(14,25,42,1),rgba(11,19,32,1))}
 html[data-atlas-theme="dark"] .atlas-draft-overview-stats b{color:#dfbd70}
 html[data-atlas-theme="dark"] .atlas-draft-overview-stats span{color:#c3b9a5}
 html[data-atlas-theme="dark"] .atlas-draft-overview-title h3{color:#f1e9d8}
 html[data-atlas-theme="dark"] .atlas-draft-overview-title>span{color:#cabb96}
-html[data-atlas-theme="dark"] .atlas-system-tile{border-color:rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(29,23,34,1),rgba(22,18,26,1));color:#f1e9d8}
-html[data-atlas-theme="dark"] .atlas-system-tile:hover{border-color:#a27d32;background:linear-gradient(145deg,rgba(36,29,41,1),rgba(27,21,31,1))}
-html[data-atlas-theme="dark"] .atlas-system-icon{border-color:rgba(255,255,255,.12);background:rgba(36,29,41,1);color:#dfbd70}
+html[data-atlas-theme="dark"] .atlas-system-tile{border-color:rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(14,25,42,1),rgba(11,19,32,1));color:#f1e9d8}
+html[data-atlas-theme="dark"] .atlas-system-tile:hover{border-color:#a27d32;background:linear-gradient(145deg,rgba(17,31,52,1),rgba(12,23,39,1))}
+html[data-atlas-theme="dark"] .atlas-system-icon{border-color:rgba(255,255,255,.12);background:rgba(17,31,52,1);color:#dfbd70}
 html[data-atlas-theme="dark"] .atlas-system-copy small{color:#b6ab95}
-html[data-atlas-theme="dark"] .atlas-system-state{border-color:rgba(255,255,255,.12);background:rgba(29,23,34,1);color:#c4b89e}
+html[data-atlas-theme="dark"] .atlas-system-state{border-color:rgba(255,255,255,.12);background:rgba(14,25,42,1);color:#c4b89e}
 html[data-atlas-theme="dark"] .atlas-system-open{border-color:rgba(255,255,255,.12);color:#dfbd70}
-html[data-atlas-theme="dark"] .atlas-draft-heading-actions button:first-child{background:rgba(36,29,41,1);color:#f4e4bb;border-color:rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .atlas-local-save-badge{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:#80621f}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-savebar .atlas-draft-reset-button{border:1px solid rgba(255,255,255,.12);background:rgba(47,38,54,1);color:#f1e9d8}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-savebar .atlas-draft-reset-button:hover{background:rgba(60,48,70,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-dialog-backdrop{background:rgba(14,11,16,0.62)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-dialog{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-dialog-icon{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:#8d6c2a}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-dialog-icon.warning{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:#98651e}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-dialog p{color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-dialog-close{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-dialog-actions button{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(206,196,181,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-dialog-actions button:hover{background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-dialog-actions button.danger{border-color:rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:#963d2b}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-dialog-actions button.danger:hover{background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-dialog-actions button.primary{border-color:#c9a850;background:#d8b65f;color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-draft-dialog-actions button.primary:hover{background:#edcf83}
-html[data-atlas-theme="dark"] .atlas-local-save-badge{border-color:rgba(255,255,255,.12);background:rgba(36,29,41,1);color:#e7cb82}
-html[data-atlas-theme="dark"] .atlas-draft-dialog{border-color:rgba(255,255,255,.12);background:rgba(29,23,33,1);color:#f1e9d8}
+html[data-atlas-theme="dark"] .atlas-draft-heading-actions button:first-child{background:rgba(17,31,52,1);color:#f4e4bb;border-color:rgba(255,255,255,.12)}
+@media(max-width:1050px){}
+@media(max-width:760px){}
+@media(max-width:420px){}
+@media(prefers-reduced-motion:reduce){}
+html body .atlas-local-save-badge{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:#80621f}
+html body .atlas-draft-savebar .atlas-draft-reset-button{border:1px solid rgba(255,255,255,.12);background:rgba(23,41,69,1);color:#f1e9d8}
+html body .atlas-draft-savebar .atlas-draft-reset-button:hover{background:rgba(29,53,88,1)}
+html body .atlas-draft-dialog-backdrop{background:rgba(6,12,20,0.62)}
+html body .atlas-draft-dialog{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .atlas-draft-dialog-icon{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:#8d6c2a}
+html body .atlas-draft-dialog-icon.warning{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:#98651e}
+html body .atlas-draft-dialog p{color:rgba(206,196,181,1)}
+html body .atlas-draft-dialog-close{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(206,196,181,1)}
+html body .atlas-draft-dialog-actions button{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(206,196,181,1)}
+html body .atlas-draft-dialog-actions button:hover{background:rgba(16,29,48,0.8)}
+html body .atlas-draft-dialog-actions button.danger{border-color:rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:#963d2b}
+html body .atlas-draft-dialog-actions button.danger:hover{background:rgba(16,29,48,0.8)}
+html body .atlas-draft-dialog-actions button.primary{border-color:#c9a850;background:#d8b65f;color:rgba(240,237,233,1)}
+html body .atlas-draft-dialog-actions button.primary:hover{background:#edcf83}
+html[data-atlas-theme="dark"] .atlas-local-save-badge{border-color:rgba(255,255,255,.12);background:rgba(17,31,52,1);color:#e7cb82}
+html[data-atlas-theme="dark"] .atlas-draft-dialog{border-color:rgba(255,255,255,.12);background:rgba(14,25,42,1);color:#f1e9d8}
 html[data-atlas-theme="dark"] .atlas-draft-dialog p{color:#c2b8a5}
-html[data-atlas-theme="dark"] .atlas-draft-dialog-close{border-color:rgba(255,255,255,.12);background:rgba(36,29,41,1);color:#e3d7bd}
-html[data-atlas-theme="dark"] .atlas-draft-dialog-actions button{border-color:rgba(255,255,255,.12);background:rgba(36,29,41,1);color:#e7ddc9}
-html[data-atlas-theme="dark"] .atlas-draft-dialog-actions button:hover{background:rgba(44,35,51,1)}
-html[data-atlas-theme="dark"] .atlas-draft-dialog-actions button.danger{border-color:#674137;background:rgba(44,35,51,1);color:#f0b9a8}
+html[data-atlas-theme="dark"] .atlas-draft-dialog-close{border-color:rgba(255,255,255,.12);background:rgba(17,31,52,1);color:#e3d7bd}
+html[data-atlas-theme="dark"] .atlas-draft-dialog-actions button{border-color:rgba(255,255,255,.12);background:rgba(17,31,52,1);color:#e7ddc9}
+html[data-atlas-theme="dark"] .atlas-draft-dialog-actions button:hover{background:rgba(21,38,64,1)}
+html[data-atlas-theme="dark"] .atlas-draft-dialog-actions button.danger{border-color:#674137;background:rgba(21,38,64,1);color:#f0b9a8}
 html[data-atlas-theme="dark"] .atlas-draft-dialog-actions button.primary{border-color:#c9a850;background:#d8b65f;color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-guild-tabs>[role=tablist]{border:1px solid #dfbd70;background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .atlas-guild-tabs>[role=tablist] button{border:0;background:none;color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-guild-tabs>[role=tablist] button[aria-selected=true]{background:#dfbd70}
-html:where([data-atlas-theme="dark"]) body .atlas-tool-card{border:1px solid #dfbd70;background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-tool-card :is(input,textarea),html:where([data-atlas-theme="dark"]) body .atlas-editor textarea{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-tool-actions button{border:1px solid rgba(255,255,255,.12);background:rgba(30,24,34,1);color:#fffefa}
-html:where([data-atlas-theme="dark"]) body .atlas-tool-actions button.ghost{background:none;color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-identity-preview{background:rgba(53,43,61,1);color:#fff}
-html:where([data-atlas-theme="dark"]) body .atlas-identity-preview :is(img,span){background:#dfbd70;color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-editor-menu{border:1px solid #dfbd70}
-html:where([data-atlas-theme="dark"]) body .atlas-editor :is(.atlas-editor-tools,.atlas-editor-menu) button{border:1px solid #dfbd70;background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-discord-preview{background:rgba(53,43,61,1);color:#f2f3f5}
-html:where([data-atlas-theme="dark"]) body .atlas-discord-preview em{background:#5865f2}
-html:where([data-atlas-theme="dark"]) body .atlas-tool-card select{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-ticket-type{border:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .atlas-ticket-type button,html:where([data-atlas-theme="dark"]) body .atlas-add-type{border:1px solid #dfbd70;background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-swatches button{border-width:3px;border-color:transparent}
-html:where([data-atlas-theme="dark"]) body .atlas-swatches button[aria-pressed=true]{border-color:#dfbd70}
-html:where([data-atlas-theme="dark"]) body .atlas-preview-buttons span{color:#fff}
-html:where([data-atlas-theme="dark"]) body .tk input:not([type=color]):not([type=checkbox]){border:1px solid var(--ax-line);background:var(--ax-card);color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .tk input[type=color]{border:1px solid var(--ax-line);background:none}
-html:where([data-atlas-theme="dark"]) body .tk textarea{background:var(--ax-card);color:var(--ax-ink);border-color:var(--ax-line)}
-html:where([data-atlas-theme="dark"]) body .tk-head small{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .tk-panel header span{border:1px solid var(--ax-line);color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .tk-panel>small{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .tk .ax-icon.danger,html:where([data-atlas-theme="dark"]) body .tk-order .danger{color:#e0564a}
-html:where([data-atlas-theme="dark"]) body .tk-search{border:1px solid var(--ax-line);background:var(--ax-card)}
-html:where([data-atlas-theme="dark"]) body .tk .tk-search input{border:0;background:none}
-html:where([data-atlas-theme="dark"]) body .tk-tabs{border:1px solid var(--ax-line);background:var(--ax-card)}
-html:where([data-atlas-theme="dark"]) body .tk-tabs button{border:0;background:none;color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .tk-tabs button[aria-selected=true]{background:var(--ax-gold);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .tk-choice button{border:1px solid var(--ax-line);background:none;color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .tk-choice button[aria-pressed=true]{border:2px solid var(--ax-gold);background:var(--ax-card-2)}
-html:where([data-atlas-theme="dark"]) body .tk-choice small{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .tk-box{border:1px solid var(--ax-line)}
-html:where([data-atlas-theme="dark"]) body .tk .tk-title{border:0;background:none;color:inherit}
-html:where([data-atlas-theme="dark"]) body .tk-order button{border:1px solid var(--ax-line);background:none;color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .tk .tk-emoji{border:1px solid var(--ax-line);background:var(--ax-card-2);color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .tk .tk-swatches button{border:3px solid transparent}
-html:where([data-atlas-theme="dark"]) body .tk .tk-swatches button[aria-pressed=true]{border-color:var(--ax-gold)}
-html:where([data-atlas-theme="dark"]) body .tk-embed{background:rgba(46,37,54,1)}
-html:where([data-atlas-theme="dark"]) body .tk-embed hr{border:0;border-top:1px solid rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .tk-embed small{color:#b5bac1}
-html:where([data-atlas-theme="dark"]) body .tk-fake-select{border:1px solid rgba(255,255,255,.12);background:rgba(32,26,37,1);color:#b5bac1}
-html:where([data-atlas-theme="dark"]) body .tk-savebar{border:1px solid var(--ax-gold);background:var(--ax-card)}
-html:where([data-atlas-theme="dark"]) body .tm-page{color:#f6f4ef;background:radial-gradient(ellipse at 80% 0%,rgba(216,181,102,.16),transparent 45%),radial-gradient(ellipse at 0% 60%,rgba(33,27,38,0.14),transparent 45%),rgba(21,17,24,1)}
-html:where([data-atlas-theme="dark"]) body .tm-hero h1{background:linear-gradient(100deg,rgba(33,27,38,0.8) 30%,#e9c678,rgba(33,27,38,0.8) 70%);color:transparent}
-html:where([data-atlas-theme="dark"]) body .tm-hero p{color:#b9b5ac}
-html:where([data-atlas-theme="dark"]) body .tm-card{border:1px solid rgba(255,255,255,.12);color:inherit;background:linear-gradient(270deg,rgba(19,15,22,0.88),rgba(19,15,22,0.45)),var(--bg-image) center/cover,rgba(33,27,38,0.06)}
-html:where([data-atlas-theme="dark"]) body .tm-card:hover,html:where([data-atlas-theme="dark"]) body .tm-card:focus-visible{border-color:var(--accent)}
-html:where([data-atlas-theme="dark"]) body .tm-card::after,html:where([data-atlas-theme="dark"]) body .tm-glass::after{background:radial-gradient(260px circle at var(--x,50%) var(--y,-40%),rgba(33,27,38,0.13),transparent 70%)}
-html:where([data-atlas-theme="dark"]) body .tm-avatar{border:2px solid var(--accent,#d8b566)}
-html:where([data-atlas-theme="dark"]) body .tm-letter{background:rgba(40,32,47,1)}
-html:where([data-atlas-theme="dark"]) body .tm-info small{color:#c9c5bc}
-html:where([data-atlas-theme="dark"]) body .tm-badges{color:var(--accent,#d8b566)}
-html:where([data-atlas-theme="dark"]) body .tm-empty{color:#b9b5ac}
-html:where([data-atlas-theme="dark"]) body .tm-backdrop{background:linear-gradient(rgba(11,9,12,0.55),rgba(11,9,12,0.82)),var(--bg-image) center/cover}
-html:where([data-atlas-theme="dark"]) body .tm-back{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.08);color:inherit}
-html:where([data-atlas-theme="dark"]) body .tm-glass{border:1px solid rgba(255,255,255,.12);background:rgba(32,26,37,0.46)}
-html:where([data-atlas-theme="dark"]) body .tm-glass p{color:#d9d5cc}
-html:where([data-atlas-theme="dark"]) body .tm-glass footer{border-top:1px solid rgba(255,255,255,.12);color:#b9b5ac}
-html:where([data-atlas-theme="dark"]) body .tm-handle{border:0;background:none;color:#b9b5ac}
-html:where([data-atlas-theme="dark"]) body .tm-player>button{border:0;background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .tm-player span{color:#aaa69d}
-html:where([data-atlas-theme="dark"]) body .tm-links a{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.08);color:inherit}
-html:where([data-atlas-theme="dark"]) body .tm-gate{border:0;background:rgba(13,10,15,0.72);color:#fff}
-html:where([data-atlas-theme="dark"]) body .fx i{background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .fx-rain i{background:linear-gradient(transparent,rgba(33,27,38,0.8))}
-html:where([data-atlas-theme="dark"]) body .fx-embers i{background:#ffae45}
-html:where([data-atlas-theme="dark"]) body .ax{color:var(--ax-ink)}
-:root[data-atlas-theme=dark] .atlas-dashboard.is-panel{background:rgba(15,12,18,1);color:#f2eee3}
-:root[data-atlas-theme=dark] .is-panel .dashboard-topbar{background:rgba(27,21,31,1);border-color:rgba(255,255,255,.12)}
+@media(max-width:680px){}
+@media(max-width:420px){}
+@media(prefers-reduced-motion:reduce){}
+html body .atlas-guild-tabs>[role=tablist]{border:1px solid #dfbd70;background:rgba(16,29,48,0.8)}
+html body .atlas-guild-tabs>[role=tablist] button{border:0;background:none;color:rgba(240,237,233,1)}
+html body .atlas-guild-tabs>[role=tablist] button[aria-selected=true]{background:#dfbd70}
+html body .atlas-tool-card{border:1px solid #dfbd70;background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .atlas-tool-card :is(input,textarea),html body .atlas-editor textarea{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .atlas-tool-actions button{border:1px solid rgba(255,255,255,.12);background:rgba(14,26,43,1);color:#fffefa}
+html body .atlas-tool-actions button.ghost{background:none;color:rgba(240,237,233,1)}
+html body .atlas-identity-preview{background:rgba(25,46,78,1);color:#fff}
+html body .atlas-identity-preview :is(img,span){background:#dfbd70;color:rgba(240,237,233,1)}
+html body .atlas-editor-menu{border:1px solid #dfbd70}
+html body .atlas-editor :is(.atlas-editor-tools,.atlas-editor-menu) button{border:1px solid #dfbd70;background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .atlas-discord-preview{background:rgba(25,46,78,1);color:#f2f3f5}
+html body .atlas-discord-preview em{background:#5865f2}
+@media(max-width:600px){}
+html body .atlas-tool-card select{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .atlas-ticket-type{border:1px solid rgba(255,255,255,.12)}
+html body .atlas-ticket-type button,html body .atlas-add-type{border:1px solid #dfbd70;background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .atlas-swatches button{border-width:3px;border-color:transparent}
+html body .atlas-swatches button[aria-pressed=true]{border-color:#dfbd70}
+html body .atlas-preview-buttons span{color:#fff}
+html body .tk input:not([type=color]):not([type=checkbox]){border:1px solid var(--ax-line);background:var(--ax-card);color:var(--ax-ink)}
+html body .tk input[type=color]{border:1px solid var(--ax-line);background:none}
+html body .tk textarea{background:var(--ax-card);color:var(--ax-ink);border-color:var(--ax-line)}
+html body .tk-head small{color:var(--ax-dim)}
+html body .tk-panel header span{border:1px solid var(--ax-line);color:var(--ax-dim)}
+html body .tk-panel>small{color:var(--ax-dim)}
+html body .tk .ax-icon.danger,html body .tk-order .danger{color:#e0564a}
+html body .tk-search{border:1px solid var(--ax-line);background:var(--ax-card)}
+html body .tk .tk-search input{border:0;background:none}
+html body .tk-tabs{border:1px solid var(--ax-line);background:var(--ax-card)}
+html body .tk-tabs button{border:0;background:none;color:var(--ax-ink)}
+html body .tk-tabs button[aria-selected=true]{background:var(--ax-gold);color:rgba(240,237,233,1)}
+html body .tk-choice button{border:1px solid var(--ax-line);background:none;color:var(--ax-ink)}
+html body .tk-choice button[aria-pressed=true]{border:2px solid var(--ax-gold);background:var(--ax-card-2)}
+html body .tk-choice small{color:var(--ax-dim)}
+html body .tk-box{border:1px solid var(--ax-line)}
+html body .tk .tk-title{border:0;background:none;color:inherit}
+html body .tk-order button{border:1px solid var(--ax-line);background:none;color:var(--ax-ink)}
+html body .tk .tk-emoji{border:1px solid var(--ax-line);background:var(--ax-card-2);color:var(--ax-ink)}
+html body .tk .tk-swatches button{border:3px solid transparent}
+html body .tk .tk-swatches button[aria-pressed=true]{border-color:var(--ax-gold)}
+html body .tk-embed{background:rgba(22,40,68,1)}
+html body .tk-embed hr{border:0;border-top:1px solid rgba(255,255,255,.12)}
+html body .tk-embed small{color:#b5bac1}
+html body .tk-fake-select{border:1px solid rgba(255,255,255,.12);background:rgba(15,28,47,1);color:#b5bac1}
+html body .tk-savebar{border:1px solid var(--ax-gold);background:var(--ax-card)}
+@media(max-width:860px){}
+@media(max-width:420px){}
+html body .tm-page{color:#f6f4ef;background:radial-gradient(ellipse at 80% 0%,rgba(216,181,102,.16),transparent 45%),radial-gradient(ellipse at 0% 60%,rgba(16,29,48,0.14),transparent 45%),rgba(10,18,30,1)}
+html body .tm-hero h1{background:linear-gradient(100deg,rgba(16,29,48,0.8) 30%,#e9c678,rgba(16,29,48,0.8) 70%);color:transparent}
+html body .tm-hero p{color:#b9b5ac}
+html body .tm-card{border:1px solid rgba(255,255,255,.12);color:inherit;background:linear-gradient(270deg,rgba(9,16,27,0.88),rgba(9,16,27,0.45)),var(--bg-image) center/cover,rgba(16,29,48,0.06)}
+html body .tm-card:hover,html body .tm-card:focus-visible{border-color:var(--accent)}
+html body .tm-card::after,html body .tm-glass::after{background:radial-gradient(260px circle at var(--x,50%) var(--y,-40%),rgba(16,29,48,0.13),transparent 70%)}
+html body .tm-avatar{border:2px solid var(--accent,#d8b566)}
+html body .tm-letter{background:rgba(19,35,59,1)}
+html body .tm-info small{color:#c9c5bc}
+html body .tm-badges{color:var(--accent,#d8b566)}
+html body .tm-empty{color:#b9b5ac}
+html body .tm-backdrop{background:linear-gradient(rgba(5,9,15,0.55),rgba(5,9,15,0.82)),var(--bg-image) center/cover}
+html body .tm-back{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.08);color:inherit}
+html body .tm-glass{border:1px solid rgba(255,255,255,.12);background:rgba(15,28,47,0.46)}
+html body .tm-glass p{color:#d9d5cc}
+html body .tm-glass footer{border-top:1px solid rgba(255,255,255,.12);color:#b9b5ac}
+html body .tm-handle{border:0;background:none;color:#b9b5ac}
+html body .tm-player>button{border:0;background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+html body .tm-player span{color:#aaa69d}
+html body .tm-links a{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.08);color:inherit}
+html body .tm-gate{border:0;background:rgba(6,11,18,0.72);color:#fff}
+html body .fx i{background:rgba(16,29,48,0.8)}
+html body .fx-rain i{background:linear-gradient(transparent,rgba(16,29,48,0.8))}
+html body .fx-embers i{background:#ffae45}
+@media(prefers-reduced-motion:reduce){}
+html body .ax{color:var(--ax-ink)}
+:root[data-atlas-theme=dark] .atlas-dashboard.is-panel{background:rgba(7,13,22,1);color:#f2eee3}
+:root[data-atlas-theme=dark] .is-panel .dashboard-topbar{background:rgba(12,23,39,1);border-color:rgba(255,255,255,.12)}
 :root[data-atlas-theme=dark] .is-panel :is(.dashboard-brand,.dashboard-nav a){color:#f2eee3}
-:root[data-atlas-theme=dark] .is-panel .dashboard-nav :is(a.active,a:hover){background:rgba(34,27,39,1)}
-:root[data-atlas-theme=dark] .is-panel :is(.dashboard-account-trigger,.dashboard-notification-trigger){background:rgba(35,28,41,1);color:#f2eee3;border-color:rgba(255,255,255,.12)}
-html:where([data-atlas-theme="dark"]) body .ax-side{border:1px solid var(--ax-line);background:var(--ax-card)}
-html:where([data-atlas-theme="dark"]) body .ax-server>:is(img,span){background:var(--ax-gold);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .ax-server small,html:where([data-atlas-theme="dark"]) body .ax-side nav small{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-back{color:var(--ax-gold-ink)}
-html:where([data-atlas-theme="dark"]) body .ax-side nav button{border:0;background:none;color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .ax-side nav button:hover{background:var(--ax-card-2)}
-html:where([data-atlas-theme="dark"]) body .ax-side nav button[aria-current=page]{background:var(--ax-gold);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .ax-icon{border:1px solid var(--ax-line);background:var(--ax-card);color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .ax-search{border:1px solid var(--ax-line);background:var(--ax-card)}
-html:where([data-atlas-theme="dark"]) body .ax-search:focus-within{border-color:var(--ax-gold)}
-html:where([data-atlas-theme="dark"]) body .ax-search>svg{color:var(--ax-gold-ink)}
-html:where([data-atlas-theme="dark"]) body .ax-search input[type=search]{border:0!important;background:none!important;color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .ax-search-shortcut{border:1px solid var(--ax-line);color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-search-clear{border:0;background:var(--ax-card-2);color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-search-clear:hover{color:var(--ax-ink);background:var(--ax-line)}
-html:where([data-atlas-theme="dark"]) body .ax-results{border:1px solid var(--ax-line);background:var(--ax-card)}
-html:where([data-atlas-theme="dark"]) body .ax-results-head,html:where([data-atlas-theme="dark"]) body .ax-results-foot{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-results-head{border-bottom:1px solid var(--ax-line)}
-html:where([data-atlas-theme="dark"]) body .ax-results-head b{color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .ax-results-foot{border-top:1px solid var(--ax-line)}
-html:where([data-atlas-theme="dark"]) body .ax-results-foot span{background:var(--ax-card-2)}
-html:where([data-atlas-theme="dark"]) body .ax-results button{border:0;background:none;color:inherit}
-html:where([data-atlas-theme="dark"]) body .ax-results button:hover,html:where([data-atlas-theme="dark"]) body .ax-results button.active,html:where([data-atlas-theme="dark"]) body .ax-results button[aria-selected=true]{background:var(--ax-card-2)}
-html:where([data-atlas-theme="dark"]) body .ax-result-copy small{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-result-group{border:1px solid var(--ax-line);color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-results-empty{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-status{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-status i{background:#8a857a}
-html:where([data-atlas-theme="dark"]) body .ax-status.on i{background:#3fb57f}
-html:where([data-atlas-theme="dark"]) body .ax-status.off i{background:#d9624c}
-html:where([data-atlas-theme="dark"]) body .ax-banner{border:1px solid var(--ax-gold);background:var(--ax-card-2)}
-html:where([data-atlas-theme="dark"]) body .ax-title p{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-card{border:1px solid var(--ax-line);background:var(--ax-card)}
-html:where([data-atlas-theme="dark"]) body .ax-card h3 small{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-note,html:where([data-atlas-theme="dark"]) body .ax-hint{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax :is(input:not([type=checkbox],[type=range],[type=file],[type=search]),select,textarea),html:where([data-atlas-theme="dark"]) body .ax .atlas-commands input{border:1px solid var(--ax-line);background:var(--ax-card-2);color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .ax-primary{border:1px solid var(--ax-gold);background:var(--ax-gold);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .ax-ghost{border:1px solid var(--ax-line);background:none;color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .ax-switch{border:0;background:#8c8677}
-html:where([data-atlas-theme="dark"]) body .ax-switch[aria-checked=true]{background:#c99f45}
-html:where([data-atlas-theme="dark"]) body .ax-switch i{background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .ax-rule{border:1px solid var(--ax-line)}
-html:where([data-atlas-theme="dark"]) body .ax-orbit p{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-ring{background:radial-gradient(closest-side,var(--ax-card) 82%,transparent 83%),conic-gradient(var(--ax-gold) var(--p),var(--ax-card-2) 0)}
-html:where([data-atlas-theme="dark"]) body .ax-ring small{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-systems button{border:1px solid var(--ax-line);background:var(--ax-card);color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .ax-systems small{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-systems button.on{border-color:var(--ax-gold);background:linear-gradient(160deg,rgba(223,189,112,.28),var(--ax-card))}
-html:where([data-atlas-theme="dark"]) body .ax-systems button.on small{color:var(--ax-gold-ink)}
-html:where([data-atlas-theme="dark"]) body .ax-stats div{border:1px solid var(--ax-line);background:var(--ax-card)}
-html:where([data-atlas-theme="dark"]) body .ax-stats dt{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-chart span{background:var(--ax-gold)}
-html:where([data-atlas-theme="dark"]) body .ax-quick button{border:1px solid var(--ax-line);background:var(--ax-card-2);color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .ax-save{border:1px solid var(--ax-gold);background:var(--ax-card)}
-html:where([data-atlas-theme="dark"]) body .ax-toast{background:rgba(70,56,81,1);color:#fff}
-html:where([data-atlas-theme="dark"]) body .ax-toast.bad{background:#97392b}
-html:where([data-atlas-theme="dark"]) body .ax-modal{background:rgba(0,0,0,0.6)}
-html:where([data-atlas-theme="dark"]) body .ax-modal section{background:var(--ax-card)}
-html:where([data-atlas-theme="dark"]) body .ax :is(.atlas-tool-card,.atlas-commands){background:var(--ax-card);color:var(--ax-ink);border-color:var(--ax-line)}
-html:where([data-atlas-theme="dark"]) body .ax :is(.atlas-ticket-type,.atlas-commands details,.atlas-command,.atlas-editor-menu){border-color:var(--ax-line)}
-html:where([data-atlas-theme="dark"]) body .ax :is(.atlas-ticket-type button,.atlas-add-type,.atlas-commands-bar button,.atlas-editor-tools button,.atlas-card-designer button){background:var(--ax-card-2);color:var(--ax-ink);border-color:var(--ax-line)}
-html:where([data-atlas-theme="dark"]) body .ax .atlas-ticket-type .atlas-swatches button{border-color:transparent}
-html:where([data-atlas-theme="dark"]) body .ax .atlas-ticket-type .atlas-swatches button[aria-pressed=true]{border-color:var(--ax-gold)}
-html:where([data-atlas-theme="dark"]) body .ax .atlas-swatches button:nth-child(1){background:#5865f2!important}
-html:where([data-atlas-theme="dark"]) body .ax .atlas-swatches button:nth-child(2){background:#4e5058!important}
-html:where([data-atlas-theme="dark"]) body .ax .atlas-swatches button:nth-child(3){background:#248046!important}
-html:where([data-atlas-theme="dark"]) body .ax .atlas-swatches button:nth-child(4){background:#da373c!important}
-html:where([data-atlas-theme="dark"]) body .ax .atlas-tool-actions button{background:var(--ax-gold);border-color:var(--ax-gold);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .ax .atlas-tool-actions button.ghost{background:none;color:var(--ax-ink);border-color:var(--ax-line)}
-@media(max-width:900px){html:where([data-atlas-theme="dark"]) body .ax-scrim{border:0;background:rgba(0,0,0,0.55)}
-html:where([data-atlas-theme="dark"]) body .ax-bottom{border-top:1px solid var(--ax-line);background:var(--ax-card)}
-html:where([data-atlas-theme="dark"]) body .ax-bottom button{border:0;background:none;color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .ax-bottom button[aria-current=page]{color:var(--ax-gold-ink);background:var(--ax-card-2)}
+:root[data-atlas-theme=dark] .is-panel .dashboard-nav :is(a.active,a:hover){background:rgba(16,29,49,1)}
+:root[data-atlas-theme=dark] .is-panel :is(.dashboard-account-trigger,.dashboard-notification-trigger){background:rgba(17,31,51,1);color:#f2eee3;border-color:rgba(255,255,255,.12)}
+html body .ax-side{border:1px solid var(--ax-line);background:var(--ax-card)}
+html body .ax-server>:is(img,span){background:var(--ax-gold);color:rgba(240,237,233,1)}
+html body .ax-server small,html body .ax-side nav small{color:var(--ax-dim)}
+html body .ax-back{color:var(--ax-gold-ink)}
+html body .ax-side nav button{border:0;background:none;color:var(--ax-ink)}
+html body .ax-side nav button:hover{background:var(--ax-card-2)}
+html body .ax-side nav button[aria-current=page]{background:var(--ax-gold);color:rgba(240,237,233,1)}
+html body .ax-icon{border:1px solid var(--ax-line);background:var(--ax-card);color:var(--ax-ink)}
+html body .ax-search{border:1px solid var(--ax-line);background:var(--ax-card)}
+html body .ax-search:focus-within{border-color:var(--ax-gold)}
+html body .ax-search>svg{color:var(--ax-gold-ink)}
+html body .ax-search input[type=search]{border:0!important;background:none!important;color:var(--ax-ink)}
+html body .ax-search-shortcut{border:1px solid var(--ax-line);color:var(--ax-dim)}
+html body .ax-search-clear{border:0;background:var(--ax-card-2);color:var(--ax-dim)}
+html body .ax-search-clear:hover{color:var(--ax-ink);background:var(--ax-line)}
+html body .ax-results{border:1px solid var(--ax-line);background:var(--ax-card)}
+html body .ax-results-head,html body .ax-results-foot{color:var(--ax-dim)}
+html body .ax-results-head{border-bottom:1px solid var(--ax-line)}
+html body .ax-results-head b{color:var(--ax-ink)}
+html body .ax-results-foot{border-top:1px solid var(--ax-line)}
+html body .ax-results-foot span{background:var(--ax-card-2)}
+html body .ax-results button{border:0;background:none;color:inherit}
+html body .ax-results button:hover,html body .ax-results button.active,html body .ax-results button[aria-selected=true]{background:var(--ax-card-2)}
+html body .ax-result-copy small{color:var(--ax-dim)}
+html body .ax-result-group{border:1px solid var(--ax-line);color:var(--ax-dim)}
+html body .ax-results-empty{color:var(--ax-dim)}
+html body .ax-status{color:var(--ax-dim)}
+html body .ax-status i{background:#8a857a}
+html body .ax-status.on i{background:#3fb57f}
+html body .ax-status.off i{background:#d9624c}
+html body .ax-banner{border:1px solid var(--ax-gold);background:var(--ax-card-2)}
+html body .ax-title p{color:var(--ax-dim)}
+html body .ax-card{border:1px solid var(--ax-line);background:var(--ax-card)}
+html body .ax-card h3 small{color:var(--ax-dim)}
+html body .ax-note,html body .ax-hint{color:var(--ax-dim)}
+html body .ax :is(input:not([type=checkbox],[type=range],[type=file],[type=search]),select,textarea),html body .ax .atlas-commands input{border:1px solid var(--ax-line);background:var(--ax-card-2);color:var(--ax-ink)}
+html body .ax-primary{border:1px solid var(--ax-gold);background:var(--ax-gold);color:rgba(240,237,233,1)}
+html body .ax-ghost{border:1px solid var(--ax-line);background:none;color:var(--ax-ink)}
+html body .ax-switch{border:0;background:#8c8677}
+html body .ax-switch[aria-checked=true]{background:#c99f45}
+html body .ax-switch i{background:rgba(16,29,48,0.8)}
+html body .ax-rule{border:1px solid var(--ax-line)}
+html body .ax-orbit p{color:var(--ax-dim)}
+html body .ax-ring{background:radial-gradient(closest-side,var(--ax-card) 82%,transparent 83%),conic-gradient(var(--ax-gold) var(--p),var(--ax-card-2) 0)}
+html body .ax-ring small{color:var(--ax-dim)}
+html body .ax-systems button{border:1px solid var(--ax-line);background:var(--ax-card);color:var(--ax-ink)}
+html body .ax-systems small{color:var(--ax-dim)}
+html body .ax-systems button.on{border-color:var(--ax-gold);background:linear-gradient(160deg,rgba(223,189,112,.28),var(--ax-card))}
+html body .ax-systems button.on small{color:var(--ax-gold-ink)}
+html body .ax-stats div{border:1px solid var(--ax-line);background:var(--ax-card)}
+html body .ax-stats dt{color:var(--ax-dim)}
+html body .ax-chart span{background:var(--ax-gold)}
+html body .ax-quick button{border:1px solid var(--ax-line);background:var(--ax-card-2);color:var(--ax-ink)}
+html body .ax-save{border:1px solid var(--ax-gold);background:var(--ax-card)}
+html body .ax-toast{background:rgba(34,61,102,1);color:#fff}
+html body .ax-toast.bad{background:#97392b}
+html body .ax-modal{background:rgba(0,0,0,0.6)}
+html body .ax-modal section{background:var(--ax-card)}
+html body .ax :is(.atlas-tool-card,.atlas-commands){background:var(--ax-card);color:var(--ax-ink);border-color:var(--ax-line)}
+html body .ax :is(.atlas-ticket-type,.atlas-commands details,.atlas-command,.atlas-editor-menu){border-color:var(--ax-line)}
+html body .ax :is(.atlas-ticket-type button,.atlas-add-type,.atlas-commands-bar button,.atlas-editor-tools button,.atlas-card-designer button){background:var(--ax-card-2);color:var(--ax-ink);border-color:var(--ax-line)}
+html body .ax .atlas-ticket-type .atlas-swatches button{border-color:transparent}
+html body .ax .atlas-ticket-type .atlas-swatches button[aria-pressed=true]{border-color:var(--ax-gold)}
+html body .ax .atlas-swatches button:nth-child(1){background:#5865f2!important}
+html body .ax .atlas-swatches button:nth-child(2){background:#4e5058!important}
+html body .ax .atlas-swatches button:nth-child(3){background:#248046!important}
+html body .ax .atlas-swatches button:nth-child(4){background:#da373c!important}
+html body .ax .atlas-tool-actions button{background:var(--ax-gold);border-color:var(--ax-gold);color:rgba(240,237,233,1)}
+html body .ax .atlas-tool-actions button.ghost{background:none;color:var(--ax-ink);border-color:var(--ax-line)}
+@media(max-width:900px){html body .ax-scrim{border:0;background:rgba(0,0,0,0.55)}
+html body .ax-bottom{border-top:1px solid var(--ax-line);background:var(--ax-card)}
+html body .ax-bottom button{border:0;background:none;color:var(--ax-dim)}
+html body .ax-bottom button[aria-current=page]{color:var(--ax-gold-ink);background:var(--ax-card-2)}
 }
-html:where([data-atlas-theme="dark"]) body .ax-lock{color:#c9a84c}
-html:where([data-atlas-theme="dark"]) body .cz-themes button{border:2px solid var(--ax-line);background:var(--ax-card-2);color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .cz-themes button[aria-pressed=true]{border-color:var(--ax-gold)}
-html:where([data-atlas-theme="dark"]) body .cz-themes img.cz-face{border:4px solid var(--ax-card-2)}
-html:where([data-atlas-theme="dark"]) body .cz-themes small{color:var(--ax-dim)}
-html:where([data-atlas-theme="dark"]) body .cz-profile{background:rgba(38,30,44,1);color:#fff}
-html:where([data-atlas-theme="dark"]) body .cz-profile>p{color:#b5bac1}
-html:where([data-atlas-theme="dark"]) body .cz-banner{background:rgba(67,54,78,1)}
-html:where([data-atlas-theme="dark"]) body .cz-avatar{border:5px solid rgba(255,255,255,.12);background:#dfbd70;color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .cz-message{color:#2f9b6c}
-html:where([data-atlas-theme="dark"]) body .cz-message.bad{color:#d9624c}
-html:where([data-atlas-theme="dark"]) body .cz-group{color:var(--ax-gold-ink)}
-html:where([data-atlas-theme="dark"]) body .cz-slots button{border:1px solid var(--ax-line);background:var(--ax-card-2);color:var(--ax-ink)}
-html:where([data-atlas-theme="dark"]) body .cz-slots i{background:var(--ax-gold);color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-welcome{border:1px solid rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(33,27,38,0.8),rgba(33,27,38,0.8));color:rgba(240,237,233,1)}
-html:where([data-atlas-theme="dark"]) body .atlas-welcome-actions>*{border:1px solid #dfbd70;background:transparent;color:inherit}
-html:where([data-atlas-theme="dark"]) body .atlas-welcome-actions .atlas-welcome-add{background:rgba(30,24,34,1);border-color:rgba(255,255,255,.12);color:#fffefa}
-html:where([data-atlas-theme="dark"]) body .atlas-stats>div{border:1px solid rgba(255,255,255,.12);background:rgba(33,27,38,0.8);color:rgba(240,237,233,1)}
-@media(max-width:760px){html:where([data-atlas-theme="dark"]) body .atlas-bottom-nav{border:1px solid #dfbd70;background:rgba(33,27,38,0.8)}
-html:where([data-atlas-theme="dark"]) body .atlas-bottom-nav>*{border:0;background:none;color:rgba(240,237,233,1)}
+@media(max-width:460px){}
+@media(max-width:520px){}
+@media(prefers-reduced-motion:reduce){}
+html body .ax-lock{color:#c9a84c}
+@media (max-width:900px){}
+html body .cz-themes button{border:2px solid var(--ax-line);background:var(--ax-card-2);color:var(--ax-ink)}
+html body .cz-themes button[aria-pressed=true]{border-color:var(--ax-gold)}
+html body .cz-themes img.cz-face{border:4px solid var(--ax-card-2)}
+html body .cz-themes small{color:var(--ax-dim)}
+html body .cz-profile{background:rgba(18,33,55,1);color:#fff}
+html body .cz-profile>p{color:#b5bac1}
+html body .cz-banner{background:rgba(32,59,99,1)}
+html body .cz-avatar{border:5px solid rgba(255,255,255,.12);background:#dfbd70;color:rgba(240,237,233,1)}
+html body .cz-message{color:#2f9b6c}
+html body .cz-message.bad{color:#d9624c}
+html body .cz-group{color:var(--ax-gold-ink)}
+html body .cz-slots button{border:1px solid var(--ax-line);background:var(--ax-card-2);color:var(--ax-ink)}
+html body .cz-slots i{background:var(--ax-gold);color:rgba(240,237,233,1)}
+html body .atlas-welcome{border:1px solid rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(16,29,48,0.8),rgba(16,29,48,0.8));color:rgba(240,237,233,1)}
+html body .atlas-welcome-actions>*{border:1px solid #dfbd70;background:transparent;color:inherit}
+html body .atlas-welcome-actions .atlas-welcome-add{background:rgba(14,26,43,1);border-color:rgba(255,255,255,.12);color:#fffefa}
+html body .atlas-stats>div{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
+@media(max-width:760px){html body .atlas-bottom-nav{border:1px solid #dfbd70;background:rgba(16,29,48,0.8)}
+html body .atlas-bottom-nav>*{border:0;background:none;color:rgba(240,237,233,1)}
 }
-html:where([data-atlas-theme="dark"]) body :is(.dashboard-shell,.admin-shell){background:radial-gradient(90% 40% at 85% 0,rgba(122,74,148,.3),transparent 70%),#100d14;color:#f6f1ea}
-html:where([data-atlas-theme="dark"]) body :is(.dashboard-topbar,.admin-card,.guild-card){background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.035));border-color:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 18px 40px -20px #000}
-html:where([data-atlas-theme="dark"]) body :is(.guild-grid,.admin-grid){gap:14px;align-items:stretch}
-@media(max-width:760px){html:where([data-atlas-theme="dark"]) body :is(.guild-grid,.admin-grid){grid-template-columns:minmax(0,1fr)}}
+html body :is(.dashboard-shell,.admin-shell){background:radial-gradient(90% 40% at 85% 0,rgba(55,99,166,.3),transparent 70%),#061326;color:#f6f1ea}
+html body :is(.dashboard-topbar,.admin-card,.guild-card){background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.035));border-color:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 18px 40px -20px #000}
+html body :is(.guild-grid,.admin-grid){gap:14px;align-items:stretch}
+@media(max-width:760px){html body :is(.guild-grid,.admin-grid){grid-template-columns:minmax(0,1fr)}}
 @keyframes lx-rise{from{opacity:0;translate:0 10px}}
-html:where([data-atlas-theme="dark"]) body :is(.guild-grid,.admin-grid)>*{animation:lx-rise .4s ease backwards}
-html:where([data-atlas-theme="dark"]) body :is(.guild-grid,.admin-grid)>:nth-child(2){animation-delay:.06s}
-html:where([data-atlas-theme="dark"]) body :is(.guild-grid,.admin-grid)>:nth-child(n+3){animation-delay:.12s}
-@media(prefers-reduced-motion:reduce){html:where([data-atlas-theme="dark"]) body :is(.guild-grid,.admin-grid)>*{animation:none}}
-@media(max-width:760px){html:where([data-atlas-theme="dark"]) body .admin-grid>.admin-card{height:auto}}
+html body :is(.guild-grid,.admin-grid)>*{animation:lx-rise .4s ease backwards}
+html body :is(.guild-grid,.admin-grid)>:nth-child(2){animation-delay:.06s}
+html body :is(.guild-grid,.admin-grid)>:nth-child(n+3){animation-delay:.12s}
+@media(prefers-reduced-motion:reduce){html body :is(.guild-grid,.admin-grid)>*{animation:none}}
+@media(max-width:760px){html body .admin-grid>.admin-card{height:auto}}

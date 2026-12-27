@@ -6,9 +6,8 @@ html body :is(.dashboard-topbar,.admin-card,.guild-card,.guild-overview-item){
 html body .dashboard-topbar{position:sticky;top:8px;z-index:30;backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%)}
 html body :is(.admin-card,.guild-card){transition:transform .35s var(--lx-ease),box-shadow .35s var(--lx-ease),border-color .35s}
 @media (hover:hover){html body :is(.admin-card,.guild-card):hover{transform:translateY(-3px);border-color:var(--lx-gold);box-shadow:0 22px 44px -22px rgba(70,52,16,.42)}}
-html body :is(.dashboard-button,.atlas-primary,.atlas-redeem-primary){border-radius:14px;min-height:44px;transition:transform .2s var(--lx-ease),filter .2s}
-html body :is(.dashboard-button,.atlas-primary,.atlas-redeem-primary):active{transform:scale(.97)}
-html body :is(a,button,input,select,textarea):focus-visible{outline:2px solid var(--lx-gold);outline-offset:2px}
+html body :is(.dashboard-button,.atlas-redeem-primary){border-radius:14px;min-height:44px;transition:transform .2s var(--lx-ease),filter .2s}
+html body :is(.dashboard-button,.atlas-redeem-primary):active{transform:scale(.97)}
 html body .dashboard-nav a{border-radius:12px;transition:background .25s,transform .25s var(--lx-ease)}
 html body :is(.dashboard-notification-popover){border-radius:18px;border:1px solid var(--lx-line);animation:lx-in .28s var(--lx-ease)}
 @keyframes lx-in{from{opacity:0;transform:translateY(-8px) scale(.98)}}
@@ -23,4 +22,3 @@ html body :is(.dashboard-notification-popover){border-radius:18px;border:1px sol
  html body .atlas-bottom-nav a{min-height:52px;border-radius:22px;touch-action:manipulation}
  html body :is(input,select,textarea){font-size:16px}
 }
-@media (prefers-reduced-motion:reduce){html body *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

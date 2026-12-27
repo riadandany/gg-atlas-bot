@@ -13,7 +13,6 @@ import AtlasOrbitShowcase from "@/components/AtlasOrbitShowcase";
 import { ShineBorder } from "@/components/magicui/shine-border";
 import "@/styles/atlas.css";
 import "@/styles/showcase.css";
-import "@/styles/home-glass.css";
 
 const botInvite = "https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot";
 const chapters = [
@@ -201,7 +200,6 @@ export default function Home() {
     const stage = document.querySelector<HTMLElement>("[data-stage]");
     const sections = ["os", "memory", "agents"].map((key) => document.querySelector<HTMLElement>(`[data-screen=${key}]`)).filter(Boolean) as HTMLElement[];
     if (!stage || sections.length < 3) return;
-    if (matchMedia("(max-width: 760px)").matches) return;
     let mounted = true;
     let disposeScene: (() => void) | undefined;
     void Promise.all([import("@/lib/kin/cloud"), import("@/lib/kin/cursor"), import("@/lib/kin/scroll")]).then(([cloudModule, cursorModule, scrollModule]) => {

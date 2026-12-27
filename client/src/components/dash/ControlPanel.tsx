@@ -18,9 +18,9 @@ type BotData = { linked: boolean; online?: boolean; waiting?: boolean; commands?
 type Page = { id: string; label: string; group: string; icon: string; desc: string };
 
 import SubTabs from "@/components/dash/SubTabs";
-import { PlanLock } from "@/components/PlanAccess";
+import { PlanLock, PlanPageGate } from "@/components/PlanAccess";
 import { publicSettingsToRecord } from "@/lib/maintenance";
-import { parseRules, planAllows, PLAN_LABELS, type PlanRules } from "../../../../shared/planAccess";
+import { ACCESS_PAGES, parseRules, planAllows, PLAN_LABELS, type PlanRules } from "../../../../shared/planAccess";
 
 const own = (id: string, label: string, group: string, mark: string, desc: string): Page => ({ id, label, group, icon: mark, desc });
 const fromSchema = (id: string) => BOT_SETTINGS.sections.find((s) => s.id === id)!;
@@ -181,15 +181,14 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
       ...schema.cards.map((card) => ({ label: card.title, node: <section className="ax-card">
         <header className="ax-card-head"><h3>{card.title}</h3>{card.toggle && <Switch label={`تفعيل ${card.title}`} checked={Boolean(valueOf(card.toggle))} disabled={locked(card.toggle.key) || Boolean(needed(card.toggle.key))} onChange={(v) => set(card.toggle!.key, v)} />}</header>
         {card.note && <p className="ax-note">{card.note}</p>}
-        {card.fields.map((field) => needed(field.key) ? <PlanLock key={field.key} need={needed(field.key)!} discord={access.discord} /> : <FieldControl key={field.key} field={field} value={valueOf(field)} resources={resources} server={name} disabled={locked(field.key)} onChange={(v) => set(field.key, v)} />)}
+        {card.fields.map((field) => <PlanLock key={field.key} need={needed(field.key)} discord={access.discord}><FieldControl key={field.key} field={field} value={valueOf(field)} resources={resources} server={name} disabled={locked(field.key)} onChange={(v) => set(field.key, v)} /></PlanLock>)}
       </section> })),
-      ...(id === "welcome" && settings.welcome_card ? [{ label: "بطاقة الترحيب", node: needed("welcome_card") ? <PlanLock need={needed("welcome_card")!} discord={access.discord} /> : <section className="ax-card"><WelcomeCardDesigner spot={(draft.welcome_card ?? settings.welcome_card) as never} background={draft.welcome_bg} saved={Boolean(settings.welcome_bg_set)} set={set} /></section> }] : []),
+      ...(id === "welcome" && settings.welcome_card ? [{ label: "بطاقة الترحيب", node: <PlanLock need={needed("welcome_card")} discord={access.discord}><section className="ax-card"><WelcomeCardDesigner spot={(draft.welcome_card ?? settings.welcome_card) as never} background={draft.welcome_bg} saved={Boolean(settings.welcome_bg_set)} set={set} /></section></PlanLock> }] : []),
     ];
     return <SubTabs key={id} tabs={tabs} />;
   };
 
-  const body = (id: string) => {
-    if (needed(id)) return <PlanLock need={needed(id)!} discord={access.discord} />;
+  const content = (id: string) => {
     if (id === "home") return <Overview systems={systemsOf(merged)} info={settings.overview as OverviewData | undefined} members={members} go={go} />;
     if (id === "commands") return <CommandManager commands={data?.commands || []} off={merged.disabled_commands || []} disabled={!linked} onChange={(v) => set("disabled_commands", v)} />;
     if (id === "identity") return <Customize needed={needed} discord={access.discord} guildId={guildId} session={session} resources={resources} supported={!locked("emoji_map")} color={merged.brand_color || ""} emojiMap={merged.emoji_map || {}} set={set} />;
@@ -197,6 +196,12 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
     if (id === "giveaways") return <GiveawayForm resources={resources} ready={ready} send={send} />;
     if (id === "message") return <MessageForm resources={resources} ready={ready} send={send} server={name} />;
     return section(id);
+  };
+  const body = (id: string) => {
+    const need = needed(id);
+    if (!need) return content(id);
+    const info = ACCESS_PAGES.find((p) => p.id === id);
+    return <PlanPageGate key={id} need={need} discord={access.discord} title={info?.label || "ميزة مميزة"} features={(info?.fields || []).slice(0, 6).map((f) => f.label)} onBack={() => go("home")}>{content(id)}</PlanPageGate>;
   };
 
   return <div className="ax">
