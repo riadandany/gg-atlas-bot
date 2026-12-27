@@ -1,6 +1,7 @@
 import { discordFetch } from "./discordCache.js";
 import { registerThemes } from "./atlasThemes.js";
 import { registerBotAdmin, registerBotSync } from "./atlasBotSync.js";
+import { registerAtlasMedia } from "./atlasMedia.js";
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response, NextFunction } from "express";
 import { parse as parseCookie } from "cookie";
@@ -774,6 +775,7 @@ export function registerAtlasApi(app: Express) {
     }
     return next();
   });
+  registerAtlasMedia(app, { db, auth, allow, sameOrigin, base, service });
 
   app.post("/api/atlas/admin/login", async (req, res) => {
     const ip = req.ip || "unknown";
