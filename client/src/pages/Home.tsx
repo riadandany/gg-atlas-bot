@@ -13,6 +13,7 @@ import AtlasOrbitShowcase from "@/components/AtlasOrbitShowcase";
 import { ShineBorder } from "@/components/magicui/shine-border";
 import "@/styles/atlas.css";
 import "@/styles/showcase.css";
+import "@/styles/home-glass.css";
 
 const botInvite = "https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot";
 const chapters = [

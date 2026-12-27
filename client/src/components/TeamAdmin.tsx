@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ExternalLink, Eye, EyeOff, Plus, Save, Trash2 } fro
 import ImageUpload from "@/components/ImageUpload";
 import Select from "@/components/Select";
 import { BADGES, type Member } from "@/pages/Team";
+import "@/styles/team-admin.css";
 
 type Api = (path: string, method?: string, body?: unknown) => Promise<any>;
 const EFFECTS = [{ value: "none", label: "بدون" }, { value: "snow", label: "ثلج ❄️" }, { value: "rain", label: "مطر 🌧️" }, { value: "stars", label: "نجوم ✨" }, { value: "embers", label: "شرر 🔥" }];

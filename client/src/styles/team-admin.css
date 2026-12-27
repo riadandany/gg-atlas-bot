@@ -1,0 +1,34 @@
+/* Team administration: glass cards and clear, touch-friendly controls. */
+.ad-stack{display:grid;gap:14px;--team-line:#e5dcc7;--team-muted:#726b60;--team-control:#fffefa;--team-ink:#28251f}
+.ad-stack>.admin-card,.ad-stack>.ad-member{margin:0}
+.ad-member{padding:0;overflow:hidden;border-color:var(--team-line);background:rgba(255,254,250,.76);backdrop-filter:blur(18px) saturate(145%);-webkit-backdrop-filter:blur(18px) saturate(145%)}
+.ad-member-head{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--team-line)}
+.ad-member-name{display:flex;align-items:center;gap:11px;flex:1;min-width:0;padding:0;border:0;background:transparent;color:var(--team-ink);text-align:start;cursor:pointer}
+.ad-member-name>img,.ad-member-name>span{display:grid;place-items:center;width:46px;height:46px;flex:none;object-fit:cover;border:1px solid #dfc781;border-radius:50%;background:#f5efdf;color:#75591f;font-size:19px}
+.ad-member-name>b{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.ad-member-name small{color:var(--team-muted);font-size:11px;font-weight:400}
+.ad-member-head>button:not(.ad-member-name){display:grid;place-items:center;width:36px;height:36px;flex:none;border:1px solid var(--team-line);border-radius:10px;background:var(--team-control);color:var(--team-ink);cursor:pointer;transition:transform .16s,border-color .16s,background .16s}
+.ad-member-head>button:not(.ad-member-name):hover:not(:disabled){transform:translateY(-1px);border-color:#c4a454;background:#fbf6e8}
+.ad-member-head>button:disabled{opacity:.42;cursor:not-allowed}
+.ad-member-head>button.ad-danger{color:#a33f32}
+.ad-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:16px}
+.ad-fields>label,.ad-fields>.atlas-field{display:grid;align-content:start;gap:7px;min-width:0;color:var(--team-ink);font-size:12px;font-weight:600}
+.ad-fields input:not([type="color"]),.ad-fields textarea{width:100%;min-height:41px;padding:9px 11px;border:1px solid var(--team-line);border-radius:10px;background:var(--team-control);color:var(--team-ink);font:inherit;font-weight:400}
+.ad-fields textarea{resize:vertical;line-height:1.7}
+.ad-fields .wide,.ad-fields>.atlas-field,.ad-badges{grid-column:1/-1}
+.ad-fields input[type="color"]{width:64px;height:38px;padding:3px;border:1px solid var(--team-line);border-radius:9px;background:var(--team-control)}
+.ad-badges{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--team-ink);font-size:12px;font-weight:600}
+.ad-badges>span{width:100%}
+.ad-badges button{display:inline-flex;align-items:center;gap:6px;min-height:35px;padding:0 10px;border:1px solid var(--team-line);border-radius:999px;background:var(--team-control);color:var(--team-muted);font:inherit;font-size:11px;cursor:pointer}
+.ad-badges button[aria-pressed="true"]{border-color:#c8a34e;background:#fbf5e5;color:#6c511d}
+.ad-error{margin:0;padding:11px 13px;border:1px solid #ebc9c2;border-radius:11px;background:#fff3f0;color:#8c382c;font-size:13px}
+.ad-savebar{position:sticky;bottom:14px;z-index:8;justify-self:end;display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 18px;border:1px solid rgba(255,255,255,.28);border-radius:14px;background:linear-gradient(125deg,#dfc47f,#bd913b);color:#211a0e;font:700 13px var(--font-text);box-shadow:0 12px 28px rgba(40,30,12,.2);backdrop-filter:blur(14px);cursor:pointer}
+.ad-savebar:disabled{opacity:.6;cursor:wait}
+html[data-atlas-theme="dark"] .ad-stack{--team-line:#4b3c22;--team-muted:#c3b9a5;--team-control:#11100e;--team-ink:#f4eddf}
+html[data-atlas-theme="dark"] .ad-member{background:rgba(27,25,21,.82)}
+html[data-atlas-theme="dark"] .ad-member-head>button:not(.ad-member-name){border-color:var(--team-line);background:#211e18;color:var(--team-ink)}
+html[data-atlas-theme="dark"] .ad-member-head>button:not(.ad-member-name):hover:not(:disabled){border-color:#b99040;background:#302817}
+html[data-atlas-theme="dark"] .ad-badges button{border-color:var(--team-line);background:#211e18;color:#dfd3ba}
+html[data-atlas-theme="dark"] .ad-badges button[aria-pressed="true"]{border-color:#9f7a33;background:#302817;color:#f0d995}
+html[data-atlas-theme="dark"] .ad-error{border-color:#69423a;background:#2b1c19;color:#ffd2c9}
+@media(max-width:620px){.ad-member-head{gap:5px;padding:10px}.ad-member-name{gap:8px}.ad-member-name>img,.ad-member-name>span{width:40px;height:40px}.ad-member-head>button:not(.ad-member-name){width:32px;height:32px}.ad-fields{grid-template-columns:1fr;padding:13px}.ad-fields .wide,.ad-fields>.atlas-field,.ad-badges{grid-column:auto}.ad-savebar{width:100%;justify-content:center;bottom:10px}}
