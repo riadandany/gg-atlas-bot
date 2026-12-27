@@ -303,6 +303,8 @@ class Database:
         await self._ensure_column("tickets", "closed", "REAL")
         await self._ensure_column("tickets", "priority", "TEXT NOT NULL DEFAULT 'عادية'")
         await self._ensure_column("tickets", "transcript_saved", "INTEGER NOT NULL DEFAULT 0")
+        await self._ensure_column("tickets", "panel_id", "TEXT")
+        await self._ensure_column("tickets", "option_id", "TEXT")
         # Keep only the newest open ticket per member, then enforce it with a partial unique index.
         await self.conn.execute(
             "UPDATE tickets SET status='closed', closed=COALESCE(closed, created) "

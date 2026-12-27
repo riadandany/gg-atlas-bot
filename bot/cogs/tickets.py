@@ -11,10 +11,29 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+import ticket_panels as panels
 from emojis import e, style_view
 from .common import DANGER, SUCCESS, WARNING, log_event, make_embed, member_is_staff, send_error
 
 log = logging.getLogger("ameer.tickets")
+
+GENERIC_ERROR_TEXT = (
+    "⚠️ صار خطأ غير متوقع أثناء تنفيذ هذا الإجراء. سُجّل التفصيل في لوق البوت لمراجعته، "
+    "وتقدر تجرّب مرة ثانية؛ إذا استمر الخطأ تواصل مع مطوّر البوت."
+)
+
+
+async def _notify_interaction_error(interaction: discord.Interaction, label: str, error: Exception) -> None:
+    """رسالة عربية واضحة بدل "فشل التفاعل"، مع تسجيل الاستثناء كاملاً."""
+    log.error("Unexpected error in tickets (%s)", label, exc_info=error)
+    try:
+        if interaction.response.is_done():
+            await interaction.followup.send(GENERIC_ERROR_TEXT, ephemeral=True)
+        else:
+            await interaction.response.send_message(GENERIC_ERROR_TEXT, ephemeral=True)
+    except discord.HTTPException:
+        log.warning("Could not notify user about ticket error (%s)", label, exc_info=True)
+
 
 DEFAULT_WELCOME = (
     "أهلاً {user}! اكتب تفاصيل طلبك هنا وسيقوم فريق الدعم بمساعدتك.\n\n"
@@ -132,13 +151,14 @@ async def deliver_ticket_transcript(
     transcript: bytes,
     actor: discord.abc.User,
     context: str,
+    panel_log_channel: str | None = None,
 ) -> tuple[bool, str]:
     """Persist a transcript to the configured log channel, then fall back to the owner DM.
 
     A channel that exists but rejects uploads must not prevent the DM fallback.
     The source ticket channel is never treated as an archive destination because it may be deleted.
     """
-    log_channel_id = await bot.db.get(guild.id, "ticket_log_channel")
+    log_channel_id = panel_log_channel or await bot.db.get(guild.id, "ticket_log_channel")
     if log_channel_id and int(log_channel_id) != source_channel.id:
         log_channel = guild.get_channel(int(log_channel_id))
         if isinstance(log_channel, discord.TextChannel):
@@ -211,6 +231,9 @@ class TicketReasonModal(discord.ui.Modal):
         parts.append(f"**التفاصيل:** {self.reason.value.strip()}")
         await self.panel.open_ticket(interaction, self.kind, "\n\n".join(parts))
 
+    async def on_error(self, interaction: discord.Interaction, error: Exception) -> None:
+        await _notify_interaction_error(interaction, "فتح تذكرة", error)
+
 
 class TicketTypeButton(discord.ui.DynamicItem[discord.ui.Button], template=r"ameer:ticket:open:(?P<index>\d{1,2})"):
     """زر دائم يختار نوعاً حسب ترتيبه في إعدادات السيرفر."""
@@ -264,6 +287,78 @@ class StoreTicketButton(discord.ui.DynamicItem[discord.ui.Button], template=r"am
         await interaction.response.send_modal(TicketReasonModal(panel, self.kind, info[0]))
 
 
+class _PanelChoice:
+    """Opens a ticket for one option of a website panel."""
+
+    def __init__(self, bot: commands.Bot, panel: dict, option: dict) -> None:
+        self.bot, self.panel, self.option = bot, panel, option
+
+    async def open_ticket(self, interaction: discord.Interaction, kind: str, reason: str) -> None:
+        guild = interaction.guild
+        if guild is None:
+            return await interaction.followup.send("هذا الزر يعمل داخل السيرفر فقط.", ephemeral=True)
+        lock = _open_locks.setdefault((guild.id, interaction.user.id), asyncio.Lock())
+        async with lock:
+            await create_ticket(self.bot, interaction, await panel_config(self.bot, guild.id, self.panel, self.option), reason)
+
+
+async def _ask_reason(interaction: discord.Interaction, panel_id: str, option_id: str) -> None:
+    if interaction.guild is None:
+        return await interaction.response.send_message("يعمل داخل السيرفر فقط.", ephemeral=True)
+    panel, option = await panels.find(interaction.client.db, interaction.guild.id, panel_id, option_id)
+    if option is None:
+        return await interaction.response.send_message("هذا الخيار لم يعد متاحاً؛ اطلب من الإدارة نشر اللوحة من جديد.", ephemeral=True)
+    choice = _PanelChoice(interaction.client, panel, option)
+    await interaction.response.send_modal(TicketReasonModal(choice, option_id, option["name"]))
+
+
+class PanelButton(discord.ui.DynamicItem[discord.ui.Button], template=r"atlas:tb:(?P<panel>[a-z0-9]{1,12}):(?P<option>[a-z0-9]{1,12})"):
+    def __init__(self, button: discord.ui.Button, panel_id: str, option_id: str) -> None:
+        super().__init__(button)
+        self.panel_id, self.option_id = panel_id, option_id
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(item, match["panel"], match["option"])
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        try:
+            await _ask_reason(interaction, self.panel_id, self.option_id)
+        except Exception as error:
+            await _notify_interaction_error(interaction, "زر لوحة التذاكر", error)
+
+
+class PanelSelect(discord.ui.DynamicItem[discord.ui.Select], template=r"atlas:ts:(?P<panel>[a-z0-9]{1,12})"):
+    def __init__(self, select: discord.ui.Select, panel_id: str) -> None:
+        super().__init__(select)
+        self.panel_id = panel_id
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(item, match["panel"])
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        try:
+            await _ask_reason(interaction, self.panel_id, interaction.data["values"][0])
+        except Exception as error:
+            await _notify_interaction_error(interaction, "قائمة لوحة التذاكر", error)
+
+
+async def panel_config(bot: commands.Bot, guild_id: int, panel: dict, option: dict) -> dict:
+    db = bot.db
+    roles = option["roles"] or panel["support_roles"] or await db.get(guild_id, "ticket_support_roles") or []
+    if not roles and await db.get(guild_id, "ticket_support_role"):
+        roles = [await db.get(guild_id, "ticket_support_role")]
+    return {
+        "category_id": option["category"] or panel["category"] or await db.get(guild_id, "ticket_category"),
+        "role_ids": [int(r) for r in roles],
+        "welcome": option["welcome"] or panel["welcome"] or await db.get(guild_id, "ticket_welcome") or DEFAULT_WELCOME,
+        "label": option["name"],
+        "icon": panels.emoji_of(option["emoji"]) or e("ticket"),
+        "panel_id": panel["id"], "option_id": option["id"],
+    }
+
+
 class TicketPanelView(discord.ui.View):
     def __init__(self, bot: commands.Bot, types: dict | None = None, style: str = "menu") -> None:
         super().__init__(timeout=None)
@@ -307,122 +402,129 @@ class TicketPanelView(discord.ui.View):
             return await interaction.response.send_message("هذا النوع لم يعد متاحاً؛ اطلب من الإدارة نشر لوحة جديدة.", ephemeral=True)
         await interaction.response.send_modal(TicketReasonModal(TicketPanelView(self.bot, types), kind, info[0]))
 
+    async def on_error(self, interaction: discord.Interaction, error: Exception, item: discord.ui.Item) -> None:
+        await _notify_interaction_error(interaction, "لوحة التذاكر", error)
+
     async def open_ticket(self, interaction: discord.Interaction, kind: str, reason: str) -> None:
         guild = interaction.guild
         if guild is None:
             return await interaction.followup.send("هذا الزر يعمل داخل السيرفر فقط.", ephemeral=True)
         lock = _open_locks.setdefault((guild.id, interaction.user.id), asyncio.Lock())
         async with lock:
-            await self._create_ticket(interaction, guild, kind, reason)
+            info = self.types.get(kind) or (await get_types(self.bot, guild.id)).get(kind) or TICKET_TYPES["support"]
+            support = await self.bot.db.get(guild.id, "ticket_support_roles") or []
+            legacy = await self.bot.db.get(guild.id, "ticket_support_role")
+            await create_ticket(self.bot, interaction, {
+                "category_id": await self.bot.db.get(guild.id, "ticket_category"),
+                "role_ids": [int(r) for r in ([legacy] if legacy else []) + support],
+                "welcome": await self.bot.db.get(guild.id, "ticket_welcome") or DEFAULT_WELCOME,
+                "label": info[0], "icon": type_icon(info), "panel_id": None, "option_id": None,
+            }, reason)
 
-    async def _create_ticket(self, interaction: discord.Interaction, guild: discord.Guild, kind: str, reason: str) -> None:
-        existing = await self.bot.db.fetchone(
-            "SELECT channel_id FROM tickets WHERE guild_id=? AND user_id=? AND status='open' ORDER BY id DESC LIMIT 1",
-            (guild.id, interaction.user.id),
+
+async def create_ticket(bot: commands.Bot, interaction: discord.Interaction, config: dict, reason: str) -> None:
+    guild = interaction.guild
+    existing = await bot.db.fetchone(
+        "SELECT channel_id FROM tickets WHERE guild_id=? AND user_id=? AND status='open' ORDER BY id DESC LIMIT 1",
+        (guild.id, interaction.user.id),
+    )
+    if existing:
+        channel = guild.get_channel(int(existing["channel_id"]))
+        if channel:
+            return await interaction.followup.send(f"لديك تذكرة مفتوحة بالفعل: {channel.mention}", ephemeral=True)
+        # قناة محذوفة يدوياً: أصلح الحالة القديمة قبل السماح بإنشاء بديل.
+        await bot.db.execute(
+            "UPDATE tickets SET status='closed', closed=COALESCE(closed, ?) WHERE channel_id=? AND status='open'",
+            (discord.utils.utcnow().timestamp(), int(existing["channel_id"])),
         )
-        if existing:
-            channel = guild.get_channel(int(existing["channel_id"]))
-            if channel:
-                return await interaction.followup.send(f"لديك تذكرة مفتوحة بالفعل: {channel.mention}", ephemeral=True)
-            # قناة محذوفة يدوياً: أصلح الحالة القديمة قبل السماح بإنشاء بديل.
-            await self.bot.db.execute(
-                "UPDATE tickets SET status='closed', closed=COALESCE(closed, ?) WHERE channel_id=? AND status='open'",
-                (discord.utils.utcnow().timestamp(), int(existing["channel_id"])),
-            )
 
-        category_id = await self.bot.db.get(guild.id, "ticket_category")
-        category = guild.get_channel(int(category_id)) if category_id else None
-        if category_id and not isinstance(category, discord.CategoryChannel):
-            category = None
-        support_role_id = await self.bot.db.get(guild.id, "ticket_support_role")
-        support_role = guild.get_role(int(support_role_id)) if support_role_id else None
-        bot_member = guild.me
-        if bot_member is None:
-            return await interaction.followup.send("تعذر تحديد عضو البوت داخل السيرفر.", ephemeral=True)
-        if category is not None and category.guild.id != guild.id:
-            return await interaction.followup.send("تصنيف التذاكر المحفوظ غير صالح لهذا السيرفر؛ أعد ضبط /settickets.", ephemeral=True)
-        if support_role is not None and support_role.is_default():
-            support_role = None
-        bot_perms = guild.me.guild_permissions
-        if not (bot_perms.manage_channels and bot_perms.manage_roles and bot_perms.view_channel):
-            return await interaction.followup.send("يحتاج البوت صلاحيات إدارة القنوات وإدارة الصلاحيات وعرض القنوات.", ephemeral=True)
+    category_id = config["category_id"]
+    category = guild.get_channel(int(category_id)) if category_id else None
+    if category_id and not isinstance(category, discord.CategoryChannel):
+        category = None
+    support_roles = [role for role in map(guild.get_role, config["role_ids"]) if role and not role.is_default()]
+    bot_member = guild.me
+    if bot_member is None:
+        return await interaction.followup.send("تعذر تحديد عضو البوت داخل السيرفر.", ephemeral=True)
+    bot_perms = guild.me.guild_permissions
+    if not (bot_perms.manage_channels and bot_perms.manage_roles and bot_perms.view_channel):
+        return await interaction.followup.send("يحتاج البوت صلاحيات إدارة القنوات وإدارة الصلاحيات وعرض القنوات.", ephemeral=True)
 
-        overwrites: dict[discord.abc.Snowflake, discord.PermissionOverwrite] = {
-            guild.default_role: discord.PermissionOverwrite(view_channel=False),
-            interaction.user: discord.PermissionOverwrite(
-                view_channel=True, send_messages=True, read_message_history=True, attach_files=True, embed_links=True
-            ),
-            bot_member: discord.PermissionOverwrite(
-                view_channel=True, send_messages=True, read_message_history=True, manage_channels=True, attach_files=True
-            ),
-        }
-        if support_role:
-            overwrites[support_role] = discord.PermissionOverwrite(
-                view_channel=True, send_messages=True, read_message_history=True, manage_messages=True
-            )
+    overwrites: dict[discord.abc.Snowflake, discord.PermissionOverwrite] = {
+        guild.default_role: discord.PermissionOverwrite(view_channel=False),
+        interaction.user: discord.PermissionOverwrite(
+            view_channel=True, send_messages=True, read_message_history=True, attach_files=True, embed_links=True
+        ),
+        bot_member: discord.PermissionOverwrite(
+            view_channel=True, send_messages=True, read_message_history=True, manage_channels=True, attach_files=True
+        ),
+    }
+    for role in support_roles:
+        overwrites[role] = discord.PermissionOverwrite(
+            view_channel=True, send_messages=True, read_message_history=True, manage_messages=True
+        )
 
-        prefix = _safe_channel_part(str(await self.bot.db.get(guild.id, "ticket_prefix") or DEFAULT_PREFIX), DEFAULT_PREFIX, 14)
-        member_part = _safe_channel_part(interaction.user.name, "member", 18)
+    prefix = _safe_channel_part(str(await bot.db.get(guild.id, "ticket_prefix") or DEFAULT_PREFIX), DEFAULT_PREFIX, 14)
+    member_part = _safe_channel_part(interaction.user.name, "member", 18)
+    try:
+        channel = await guild.create_text_channel(
+            name=f"{prefix}-{member_part}"[:90],
+            category=category,
+            overwrites=overwrites,
+            topic=f"ATLAS ticket owner:{interaction.user.id}",
+            reason=f"Ticket opened by {interaction.user}",
+        )
+    except discord.Forbidden:
+        return await interaction.followup.send("لا أملك صلاحية إنشاء القنوات أو إدارة الصلاحيات.", ephemeral=True)
+    except discord.HTTPException:
+        return await interaction.followup.send(
+            "تعذر إنشاء القناة الآن. إذا كان تصنيف التذاكر ممتلئاً فاختر تصنيفاً آخر عبر /settickets.", ephemeral=True
+        )
+
+    try:
+        await bot.db.execute(
+            "INSERT INTO tickets(guild_id,channel_id,user_id,status,created,panel_id,option_id) VALUES(?,?,?,'open',?,?,?)",
+            (guild.id, channel.id, interaction.user.id, discord.utils.utcnow().timestamp(), config["panel_id"], config["option_id"]),
+        )
+    except Exception:
+        # لا تترك قناة خاصة يتيمة إذا تعذر تثبيت سجلها في SQLite.
         try:
-            channel = await guild.create_text_channel(
-                name=f"{prefix}-{member_part}"[:90],
-                category=category,
-                overwrites=overwrites,
-                topic=f"ATLAS ticket owner:{interaction.user.id}",
-                reason=f"Ticket opened by {interaction.user}",
-            )
-        except discord.Forbidden:
-            return await interaction.followup.send("لا أملك صلاحية إنشاء القنوات أو إدارة الصلاحيات.", ephemeral=True)
+            await channel.delete(reason="Ticket database insert failed; rollback")
         except discord.HTTPException:
-            return await interaction.followup.send(
-                "تعذر إنشاء القناة الآن. إذا كان تصنيف التذاكر ممتلئاً فاختر تصنيفاً آخر عبر /settickets.", ephemeral=True
-            )
+            pass
+        await interaction.followup.send("تعذر حفظ بيانات التذكرة؛ لم يتم إنشاء تذكرة. حاول لاحقاً.", ephemeral=True)
+        raise
+    welcome = str(config["welcome"]).replace("{user}", interaction.user.mention).replace("{type}", str(config["label"]))
 
-        try:
-            await self.bot.db.execute(
-                "INSERT INTO tickets(guild_id,channel_id,user_id,status,created) VALUES(?,?,?,'open',?)",
-                (guild.id, channel.id, interaction.user.id, discord.utils.utcnow().timestamp()),
+    embed = make_embed(f"{e('ticket')} تذكرتك جاهزة", welcome, SUCCESS)
+    embed.add_field(name=f"{e('crown')} صاحب التذكرة", value=interaction.user.mention)
+    embed.add_field(name=f"{config['icon']} النوع", value=config["label"])
+    embed.add_field(name=f"{e('info')} التفاصيل", value=reason[:1024], inline=False)
+    embed.add_field(name="📌 الأولوية", value="عادية", inline=True)
+    embed.add_field(name="🆔 رقم التذكرة", value=f"`{channel.id}`", inline=True)
+    embed.set_thumbnail(url=interaction.user.display_avatar.url)
+    try:
+        view = await control_view(bot, guild.id)
+        if support_roles:
+            await channel.send(
+                content=" ".join(role.mention for role in support_roles), embed=embed, view=view,
+                allowed_mentions=discord.AllowedMentions(roles=support_roles),
             )
-        except Exception:
-            # لا تترك قناة خاصة يتيمة إذا تعذر تثبيت سجلها في SQLite.
-            try:
-                await channel.delete(reason="Ticket database insert failed; rollback")
-            except discord.HTTPException:
-                pass
-            await interaction.followup.send("تعذر حفظ بيانات التذكرة؛ لم يتم إنشاء تذكرة. حاول لاحقاً.", ephemeral=True)
-            raise
-        info = self.types.get(kind) or (await get_types(self.bot, guild.id)).get(kind) or TICKET_TYPES["support"]
-        welcome = str(await self.bot.db.get(guild.id, "ticket_welcome") or DEFAULT_WELCOME)
-        welcome = welcome.replace("{user}", interaction.user.mention).replace("{type}", str(info[0]))
-
-        embed = make_embed(f"{e('ticket')} تذكرتك جاهزة", welcome, SUCCESS)
-        embed.add_field(name=f"{e('crown')} صاحب التذكرة", value=interaction.user.mention)
-        embed.add_field(name=f"{type_icon(info)} النوع", value=info[0])
-        embed.add_field(name=f"{e('info')} التفاصيل", value=reason[:1024], inline=False)
-        embed.add_field(name="📌 الأولوية", value="عادية", inline=True)
-        embed.add_field(name="🆔 رقم التذكرة", value=f"`{channel.id}`", inline=True)
-        embed.set_thumbnail(url=interaction.user.display_avatar.url)
+        else:
+            await channel.send(
+                content=interaction.user.mention, embed=embed, view=view,
+                allowed_mentions=discord.AllowedMentions(users=[interaction.user]),
+            )
+    except discord.HTTPException:
+        # سجل القناة محفوظ بالفعل؛ أبقها قابلة للاستخدام وأبلغ المستخدم بوضوح.
         try:
-            if support_role:
-                await channel.send(
-                    content=support_role.mention, embed=embed, view=await control_view(self.bot, interaction.guild.id),
-                    allowed_mentions=discord.AllowedMentions(roles=[support_role]),
-                )
-            else:
-                await channel.send(
-                    content=interaction.user.mention, embed=embed, view=await control_view(self.bot, interaction.guild.id),
-                    allowed_mentions=discord.AllowedMentions(users=[interaction.user]),
-                )
+            await channel.send(f"تعذر إرسال بطاقة التذكرة. تواصل مع الإدارة معرّف التذكرة: {channel.id}")
         except discord.HTTPException:
-            # سجل القناة محفوظ بالفعل؛ أبقها قابلة للاستخدام وأبلغ المستخدم بوضوح.
-            try:
-                await channel.send(f"تعذر إرسال بطاقة التذكرة. تواصل مع الإدارة معرّف التذكرة: {channel.id}")
-            except discord.HTTPException:
-                pass
-            await interaction.followup.send(f"أُنشئت القناة لكن تعذر إرسال بطاقة التحكم: {channel.mention}", ephemeral=True)
-            return
-        await interaction.followup.send(f"✅ تم فتح تذكرتك: {channel.mention}", ephemeral=True)
-        await log_event(self.bot, guild, f"🎫 فتح {interaction.user.mention} تذكرة جديدة: {channel.mention}.")
+            pass
+        await interaction.followup.send(f"أُنشئت القناة لكن تعذر إرسال بطاقة التحكم: {channel.mention}", ephemeral=True)
+        return
+    await interaction.followup.send(f"✅ تم فتح تذكرتك: {channel.mention}", ephemeral=True)
+    await log_event(bot, guild, f"🎫 فتح {interaction.user.mention} تذكرة جديدة: {channel.mention}.")
 
 
 async def publish_panel(bot: commands.Bot, channel: discord.TextChannel) -> None:
@@ -456,6 +558,32 @@ async def control_view(bot: commands.Bot, guild_id: int) -> "TicketControlView":
     return view
 
 
+async def is_ticket_staff(bot: commands.Bot, interaction: discord.Interaction) -> bool:
+    if member_is_staff(interaction.user):
+        return True
+    row = await bot.db.fetchone("SELECT panel_id,option_id FROM tickets WHERE channel_id=?", (interaction.channel.id,))
+    ids = await panels.staff_role_ids(bot.db, interaction.guild.id, row["panel_id"] if row else None, row["option_id"] if row else None)
+    return any(role.id in ids for role in getattr(interaction.user, "roles", []))
+
+
+async def move_ticket(bot: commands.Bot, channel: discord.TextChannel, row, closed: bool) -> str | None:
+    """Move the channel to the closed (or back to the open) category. Returns a warning to show staff."""
+    guild = channel.guild
+    panel, option = await panels.find(bot.db, guild.id, row["panel_id"], row["option_id"])
+    key = "closed_category" if closed else "category"
+    target_id = (option or {}).get(key) or (panel or {}).get(key) or await bot.db.get(guild.id, f"ticket_{key}")
+    target = guild.get_channel(int(target_id)) if target_id else None
+    if not isinstance(target, discord.CategoryChannel) or channel.category_id == target.id:
+        return None
+    try:
+        # بدون مزامنة صلاحيات التصنيف: تبقى خصوصية التذكرة كما هي.
+        await channel.edit(category=target, sync_permissions=False, reason="Ticket closed" if closed else "Ticket reopened")
+    except discord.HTTPException:
+        log.warning("Could not move ticket channel %s to category %s", channel.id, target.id, exc_info=True)
+        return "تعذر نقل القناة إلى التصنيف (ربما ممتلئ: 50 قناة كحد أقصى)."
+    return None
+
+
 class CloseModal(discord.ui.Modal, title="تأكيد إغلاق التذكرة"):
     reason = discord.ui.TextInput(label="سبب الإغلاق", default="تم الحل", max_length=300)
 
@@ -465,6 +593,9 @@ class CloseModal(discord.ui.Modal, title="تأكيد إغلاق التذكرة")
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         await self.control._close(interaction, self.reason.value)
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception) -> None:
+        await _notify_interaction_error(interaction, "إغلاق التذكرة", error)
 
 
 class RenameTicketModal(discord.ui.Modal, title="تغيير اسم التذكرة"):
@@ -485,6 +616,9 @@ class RenameTicketModal(discord.ui.Modal, title="تغيير اسم التذكر�
             return await self.control._reply(interaction, "لا أملك صلاحية تغيير اسم القناة.")
         await interaction.response.send_message(f"✅ تم تغيير اسم التذكرة إلى `{cleaned}`.", ephemeral=True)
 
+    async def on_error(self, interaction: discord.Interaction, error: Exception) -> None:
+        await _notify_interaction_error(interaction, "تغيير اسم التذكرة", error)
+
 
 class TicketControlView(discord.ui.View):
     def __init__(self, bot: commands.Bot) -> None:
@@ -495,9 +629,11 @@ class TicketControlView(discord.ui.View):
     async def ticket_row(self, channel_id: int):
         return await self.bot.db.fetchone("SELECT * FROM tickets WHERE channel_id=? ORDER BY id DESC LIMIT 1", (channel_id,))
 
+    async def on_error(self, interaction: discord.Interaction, error: Exception, item: discord.ui.Item) -> None:
+        await _notify_interaction_error(interaction, "لوحة تحكم التذكرة", error)
+
     async def _is_staff(self, interaction: discord.Interaction) -> bool:
-        role = await self.bot.db.get(interaction.guild.id, "ticket_support_role")
-        return member_is_staff(interaction.user, int(role) if role else None)
+        return await is_ticket_staff(self.bot, interaction)
 
     @staticmethod
     async def _reply(interaction: discord.Interaction, text: str) -> None:
@@ -572,7 +708,8 @@ class TicketControlView(discord.ui.View):
         channel = interaction.channel
         try:
             transcript = await build_transcript_bytes(channel)
-        except (discord.HTTPException, asyncio.TimeoutError):
+        except Exception:
+            log.exception("Could not build ticket transcript before close (channel=%s)", channel.id)
             transcript = None
         changed = await self.bot.db.execute(
             "UPDATE tickets SET status='closed', closed=? WHERE channel_id=? AND status='open'",
@@ -588,6 +725,7 @@ class TicketControlView(discord.ui.View):
                 await channel.set_permissions(owner_member, overwrite=overwrite, reason=f"Ticket closed by {interaction.user}")
             except discord.HTTPException:
                 log.warning("Could not revoke send permission for ticket owner %s", owner_member.id, exc_info=True)
+        move_warning = await move_ticket(self.bot, channel, row, closed=True)
         try:
             await channel.edit(name=f"closed-{channel.name}"[:90], reason="Ticket closed")
         except discord.HTTPException:
@@ -596,15 +734,15 @@ class TicketControlView(discord.ui.View):
         saved = False
         delivery_note = "لم يتم إنشاء نسخة المحادثة."
         if transcript is not None:
-            saved, delivery_note = await deliver_ticket_transcript(
-                self.bot,
-                interaction.guild,
-                channel,
-                int(row["user_id"]),
-                transcript,
-                interaction.user,
-                "إغلاق التذكرة",
-            )
+            try:
+                panel, _ = await panels.find(self.bot.db, interaction.guild.id, row["panel_id"])
+                saved, delivery_note = await deliver_ticket_transcript(
+                    self.bot, interaction.guild, channel, int(row["user_id"]), transcript,
+                    interaction.user, "إغلاق التذكرة", (panel or {}).get("log_channel"),
+                )
+            except Exception:
+                log.exception("Could not deliver ticket transcript on close (channel=%s)", channel.id)
+                saved, delivery_note = False, "صار خطأ غير متوقع أثناء حفظ النسخة."
         if saved:
             await self.bot.db.execute("UPDATE tickets SET transcript_saved=1 WHERE channel_id=?", (channel.id,))
         note = (
@@ -612,15 +750,13 @@ class TicketControlView(discord.ui.View):
             if saved
             else f"⚠️ {delivery_note} لن تُحذف القناة قبل حفظ نسخة دائمة."
         )
+        card = make_embed("🔒 تم إغلاق التذكرة", color=DANGER)
+        card.add_field(name="👤 بواسطة", value=interaction.user.mention)
+        card.add_field(name="📁 النسخة", value="محفوظة ✅" if saved else "غير محفوظة ⚠️")
+        card.add_field(name="📝 السبب", value=reason or "—", inline=False)
+        card.add_field(name="ℹ️ ملاحظة", value=f"{note}\n⚠️ {move_warning}" if move_warning else note, inline=False)
         try:
-            await channel.send(
-                embed=make_embed(
-                    "🔒 تم إغلاق التذكرة",
-                    f"أغلقت بواسطة {interaction.user.mention}.\n**السبب:** {reason}\n{note}",
-                    DANGER,
-                ),
-                view=await control_view(self.bot, interaction.guild.id),
-            )
+            await channel.send(embed=card, view=await control_view(self.bot, interaction.guild.id))
         except discord.HTTPException:
             log.warning("Could not post ticket closure card in channel %s", channel.id, exc_info=True)
         try:
@@ -653,6 +789,7 @@ class TicketControlView(discord.ui.View):
                 interaction,
                 f"صاحب التذكرة لديه تذكرة مفتوحة بالفعل: <#{other['channel_id']}>. أغلقها أولاً ثم أعد فتح هذه.",
             )
+        await interaction.response.defer()
         owner = interaction.guild.get_member(int(row["user_id"]))
         if owner:
             overwrite = interaction.channel.overwrites_for(owner)
@@ -667,11 +804,12 @@ class TicketControlView(discord.ui.View):
             "UPDATE tickets SET status='open', closed=NULL, claimed_by=NULL, transcript_saved=0 WHERE channel_id=?",
             (interaction.channel.id,),
         )
+        await move_ticket(self.bot, interaction.channel, row, closed=False)
         try:
             await interaction.channel.edit(name=interaction.channel.name.replace("closed-", "", 1)[:90])
         except discord.HTTPException:
             log.warning("Could not rename reopened ticket channel %s", interaction.channel.id, exc_info=True)
-        await interaction.response.send_message(f"🔓 أعاد {interaction.user.mention} فتح التذكرة.")
+        await interaction.followup.send(f"🔓 أعاد {interaction.user.mention} فتح التذكرة.")
         await log_event(self.bot, interaction.guild, f"🔓 أعيد فتح {interaction.channel.mention} بواسطة {interaction.user}.")
 
     @discord.ui.select(
@@ -713,7 +851,7 @@ class TicketControlView(discord.ui.View):
                     file=transcript_file(data, interaction.channel.id),
                     ephemeral=True,
                 )
-            except (discord.Forbidden, discord.HTTPException, asyncio.TimeoutError, ValueError):
+            except Exception:
                 log.exception("Could not build/send transcript for channel %s", interaction.channel.id)
                 await interaction.followup.send(
                     "تعذر إنشاء نسخة المحادثة. تأكد من صلاحية Read Message History وحاول مجدداً.",
@@ -744,8 +882,9 @@ class TicketControlView(discord.ui.View):
                 data,
                 interaction.user,
                 "حذف التذكرة",
+                ((await panels.find(self.bot.db, interaction.guild.id, row["panel_id"]))[0] or {}).get("log_channel"),
             )
-        except (discord.HTTPException, asyncio.TimeoutError, ValueError):
+        except Exception:
             log.exception("Ticket transcript generation/delivery failed for channel %s", interaction.channel.id)
             saved, delivery_note = False, "تعذر إنشاء أو إرسال نسخة المحادثة."
 
@@ -833,6 +972,9 @@ class RateView(discord.ui.View):
             (interaction.guild.id, interaction.channel.id, row["claimed_by"], stars),
         )
         await interaction.response.send_message(f"✅ شكراً! تقييمك {stars}/5", ephemeral=True)
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception, item: discord.ui.Item) -> None:
+        await _notify_interaction_error(interaction, "تقييم الدعم", error)
 
 
 class Tickets(commands.Cog):
@@ -1053,8 +1195,7 @@ class Tickets(commands.Cog):
     async def ticketadd(self, interaction: discord.Interaction, member: discord.Member) -> None:
         if not interaction.guild or not isinstance(interaction.user, discord.Member):
             return await send_error(interaction, "هذا الأمر يعمل داخل السيرفر فقط.")
-        support_role_id = await self.bot.db.get(interaction.guild.id, "ticket_support_role")
-        if not member_is_staff(interaction.user, int(support_role_id) if support_role_id else None):
+        if not await is_ticket_staff(self.bot, interaction):
             return await send_error(interaction, "هذا الأمر مخصص لفريق الدعم أو الإدارة.")
         if not isinstance(interaction.channel, discord.TextChannel):
             return await send_error(interaction, "هذا الأمر يعمل داخل قناة نصية فقط.")
@@ -1073,8 +1214,7 @@ class Tickets(commands.Cog):
     async def ticketremove(self, interaction: discord.Interaction, member: discord.Member) -> None:
         if not interaction.guild or not isinstance(interaction.user, discord.Member):
             return await send_error(interaction, "هذا الأمر يعمل داخل السيرفر فقط.")
-        support_role_id = await self.bot.db.get(interaction.guild.id, "ticket_support_role")
-        if not member_is_staff(interaction.user, int(support_role_id) if support_role_id else None):
+        if not await is_ticket_staff(self.bot, interaction):
             return await send_error(interaction, "هذا الأمر مخصص لفريق الدعم أو الإدارة.")
         if not isinstance(interaction.channel, discord.TextChannel):
             return await send_error(interaction, "هذا الأمر يعمل داخل قناة نصية فقط.")
@@ -1095,4 +1235,4 @@ async def setup(bot: commands.Bot) -> None:
     bot.add_view(RateView(bot))
     bot.add_view(TicketPanelView(bot))
     bot.add_view(TicketControlView(bot))
-    bot.add_dynamic_items(TicketTypeButton, StoreTicketButton)
+    bot.add_dynamic_items(TicketTypeButton, StoreTicketButton, PanelButton, PanelSelect)

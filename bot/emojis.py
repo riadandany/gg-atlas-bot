@@ -4,6 +4,7 @@ from __future__ import annotations
 import functools
 import logging
 import os
+import re
 from pathlib import Path
 
 import discord
@@ -35,6 +36,73 @@ REPLACE.update({
 REPLACE.update({'⏰': 'clock', '⏱️': 'clock', '⏳': 'clock', '➡️': 'arrow_right', '⚡': 'bolt', '🌙': 'moon', '🌟': 'star', '🎂': 'gift', '🎵': 'music', '🎶': 'music', '🏷️': 'tag', '👋': 'handshake', '👢': 'ban', '👤': 'user', '👥': 'users', '💻': 'code', '📋': 'envelope_open', '📖': 'envelope_open', '📚': 'database', '📜': 'envelope_open', '📤': 'upload', '📥': 'inbox', '🔄': 'gear', '🔔': 'bell', '🔨': 'screwdriver_wrench', '🖼️': 'camera', '🚔': 'lock', '🛍️': 'store', '🤖': 'robot', '🤝': 'handshake', '🥇': 'trophy', '🥈': 'medal', '🥉': 'medal', '🧰': 'screwdriver_wrench', '😀': 'face_laugh', '😅': 'face_laugh_beam', '🎙️': 'microphone', '🗣️': 'microphone', '🔊': 'headphones'})
 
 _found: dict[str, discord.Emoji] = {}
+# تخصيص كل سيرفر من الموقع: لون الرسائل وإيموجيات بديلة.
+_guild_styles: dict[int, tuple[int | None, dict[str, str]]] = {}
+EMOJI_CODE = re.compile(r"<a?:\w{2,32}:\d{17,20}>")
+_BRAND_COLORS = {0xC9A84C, 0x14213D}
+
+
+def set_guild_style(guild_id: int, color: str | None, mapping: dict | None) -> None:
+    value = int(color.lstrip("#"), 16) if color and re.fullmatch(r"#[0-9a-fA-F]{6}", color) else None
+    chosen = {name: code for name, code in (mapping or {}).items() if name in FALLBACK and EMOJI_CODE.fullmatch(str(code))}
+    if value is None and not chosen:
+        _guild_styles.pop(guild_id, None)
+    else:
+        _guild_styles[guild_id] = (value, chosen)
+
+
+def _sources(mapping: dict[str, str]) -> list[tuple[str, str]]:
+    """Every way an icon can appear in a message -> the server's replacement."""
+    pairs: dict[str, str] = {}
+    for name, code in mapping.items():
+        found = [str(_found[name])] if name in _found else []
+        found += [char for char, target in REPLACE.items() if target == name]
+        found.append(FALLBACK[name])
+        for source in found:
+            if source != "🔹":
+                pairs.setdefault(source, code)
+    return sorted(pairs.items(), key=lambda pair: -len(pair[0]))
+
+
+def apply_guild_style(guild_id: int | None, kwargs: dict) -> None:
+    style = _guild_styles.get(guild_id or 0)
+    if not style:
+        return
+    color, mapping = style
+    pairs = _sources(mapping)
+
+    def text(value, limit):
+        if not isinstance(value, str):
+            return value
+        result = value
+        for source, code in pairs:
+            result = result.replace(source, code)
+        return result if len(result) <= limit else value
+
+    def embed(item: discord.Embed) -> discord.Embed:
+        item = item.copy()
+        if color is not None and item.color is not None and item.color.value in _BRAND_COLORS:
+            item.color = color
+        if item.title:
+            item.title = text(item.title, 256)
+        if item.description:
+            item.description = text(item.description, 4096)
+        for i, f in enumerate(item.fields):
+            item.set_field_at(i, name=text(f.name, 256), value=text(f.value, 1024), inline=f.inline)
+        return item
+
+    if kwargs.get("content") is not None:
+        kwargs["content"] = text(kwargs["content"], 2000)
+    if kwargs.get("embed") is not None:
+        kwargs["embed"] = embed(kwargs["embed"])
+    if kwargs.get("embeds"):
+        kwargs["embeds"] = [embed(item) for item in kwargs["embeds"]]
+    lookup = dict(pairs)
+    for item in getattr(kwargs.get("view"), "children", []):
+        for target in item.options if isinstance(item, discord.ui.Select) else [item]:
+            current = getattr(target, "emoji", None)
+            if current and str(current) in lookup:
+                target.emoji = discord.PartialEmoji.from_str(lookup[str(current)])
 
 
 async def load(bot) -> None:
@@ -151,12 +219,22 @@ def _prepare(args: tuple, kwargs: dict, to_embed: bool):
     return kwargs
 
 
+def _guild_of(target) -> int | None:
+    if isinstance(target, discord.InteractionResponse):
+        return target._parent.guild_id
+    if isinstance(target, discord.Webhook):
+        return target.guild_id
+    return getattr(getattr(target, "guild", None), "id", None)
+
+
 def _wrap(owner, method: str, to_embed: bool) -> None:
     original = getattr(owner, method)
 
     @functools.wraps(original)
     async def wrapper(self, *args, **kwargs):
-        return await original(self, **_prepare(args, kwargs, to_embed))
+        prepared = _prepare(args, kwargs, to_embed)
+        apply_guild_style(_guild_of(self), prepared)
+        return await original(self, **prepared)
 
     setattr(owner, method, wrapper)
 
@@ -165,3 +243,11 @@ def install() -> None:
     _wrap(discord.InteractionResponse, "send_message", True)
     _wrap(discord.Webhook, "send", True)
     _wrap(discord.abc.Messageable, "send", False)
+    followup = discord.Interaction.__dict__["followup"]
+
+    def tagged(self):
+        hook = followup.__get__(self, type(self))
+        hook.guild_id = self.guild_id
+        return hook
+
+    discord.Interaction.followup = property(tagged)

@@ -64,6 +64,26 @@ def _rank_icon(current: int) -> str:
     return "🥉"
 
 
+def _attachment_kind(message: discord.Message) -> tuple[str, str] | None:
+    """يحدد نوع المرفق البارز بالرسالة (صورة/رسالة صوتية/ملف) حتى تنعرف أنه انحسب.
+
+    الرسائل الصوتية من ديسكورد تنعلّم بعلم خاص (message.flags.voice)، والصور
+    والملفات الصوتية العادية تنعرف من content_type الخاص بالمرفق. هذا للعرض فقط؛
+    التسجيل بحد ذاته (register_message) يحسب أي رسالة بغض النظر عن نوعها.
+    """
+    if getattr(message.flags, "voice", False):
+        return "🎙️", "رسالة صوتية"
+    for att in message.attachments:
+        ctype = (att.content_type or "").lower()
+        if ctype.startswith("image/"):
+            return "🖼️", "صورة"
+        if ctype.startswith("audio/"):
+            return "🎙️", "رسالة صوتية"
+    if message.attachments:
+        return "📎", "ملف"
+    return None
+
+
 class Streaks(commands.GroupCog, group_name="streak", group_description="إدارة الستريك ومتابعة السلاسل اليومية"):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
@@ -115,11 +135,12 @@ class Streaks(commands.GroupCog, group_name="streak", group_description="إدا�
             if outcome.state != state:
                 await self._save(message.guild.id, message.author.id, outcome.state)
 
+        kind = _attachment_kind(message)
         try:
             if wants_restore:
                 await self._reply_restore(message, outcome)
             elif outcome.counted:
-                await self._reply_counted(message, outcome)
+                await self._reply_counted(message, outcome, kind)
         except discord.HTTPException:
             log.warning("Could not reply in streak room %s", message.channel.id, exc_info=True)
 
@@ -132,20 +153,15 @@ class Streaks(commands.GroupCog, group_name="streak", group_description="إدا�
                 "خلصت دروعك، ما تگدر ترجعه. تبدي من جديد.", mention_author=False
             )
             return
-        note = "♻️ رجع الستريك! درع واحد انصرف."
-        await message.reply(
-            embed=self._card(message.author, outcome, note=note), mention_author=False
-        )
+        embed = self._card(message.author, outcome, note="♻️ رجع الستريك! درع واحد انصرف.")
+        await message.reply(embed=embed, mention_author=False)
         await self._react(message)
 
-    async def _reply_counted(self, message: discord.Message, outcome: Outcome) -> None:
-        await message.reply(embed=self._card(message.author, outcome), mention_author=False)
-        if outcome.broke_today:
-            await message.reply(
-                f"💔 ستريكك ({outcome.state.lost} {FIRE}) راح. عندك {outcome.state.shields} 🛡️، "
-                f"اكتب {RESTORE_COMMAND_HINT} اليوم حتى يرجع.",
-                mention_author=False,
-            )
+    async def _reply_counted(
+        self, message: discord.Message, outcome: Outcome, kind: tuple[str, str] | None
+    ) -> None:
+        embed = self._card(message.author, outcome, kind=kind)
+        await message.reply(embed=embed, mention_author=False)
         await self._react(message)
 
     async def _react(self, message: discord.Message) -> None:
@@ -155,21 +171,41 @@ class Streaks(commands.GroupCog, group_name="streak", group_description="إدا�
         except discord.HTTPException:
             pass
 
-    def _card(self, member: discord.Member, outcome: Outcome, note: str | None = None) -> discord.Embed:
+    def _card(
+        self,
+        member: discord.Member,
+        outcome: Outcome,
+        *,
+        note: str | None = None,
+        kind: tuple[str, str] | None = None,
+    ) -> discord.Embed:
         state = outcome.state
-        lines = [
-            f"• {member.mention}",
-            f"{FIRE} · **{state.current}** يوم",
-            f"{_rank_icon(state.current)} · ({shields_slots(state.shields)})",
-        ]
-        if note:
-            lines.append(note)
-        if outcome.milestone:
-            lines.append(f"🎉 وصلت **{outcome.milestone}** يوم متواصل!")
-        if outcome.shield_earned:
-            lines.append("🛡️ كسبت درع جديد من الاستمرار!")
-        embed = make_embed("تم تحديث الستريك • ✅", "\n".join(lines), SUCCESS)
+        rank = _rank_icon(state.current)
+
+        embed = make_embed(f"{FIRE} تم تحديث الستريك", color=SUCCESS if not outcome.broke_today else WARNING)
+        embed.set_author(name=member.display_name, icon_url=member.display_avatar.url)
         embed.set_thumbnail(url=member.display_avatar.url)
+
+        embed.add_field(name=f"{FIRE} الستريك الحالي", value=f"**{state.current}** يوم {rank}", inline=True)
+        embed.add_field(name="🛡️ الدروع", value=f"{shields_slots(state.shields)}", inline=True)
+        if kind:
+            embed.add_field(name="📩 نوع الرسالة", value=f"{kind[0]} {kind[1]}", inline=True)
+
+        if note:
+            embed.add_field(name="ℹ️ تنويه", value=note, inline=False)
+        if outcome.milestone:
+            embed.add_field(name="🎉 إنجاز جديد", value=f"وصلت **{outcome.milestone}** يوم متواصل!", inline=False)
+        if outcome.shield_earned:
+            embed.add_field(name="🛡️ درع جديد", value="كسبت درعاً جديداً من الاستمرار!", inline=False)
+        if outcome.broke_today:
+            embed.add_field(
+                name="💔 انكسر الستريك",
+                value=(
+                    f"ستريكك السابق ({state.lost} {FIRE}) راح.\n"
+                    f"عندك {state.shields} 🛡️، اكتب {RESTORE_COMMAND_HINT} اليوم حتى يرجع."
+                ),
+                inline=False,
+            )
         return embed
 
     # ---------- الأوامر ----------
@@ -187,7 +223,8 @@ class Streaks(commands.GroupCog, group_name="streak", group_description="إدا�
         else:
             embed = make_embed(
                 "✅ تم ضبط روم الستريك",
-                f"**الروم:** {channel.mention}\nكل رسالة يومية فيه تحسب لصاحبها.",
+                f"**الروم:** {channel.mention}\n"
+                "كل رسالة يومية فيه تحسب لصاحبها — نص، صورة، أو رسالة صوتية، كلها مقبولة.",
                 SUCCESS,
             )
         await interaction.response.send_message(embed=embed, ephemeral=True)

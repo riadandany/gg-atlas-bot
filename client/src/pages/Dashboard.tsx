@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowRight, BadgeCheck, Bell, Bot, Check, ChevronLeft, CircleAlert, Crown, ExternalLink, KeyRound, LayoutDashboard, LoaderCircle, LogOut, MessageCircle, RefreshCw, Shield, Users, X } from "lucide-react";
 import { Link, Redirect, useParams } from "wouter";
 import { applySavedAtlasTheme, atlasAccountMutation, atlasAccountRequest, atlasDashboardMutation, atlasDashboardRequest, atlasGuildInviteUrl, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
+import { clearDiscordToken, clearRelinkGuard, withDiscordToken } from "@/lib/discordToken";
 import { readAtlasGuildCache, writeAtlasGuildCache } from "@/lib/atlasGuildCache";
 import "@/styles/dashboard.css";
 import ControlPanel from "@/components/dash/ControlPanel";
@@ -43,9 +44,10 @@ export function useAtlasSession(): AuthState {
         if (sessionError) throw sessionError;
         if (!alive) return;
         setClient(authClient);
-        setSession((data.session as DiscordSession | null) || null);
-        const { data: listener } = authClient.auth.onAuthStateChange((_event, nextSession) => {
-          if (alive) setSession((nextSession as DiscordSession | null) || null);
+        setSession(withDiscordToken(data.session as DiscordSession | null));
+        const { data: listener } = authClient.auth.onAuthStateChange((event, nextSession) => {
+          if (event === "SIGNED_OUT") { clearDiscordToken(); clearRelinkGuard(); }
+          if (alive) setSession(withDiscordToken(nextSession as DiscordSession | null));
         });
         unsubscribe = () => listener.subscription.unsubscribe();
       } catch (cause) {

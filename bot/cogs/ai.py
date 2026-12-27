@@ -15,15 +15,7 @@ from .common import BRAND, make_embed
 
 log = logging.getLogger("ameer.ai")
 
-API_URL = "https://api.groq.com/openai/v1/chat/completions"
-DEFAULT_MODEL = "openai/gpt-oss-20b"
-SYSTEM_PROMPT = (
-    "أنت ATLAS AI، مساعد ذكي وودود داخل سيرفر ديسكورد. "
-    "أجب بلغة المستخدم، وافهم اللهجات العربية ومنها اللهجة الأردنية. "
-    "كن واضحاً ومفيداً، ولا تدّعِ أنك نفذت إجراءً داخل ديسكورد أو أنك تعرف معلومات غير متاحة لك. "
-    "استخدم Markdown بشكل مناسب، واختصر عندما يطلب المستخدم ذلك. "
-    "إذا كان السؤال غير واضح فاطلب توضيحاً واحداً."
-)
+from ai_core import API_URL, DEFAULT_MODEL, STYLE_EXAMPLES, SYSTEM_PROMPT, AIError, reply
 
 
 class AICog(commands.Cog):
@@ -213,90 +205,37 @@ class AICog(commands.Cog):
         lock = self._user_locks.setdefault(user_key, asyncio.Lock())
         async with lock:
             history = self._histories[user_key]
-            user_turn = {"role": "user", "content": f"{message.author.display_name}: {content}"}
-            # Do not mutate saved history until the provider returns a usable answer.
-            payload = {
-                "model": self.model,
-                "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *list(history), user_turn],
-                "max_completion_tokens": 900,
-                "stream": False,
-            }
+            user_content = f"{message.author.display_name}: {content}"
             try:
                 async with self._semaphore:
                     async with message.channel.typing():
-                        async with self._session.post(
-                            API_URL,
-                            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-                            json=payload,
-                        ) as response:
-                            if response.status == 429:
-                                await message.reply(
-                                    "وصلنا مؤقتاً إلى حد الطلبات المجانية من مزود AI. انتظر قليلاً ثم حاول مجدداً.",
-                                    mention_author=False,
-                                    allowed_mentions=discord.AllowedMentions.none(),
-                                )
-                                return
-                            if response.status in (401, 403):
-                                log.error("Groq rejected the API key (HTTP %s)", response.status)
-                                await message.reply(
-                                    "مفتاح Groq غير صحيح أو غير مفعّل. راجع GROQ_API_KEY في ملف `.env`.",
-                                    mention_author=False,
-                                    allowed_mentions=discord.AllowedMentions.none(),
-                                )
-                                return
-                            if response.status >= 400:
-                                details = await response.text()
-                                log.error("Groq API error HTTP %s: %s", response.status, details[:1000])
-                                await message.reply(
-                                    "تعذر على خدمة AI معالجة الطلب حالياً. جرّب مرة ثانية بعد قليل.",
-                                    mention_author=False,
-                                    allowed_mentions=discord.AllowedMentions.none(),
-                                )
-                                return
-                            data = await response.json()
-                answer = data["choices"][0]["message"]["content"]
-                if isinstance(answer, list):
-                    answer = "\n".join(
-                        part.get("text", "") for part in answer if isinstance(part, dict)
-                    )
-                answer = str(answer or "").strip()
-                if not answer:
-                    await message.reply(
-                        "ما قدرت أجهز إجابة واضحة. جرّب صياغة السؤال بطريقة ثانية.",
-                        mention_author=False,
-                        allowed_mentions=discord.AllowedMentions.none(),
-                    )
-                    return
-                history.append(user_turn)
-                history.append({"role": "assistant", "content": answer[:12000]})
-                # Discord caps message content at 2000 characters.
-                chunks = [answer[i : i + 1900] for i in range(0, len(answer), 1900)]
-                for index, chunk in enumerate(chunks):
-                    if index == 0:
-                        await message.reply(
-                            chunk,
-                            mention_author=False,
-                            allowed_mentions=discord.AllowedMentions.none(),
+                        answer = await reply(
+                            self._session, api_key, self.model, list(history), user_content, max_tokens=900
                         )
-                    else:
-                        await message.channel.send(
-                            chunk, allowed_mentions=discord.AllowedMentions.none()
-                        )
+            except AIError as exc:
+                await message.reply(str(exc), mention_author=False, allowed_mentions=discord.AllowedMentions.none())
+                return
             except asyncio.TimeoutError:
                 await message.reply(
-                    "تأخر رد خدمة AI وانتهت مهلة الاتصال. حاول مرة ثانية.",
+                    "تأخر رد خدمة AI وانتهت المهلة. حاول مرة ثانية.",
                     mention_author=False,
                     allowed_mentions=discord.AllowedMentions.none(),
                 )
-            except (aiohttp.ClientError, ValueError, TypeError, KeyError, IndexError):
-                log.exception("AI request failed")
-                await message.reply(
-                    "صار خطأ أثناء الاتصال بالذكاء الاصطناعي. جرّب بعد قليل.",
-                    mention_author=False,
-                    allowed_mentions=discord.AllowedMentions.none(),
-                )
-            except discord.HTTPException:
-                log.exception("Could not send AI response to Discord")
+                return
+
+            history.append({"role": "user", "content": user_content})
+            history.append({"role": "assistant", "content": answer[:12000]})
+            # Discord يحدد الرسالة بـ 2000 حرف.
+            chunks = [answer[i : i + 1900] for i in range(0, len(answer), 1900)]
+            for index, chunk in enumerate(chunks):
+                try:
+                    if index == 0:
+                        await message.reply(chunk, mention_author=False, allowed_mentions=discord.AllowedMentions.none())
+                    else:
+                        await message.channel.send(chunk, allowed_mentions=discord.AllowedMentions.none())
+                except discord.HTTPException:
+                    log.exception("Could not send AI response to Discord")
+                    break
 
 
 async def setup(bot: commands.Bot) -> None:

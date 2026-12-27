@@ -19,6 +19,21 @@ const isPanel = (p: any) => Boolean(p) && short(p.title, 256) && short(p.text, 2
 const isTypes = (list: any) => Array.isArray(list) && list.length >= 1 && list.length <= 25 && new Set(list.map((t: any) => t?.key)).size === list.length
   && list.every((t: any) => /^[a-z0-9_]{1,30}$/.test(t?.key) && short(t.name, 80) && t.name.trim() && short(t.emoji, 64) && short(t.desc, 100) && ["primary", "secondary", "success", "danger"].includes(t.color));
 
+const CUSTOM_EMOJI = /^<a?:\w{2,32}:\d{17,20}>$/;
+const idOrNull = (v: unknown) => v === null || isId(v);
+// The bot cleans panels again (unknown channels and roles are dropped), so this checks shape and size only.
+const isPanels = (list: any) => Array.isArray(list) && list.length <= 15 && JSON.stringify(list).length <= 300_000
+  && new Set(list.map((p: any) => p?.id)).size === list.length
+  && list.every((p: any) => /^[a-z0-9]{1,12}$/.test(p?.id) && short(p.name, 60) && p.name.trim() && ["embed", "blocks"].includes(p.kind) && ["buttons", "menu"].includes(p.style)
+    && Array.isArray(p.support_roles) && p.support_roles.length <= 10 && p.support_roles.every(isId)
+    && [p.category, p.closed_category, p.log_channel].every(idOrNull)
+    && Array.isArray(p.options) && p.options.length >= 1 && p.options.length <= 25 && new Set(p.options.map((o: any) => o?.id)).size === p.options.length
+    && p.options.every((o: any) => /^[a-z0-9]{1,12}$/.test(o?.id) && short(o.name, 80) && o.name.trim()));
+const isEmojiMap = (v: any) => Boolean(v) && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 40
+  && Object.entries(v).every(([k, code]) => /^[a-z0-9_]{1,30}$/.test(k) && typeof code === "string" && CUSTOM_EMOJI.test(code));
+/** Keys an older bot would silently drop. */
+const NEEDS_NEW_BOT = ["ticket_panels", "ticket_publish", "ticket_support_roles", "ticket_closed_category", "brand_color", "emoji_map"];
+
 type Ids = Set<string>;
 export type Lists = { channels: Ids; roles: Ids; voice?: Ids; categories?: Ids };
 const whole = (v: unknown, min: number, max: number) => Number.isInteger(v) && Number(v) >= min && Number(v) <= max;
@@ -49,6 +64,12 @@ export function cleanSettings(input: unknown, channels: Ids, roles: Ids, extra: 
       : key === "ticket_category" ? v === null || isId(v)
       : key === "ticket_support_role" ? v === null || roles.has(v)
       : key === "ticket_log_channel" || key === "panel_publish" ? v === null || channels.has(v)
+      : key === "ticket_panels" ? isPanels(v)
+      : key === "ticket_publish" ? Array.isArray(v) && v.length >= 1 && v.length <= 10 && v.every((x) => /^[a-z0-9]{1,12}$/.test(x?.panel) && channels.has(x?.channel))
+      : key === "ticket_support_roles" ? Array.isArray(v) && v.length <= 10 && v.every((x) => roles.has(x))
+      : key === "ticket_closed_category" ? idOrNull(v)
+      : key === "brand_color" ? v === "" || (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v))
+      : key === "emoji_map" ? isEmojiMap(v)
       : key === "disabled_commands" ? Array.isArray(v) && v.length <= 300 && v.every((n) => short(n, 100))
       : key === "welcome_bg" ? v === "" || (short(v, 300_000) && v.startsWith("data:image/jpeg;base64,"))
       : key === "welcome_card" ? Boolean(v) && ["x", "y", "size"].every((k) => whole(v[k], 0, 100)) && typeof v.text === "boolean"
@@ -144,14 +165,16 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
       const guild = identity.guilds.find((g: any) => g.id === req.params.guildId);
       if (!guild?.can_manage) return fail(res, 403, "صلاحية Administrator مطلوبة");
       if (!await botInGuild(guild.id, res)) return;
-      const { nick, bio, avatar } = req.body || {};
+      const { nick, bio, avatar, banner } = req.body || {};
       const text = (v: unknown, max: number) => v === undefined || v === null || (typeof v === "string" && v.length <= max);
+      const image = (v: unknown, max: number) => v === undefined || v === null || (typeof v === "string" && v.length < max && /^data:image\/(png|jpeg|gif);base64,/.test(v));
+      if (!image(banner, 400_000)) return fail(res, 400, "صورة البانر غير صالحة أو كبيرة");
       if (!text(nick, 32) || !text(bio, 190) || !(avatar === undefined || avatar === null || (typeof avatar === "string" && avatar.length < 90_000 && /^data:image\/(png|jpeg|gif);base64,/.test(avatar)))) return fail(res, 400, "قيمة غير صالحة");
       const r = await discordFetch(`https://discord.com/api/v10/guilds/${guild.id}/members/@me`, {
         method: "PATCH", headers: { Authorization: `Bot ${process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ nick, bio, avatar }),
+        body: JSON.stringify({ nick, bio, avatar, banner }),
       });
-      if (!r.ok) return fail(res, 502, r.status === 429 ? "محاولات كثيرة، انتظر قليلاً" : r.status === 403 ? "البوت يحتاج صلاحية تغيير اللقب" : `رفض Discord الطلب (${r.status})`);
+      if (!r.ok) return fail(res, 502, r.status === 429 ? "محاولات كثيرة، انتظر قليلاً" : r.status === 400 ? "رفض Discord الصورة أو أنك غيرتها مرات كثيرة، جرّب بعد قليل" : r.status === 403 ? "البوت يحتاج صلاحية تغيير اللقب" : `رفض Discord الطلب (${r.status})`);
       return res.json({ ok: true });
     } catch { return fail(res, 503, "تعذر الوصول إلى Discord"); }
   });
@@ -179,10 +202,25 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
       const typed = (...types: number[]) => ids((row.channels || []).filter((c: any) => types.includes(c.type ?? 0)));
       // One-shot actions wait for a bot that knows them, instead of firing unexpectedly later.
       const wanted = req.body?.settings || {};
+      if (NEEDS_NEW_BOT.some((key) => key in wanted) && !Array.isArray(row.current?.ticket_panels)) return fail(res, 409, "ملفات البوت المشغّلة قديمة. حدّثها وأعد تشغيل البوت، لم يُحفظ شيء");
       if (("giveaway_start" in wanted || "send_message" in wanted) && (Date.now() - Date.parse(row.seen_at) > 90_000 || (row.current?.schema || 0) < 2)) return fail(res, 409, "البوت غير متصل أو يحتاج تحديثاً، لم يُرسل شيء");
       const clean = cleanSettings(wanted, typed(0, 5), ids(row.roles), { voice: typed(2), categories: typed(4) });
       if (!clean) return fail(res, 400, "قيمة غير صالحة");
-      await db(`${table}?guild_id=eq.${guild.id}`, { method: "PATCH", body: JSON.stringify({ pending: { ...(waiting ? row.pending : {}), ...clean }, version: row.version + 1 }) });
+      if (Array.isArray(clean.ticket_publish)) {
+        const configuredPanels = Array.isArray(clean.ticket_panels)
+          ? clean.ticket_panels
+          : waiting && Array.isArray(row.pending?.ticket_panels)
+            ? row.pending.ticket_panels
+            : Array.isArray(row.current?.ticket_panels) ? row.current.ticket_panels : [];
+        const panelIds = new Set(configuredPanels.map((panel: any) => panel?.id));
+        if (clean.ticket_publish.some((item: any) => !panelIds.has(item.panel))) {
+          return fail(res, 400, "لوحة التذاكر المحددة غير موجودة أو لم تُحفظ؛ احفظ اللوحة أولاً");
+        }
+      }
+      const pending: Record<string, unknown> = { ...(waiting ? row.pending : {}), ...clean };
+      // Two sends before the bot's next sync must both happen.
+      if (clean.ticket_publish) pending.ticket_publish = [...((waiting && row.pending?.ticket_publish) || []), ...(clean.ticket_publish as unknown[])].slice(-10);
+      await db(`${table}?guild_id=eq.${guild.id}`, { method: "PATCH", body: JSON.stringify({ pending, version: row.version + 1 }) });
       return res.json({ ok: true });
     } catch { return fail(res, 503, "تعذر الحفظ"); }
   });

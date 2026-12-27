@@ -12,6 +12,8 @@ import discord
 from discord.ext import commands, tasks
 
 import dashboard_settings as dash
+import emojis
+import ticket_panels as panels
 from cogs.command_gate import PROTECTED, command_list
 from cogs.common import WARNING, make_embed
 from cogs.community import GiveawayView
@@ -22,7 +24,7 @@ from time_rules import month_key
 
 log = logging.getLogger("ameer.site_sync")
 # Keys with their own editor on the website (not part of settings_schema.json).
-EXTRA_KEYS = ("disabled_commands", "welcome_card", "welcome_bg")
+EXTRA_KEYS = ("disabled_commands", "welcome_card", "welcome_bg", "brand_color", "emoji_map")
 
 
 async def set_presence(bot: commands.Bot, fallback: str = "/help • ATLAS ULTRA") -> None:
@@ -49,6 +51,15 @@ class SiteSync(commands.Cog):
         self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25))
         self.sync.start()
         log.info("Website sync enabled for %s", self.url)
+
+    @commands.Cog.listener()
+    async def on_ready(self) -> None:
+        # تخصيص الشكل محفوظ محلياً، فيعمل حتى لو كان الموقع متوقفاً.
+        for guild in self.bot.guilds:
+            await self.load_style(guild.id)
+
+    async def load_style(self, guild_id: int) -> None:
+        emojis.set_guild_style(guild_id, await self.bot.db.get(guild_id, "brand_color"), await self.bot.db.get(guild_id, "emoji_map"))
 
     async def cog_unload(self) -> None:
         self.sync.cancel()
@@ -78,6 +89,15 @@ class SiteSync(commands.Cog):
             "claim": {"label": "استلام التذكرة", "emoji": "🧑‍💻", "color": "secondary"},
             "close": {"label": "إغلاق التذكرة", "emoji": "🔒", "color": "danger"}}
         current["disabled_commands"] = data.get("disabled_commands") or []
+        stored = data.get("ticket_panels")
+        current["ticket_panels"] = stored if isinstance(stored, list) else panels.from_legacy(
+            data.get("ticket_types") or TICKET_TYPES, panel, data)
+        current["ticket_closed_category"] = str(data["ticket_closed_category"]) if data.get("ticket_closed_category") else None
+        current["ticket_support_roles"] = [str(r) for r in data.get("ticket_support_roles") or []]
+        current["ticket_counts"] = {row[0]: row[1] for row in await self.bot.db.fetchall(
+            "SELECT panel_id, COUNT(*) FROM tickets WHERE guild_id=? AND panel_id IS NOT NULL GROUP BY panel_id", (guild.id,))}
+        current["brand_color"] = data.get("brand_color") or ""
+        current["emoji_map"] = data.get("emoji_map") or {}
         current["overview"] = await self.overview(guild, data)
         return {
             "guild_id": str(guild.id),
@@ -111,6 +131,10 @@ class SiteSync(commands.Cog):
 
     async def apply_tickets(self, guild: discord.Guild, settings: dict) -> None:
         db = self.bot.db
+        if "ticket_panels" in settings:
+            await db.set(guild.id, "ticket_panels", panels.clean_panels(guild, settings["ticket_panels"]))
+        if "ticket_support_roles" in settings:
+            await db.set(guild.id, "ticket_support_roles", [int(r) for r in panels.clean_roles(guild, settings["ticket_support_roles"])])
         if "ticket_controls" in settings:
             await db.set(guild.id, "ticket_controls", settings["ticket_controls"])
         if "panel" in settings:
@@ -123,6 +147,7 @@ class SiteSync(commands.Cog):
         if "ticket_welcome" in settings:
             await db.set(guild.id, "ticket_welcome", str(settings["ticket_welcome"])[:1500])
         lookups = {"ticket_category": lambda i: isinstance(guild.get_channel(i), discord.CategoryChannel),
+                   "ticket_closed_category": lambda i: isinstance(guild.get_channel(i), discord.CategoryChannel),
                    "ticket_log_channel": lambda i: isinstance(guild.get_channel(i), discord.TextChannel),
                    "ticket_support_role": lambda i: guild.get_role(i) is not None}
         for key, exists in lookups.items():
@@ -130,6 +155,8 @@ class SiteSync(commands.Cog):
                 value = int(settings[key]) if settings[key] else None
                 if value is None or exists(value):
                     await db.set(guild.id, key, value)
+        for item in (settings.get("ticket_publish") or [])[:10]:
+            await self.publish(guild, item)
         if settings.get("panel_publish"):
             channel = guild.get_channel(int(settings["panel_publish"]))
             if isinstance(channel, discord.TextChannel):
@@ -137,6 +164,17 @@ class SiteSync(commands.Cog):
                     await publish_panel(self.bot, channel)
                 except discord.HTTPException:
                     log.exception("Could not publish the ticket panel")
+
+    async def publish(self, guild: discord.Guild, data: dict) -> None:
+        panel, _ = await panels.find(self.bot.db, guild.id, data.get("panel"))
+        channel = guild.get_channel(int(data["channel"]))
+        if not panel or not panel["options"] or not isinstance(channel, discord.TextChannel):
+            log.warning("Ticket panel was not published: missing panel, options or channel (guild %s)", guild.id)
+            return
+        try:
+            await channel.send(**panels.build_message(panel))
+        except (discord.HTTPException, ValueError):
+            log.exception("Could not publish ticket panel %s", panel["id"])
 
     async def apply(self, guild: discord.Guild, settings: dict) -> None:
         """Apply one batch from the website. A bad item never blocks the others or repeats forever."""
@@ -180,11 +218,17 @@ class SiteSync(commands.Cog):
             else:
                 path.unlink(missing_ok=True)
             return
-        if key == "welcome_card":
+        if key == "brand_color":
+            value = value if isinstance(value, str) else ""
+        elif key == "emoji_map":
+            value = {str(k): str(v) for k, v in (value or {}).items() if emojis.EMOJI_CODE.fullmatch(str(v))}
+        elif key == "welcome_card":
             value = {k: min(100, max(0, int(value[k]))) for k in ("x", "y", "size")} | {"text": bool(value.get("text", True))}
         else:
             value = [str(n) for n in value or [] if n not in PROTECTED][:300]
         await self.bot.db.set(guild.id, key, value)
+        if key in ("brand_color", "emoji_map"):
+            await self.load_style(guild.id)
 
     async def start_giveaway(self, guild: discord.Guild, data: dict) -> None:
         channel = guild.get_channel(int(data["channel"]))

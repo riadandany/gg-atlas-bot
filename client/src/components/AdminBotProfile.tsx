@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { square } from "@/components/GuildIdentityCard";
+import Select from "@/components/Select";
+import { square } from "@/lib/image";
 import MessageEditor from "@/components/MessageEditor";
 import "@/styles/guildTools.css";
 
@@ -22,7 +23,7 @@ export default function AdminBotProfile({ api }: { api: Api }) {
   };
   const set = (key: string, v: string) => setConfig((c) => ({ ...c, [key]: v }));
   const changed = { username: profile.username !== original.username ? profile.username : undefined, description: profile.description !== original.description ? profile.description : undefined, avatar: avatar || undefined };
-  const options = (list: string[][]) => list.map(([v, l]) => <option key={v} value={v}>{l}</option>);
+  const options = (list: string[][]) => list.map(([value, label]) => ({ value, label }));
 
   return <div className="atlas-admin-bot">
     {message && <p role="status">{message}</p>}
@@ -36,8 +37,8 @@ export default function AdminBotProfile({ api }: { api: Api }) {
     </section>
     <section className="atlas-tool-card">
       <h2>حالة البوت</h2>
-      <label>الوضع<select value={config.status} onChange={(e) => set("status", e.target.value)}>{options(STATUSES)}</select></label>
-      <label>نوع النشاط<select value={config.presence_type} onChange={(e) => set("presence_type", e.target.value)}>{options(TYPES)}</select></label>
+      <div className="atlas-field"><span>الوضع</span><Select label="الوضع" value={config.status} options={options(STATUSES)} onChange={(v) => set("status", v)} /></div>
+      <div className="atlas-field"><span>نوع النشاط</span><Select label="نوع النشاط" value={config.presence_type} options={options(TYPES)} onChange={(v) => set("presence_type", v)} /></div>
       <label>نص النشاط<input maxLength={128} value={config.presence_text} onChange={(e) => set("presence_text", e.target.value)} /></label>
       <div className="atlas-discord-preview"><b>{TYPES.find(([v]) => v === config.presence_type)?.[1]}</b><p dir="auto">{config.presence_text}</p></div>
       <h2>رسالة من يضيف البوت</h2>

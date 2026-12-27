@@ -14,7 +14,11 @@ from discord.ext import commands
 log = logging.getLogger("ameer.voice_greeter")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-GREETING_FILE = BASE_DIR / "assets" / "voice" / "greeting.mp3"
+VOICE_DIR = BASE_DIR / "assets" / "voice"
+# greeting.mp3 أولاً، وإلا waiting.mp3 حتى لا يبقى الترحيب بلا صوت.
+GREETING_FILE = VOICE_DIR / "greeting.mp3"
+if not GREETING_FILE.is_file():
+    GREETING_FILE = VOICE_DIR / "waiting.mp3"
 TRUTHY = {"1", "true", "yes", "on"}
 ENABLED = os.getenv("VOICE_GREETER_ENABLED", "true").strip().lower() in TRUTHY
 COOLDOWN_SECONDS = max(0, int(os.getenv("VOICE_GREETER_COOLDOWN", "45")))

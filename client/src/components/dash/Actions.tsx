@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from "react";
 import MessageEditor from "@/components/MessageEditor";
+import Select from "@/components/Select";
 import type { Resources } from "@/components/DiscordSelect";
 
 type Send = (settings: object) => Promise<boolean>;
 type Props = { resources: Resources | null; ready: boolean; send: Send };
 
+export const textChannels = (resources: Resources | null) => (resources?.channels || []).filter((c) => c.type === 0 || c.type === 5).map((c) => ({ value: c.id, label: `# ${c.name}` }));
+
 function Channels({ value, resources, onChange }: { value: string; resources: Resources | null; onChange: (v: string) => void }) {
-  return <label className="ax-field"><span>القناة</span><select required value={value} onChange={(e) => onChange(e.target.value)}><option value="">اختر قناة</option>{resources?.channels.filter((c) => c.type === 0 || c.type === 5).map((c) => <option key={c.id} value={c.id}># {c.name}</option>)}</select></label>;
+  return <div className="ax-field"><span>القناة</span><Select label="القناة" placeholder="اختر قناة" value={value} options={textChannels(resources)} onChange={onChange} /></div>;
 }
 
 export function GiveawayForm({ resources, ready, send }: Props) {
@@ -23,7 +26,7 @@ export function GiveawayForm({ resources, ready, send }: Props) {
     <Channels value={form.channel} resources={resources} onChange={(channel) => setForm({ ...form, channel })} />
     <div className="ax-pair">
       <label className="ax-field"><span>المدة</span><input type="number" min={1} value={form.amount || ""} onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })} /></label>
-      <label className="ax-field"><span>الوحدة</span><select value={form.unit} onChange={(e) => setForm({ ...form, unit: Number(e.target.value) })}><option value={1}>دقيقة</option><option value={60}>ساعة</option><option value={1440}>يوم</option></select></label>
+      <div className="ax-field"><span>الوحدة</span><Select label="الوحدة" value={String(form.unit)} options={[{ value: "1", label: "دقيقة" }, { value: "60", label: "ساعة" }, { value: "1440", label: "يوم" }]} onChange={(v) => setForm({ ...form, unit: Number(v) })} /></div>
       <label className="ax-field"><span>الفائزون</span><input type="number" min={1} max={20} value={form.winners || ""} onChange={(e) => setForm({ ...form, winners: Number(e.target.value) })} /></label>
     </div>
     {minutes > 10080 && <p className="ax-hint" role="alert">أقصى مدة 7 أيام.</p>}

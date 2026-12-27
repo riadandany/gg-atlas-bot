@@ -4,7 +4,7 @@ import { ArrowRight, LayoutGrid, Menu, Moon, Search, Sun, X } from "lucide-react
 import { atlasDashboardMutation, atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
 import type { Resources } from "@/components/DiscordSelect";
 import CommandManager, { type BotCommand } from "@/components/CommandManager";
-import GuildIdentityCard from "@/components/GuildIdentityCard";
+import Customize from "@/components/dash/Customize";
 import TicketStudio from "@/components/TicketStudio";
 import WelcomeCardDesigner from "@/components/WelcomeCardDesigner";
 import { FieldControl, Switch, asRules } from "@/components/dash/fields";
@@ -22,14 +22,15 @@ const fromSchema = (id: string) => BOT_SETTINGS.sections.find((s) => s.id === id
 const PAGES: Page[] = [
   own("home", "الرئيسية", "الأساسيات", "server", "حالة البوت وأنظمة السيرفر."),
   own("commands", "الأوامر", "الأساسيات", "terminal", "فعّل أو عطّل أي أمر في سيرفرك."),
-  own("identity", "هوية البوت", "الأساسيات", "user_gear", "اسم البوت وصورته داخل سيرفرك."),
   ...["welcome", "levels", "responses", "extras"].map(fromSchema),
   own("giveaways", "السحوبات", "المجتمع", "gift", "ابدأ سحباً ينزل في القناة التي تختارها."),
   ...["moderation", "verification"].map(fromSchema),
-  own("tickets", "التذاكر", "الحراسة", "ticket", "صمّم لوحة التذاكر وانشرها."),
+  own("tickets", "التذاكر", "الحراسة", "ticket", "أنشئ لوحات التذاكر وأرسلها إلى القنوات."),
   ...["jail", "assistant", "applications", "logs"].map(fromSchema),
+  own("identity", "التخصيص", "البوت", "user_gear", "شكل البوت وإيموجياته داخل السيرفر."),
   own("message", "صانع الرسائل", "البوت", "paper_plane", "أرسل رسالة منسقة باسم البوت."),
 ];
+const EXTRA_WORDS: Record<string, string> = { tickets: "لوحة لوحات رتب الدعم تصنيف التذاكر المغلقة", identity: "ثيم بانر صورة اسم نبذة إيموجي لون" };
 const GROUPS = ["الأساسيات", "المجتمع", "الحراسة", "البوت"];
 const FIELDS = BOT_SETTINGS.sections.flatMap((s) => s.cards.flatMap((c) => [...c.fields, ...(c.toggle ? [c.toggle] : [])]));
 const BOTTOM = ["home", "tickets", "moderation", "welcome"];
@@ -138,7 +139,7 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
   const normalizedQuery = query.trim().toLocaleLowerCase("ar");
   const results = normalizedQuery ? PAGES.filter((p) => {
     const schema = BOT_SETTINGS.sections.find((s) => s.id === p.id);
-    const searchable = [p.label, p.group, p.desc, ...(schema?.cards.flatMap((card) => [card.title, card.note || "", ...[...card.fields, ...(card.toggle ? [card.toggle] : [])].flatMap((field) => [field.label, field.key])]) || [])];
+    const searchable = [p.label, p.group, p.desc, EXTRA_WORDS[p.id] || "", ...(schema?.cards.flatMap((card) => [card.title, card.note || "", ...[...card.fields, ...(card.toggle ? [card.toggle] : [])].flatMap((field) => [field.label, field.key])]) || [])];
     return searchable.some((text) => text.toLocaleLowerCase("ar").includes(normalizedQuery));
   }) : [];
   const searchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
@@ -167,7 +168,7 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
   const body = (id: string) => {
     if (id === "home") return <Overview systems={systemsOf(merged)} info={settings.overview as OverviewData | undefined} members={members} go={go} />;
     if (id === "commands") return <CommandManager commands={data?.commands || []} off={merged.disabled_commands || []} disabled={!linked} onChange={(v) => set("disabled_commands", v)} />;
-    if (id === "identity") return <GuildIdentityCard guildId={guildId} session={session} />;
+    if (id === "identity") return <Customize guildId={guildId} session={session} resources={resources} supported={!locked("emoji_map")} color={merged.brand_color || ""} emojiMap={merged.emoji_map || {}} set={set} />;
     if (id === "tickets") return <TicketStudio guildId={guildId} session={session} />;
     if (id === "giveaways") return <GiveawayForm resources={resources} ready={ready} send={send} />;
     if (id === "message") return <MessageForm resources={resources} ready={ready} send={send} server={name} />;

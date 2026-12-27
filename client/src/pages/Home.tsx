@@ -1,3 +1,4 @@
+import { clearDiscordToken, clearRelinkGuard, withDiscordToken } from "@/lib/discordToken";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { createClient, type Session, type User } from "@supabase/supabase-js";
@@ -157,13 +158,17 @@ export default function Home() {
         if (!live) return;
         setSupabase(client);
         setSupabaseUrl(String(config.url));
-        const { data: authListener } = client.auth.onAuthStateChange((_event, session) => {
-          if (live) { setUser(session?.user ?? null); setDiscordSession((session as DiscordSession | null) ?? null); }
+        const { data: authListener } = client.auth.onAuthStateChange((event, session) => {
+          if (event === "SIGNED_OUT") { clearDiscordToken(); clearRelinkGuard(); }
+          const next = withDiscordToken(session as DiscordSession | null);
+          if (live) { setUser(session?.user ?? null); setDiscordSession(next); }
         });
         unsubscribe = () => authListener.subscription.unsubscribe();
         if (code) {
-          const { error } = await client.auth.exchangeCodeForSession(code);
+          const { data: exchanged, error } = await client.auth.exchangeCodeForSession(code);
           if (error) throw error;
+          // Store the Discord token before leaving this page.
+          withDiscordToken(exchanged.session as DiscordSession | null);
           history.replaceState(null, "", `${url.pathname}${url.hash}`);
           if (nextPath !== "/") {
             location.replace(nextPath);
@@ -176,7 +181,7 @@ export default function Home() {
         }
         const { data, error } = await client.auth.getSession();
         if (error) throw error;
-        if (live) { setUser(data.session?.user ?? null); setDiscordSession((data.session as DiscordSession | null) ?? null); }
+        if (live) { setUser(data.session?.user ?? null); setDiscordSession(withDiscordToken(data.session as DiscordSession | null)); }
       } catch (error) {
         if (live && hadCallback) setNotice({ kind: "error", text: authMessage(callbackError || error, callbackUrl) });
       }
@@ -225,7 +230,7 @@ export default function Home() {
     const callbackUrl = `${supabaseUrl.replace(/\/$/, "")}/auth/v1/callback`;
     try {
       const target = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
-      const { error } = await supabase.auth.signInWithOAuth({ provider: "discord", options: { scopes: "identify guilds", queryParams: { prompt: "consent" }, redirectTo: `${location.origin}/?next=${encodeURIComponent(target)}` } });
+      const { error } = await supabase.auth.signInWithOAuth({ provider: "discord", options: { scopes: "identify guilds", queryParams: { prompt: "none" }, redirectTo: `${location.origin}/?next=${encodeURIComponent(target)}` } });
       if (error) setNotice({ kind: "error", text: authMessage(error, callbackUrl) });
     } catch (error) {
       setNotice({ kind: "error", text: authMessage(error, callbackUrl) });

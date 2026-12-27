@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from "lucide-react";
 import MessageEditor from "@/components/MessageEditor";
+import Select from "@/components/Select";
 import type { Resources } from "@/components/DiscordSelect";
 import type { Field } from "../../../../shared/botSettings";
 
@@ -37,10 +38,12 @@ export function FieldControl({ field, value, resources, server, disabled, onChan
     : field.type === "role" ? (resources?.roles || []).map((r) => [r.id, MARKS.role + r.name])
     : (resources?.channels || []).filter((c) => TYPES[field.type].includes(c.type)).map((c) => [c.id, MARKS[field.type] + c.name]);
   const current = String(value ?? "");
-  return <label className="ax-field"><span>{field.label}</span>
-    <select disabled={disabled || (field.type !== "select" && !resources)} value={current} onChange={(e) => onChange(e.target.value || null)}>
-      {field.type !== "select" && <option value="">{resources ? "بدون" : "جارٍ تحميل القائمة…"}</option>}
-      {current && !options.some(([id]) => id === current) && <option value={current}>{current}</option>}
-      {options.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-    </select>{hint}</label>;
+  const choices = [
+    ...(field.type !== "select" ? [{ value: "", label: "بدون" }] : []),
+    ...(current && !options.some(([id]) => id === current) ? [{ value: current, label: current }] : []),
+    ...options.map(([value, label]) => ({ value, label })),
+  ];
+  return <div className="ax-field"><span>{field.label}</span>
+    <Select label={field.label} disabled={disabled || (field.type !== "select" && !resources)} value={current} options={choices} placeholder={resources || field.type === "select" ? "بدون" : "جارٍ تحميل القائمة…"} onChange={(v) => onChange(v || null)} />
+    {hint}</div>;
 }

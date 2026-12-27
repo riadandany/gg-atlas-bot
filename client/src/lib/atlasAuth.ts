@@ -1,4 +1,5 @@
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
+import { claimSilentRelink, clearDiscordToken } from "./discordToken";
 
 export type DiscordSession = Session & { provider_token?: string | null };
 export type GuildSummary = {
@@ -66,12 +67,33 @@ export async function beginDiscordLogin(returnTo: string) {
     provider: "discord",
     options: {
       scopes: "identify guilds",
-      queryParams: { prompt: "consent" },
+      // Already authorised members go straight back without the Discord screen.
+      queryParams: { prompt: "none" },
       redirectTo: `${location.origin}/?next=${encodeURIComponent(target)}`,
     },
   });
   if (error) throw error;
 }
+
+let relinking: Promise<boolean> | null = null;
+
+/** Renews the Discord permission by itself. Resolves false when the user must act. */
+export function relinkDiscordSilently(): Promise<boolean> {
+  if (relinking) return relinking;
+  if (typeof window === "undefined" || !claimSilentRelink()) return Promise.resolve(false);
+  clearDiscordToken();
+  relinking = beginDiscordLogin(`${location.pathname}${location.search}${location.hash}`)
+    .then(() => {
+      // Returning with the Back button restores a frozen page: reload it.
+      window.addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); }, { once: true });
+      return true;
+    })
+    .catch(() => { relinking = null; return false; });
+  return relinking;
+}
+
+/** The page is leaving for Discord: keep the caller loading instead of flashing an error. */
+const leavingPage = () => new Promise<never>(() => {});
 
 export async function atlasAccountRequest<T>(path: string, session: DiscordSession): Promise<T> {
   if (!session.access_token) throw new AtlasApiError("انتهت جلسة دخول ATLAS؛ سجّل الدخول مجدداً.", "auth_required", 401);
@@ -95,6 +117,7 @@ export async function atlasAccountMutation<T>(path: string, body: unknown, sessi
 
 export async function atlasDashboardRequest<T>(path: string, session: DiscordSession): Promise<T> {
   if (!session.access_token) throw new AtlasApiError("انتهت جلسة ATLAS. سجّل الدخول مجدداً.", "auth_required", 401);
+  if (!session.provider_token && await relinkDiscordSilently()) return leavingPage();
   if (!session.provider_token) throw new AtlasApiError("انتهى أو لم يُحفظ تصريح Discord لهذه الجلسة. اضغط «إعادة ربط Discord» لمنح ATLAS تصريح قراءة السيرفرات مجدداً؛ ستبقى جلسة دخول الموقع محفوظة.", "discord_reauth_required", 401);
   let response: Response;
   try {
@@ -112,6 +135,7 @@ export async function atlasDashboardRequest<T>(path: string, session: DiscordSes
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const code = typeof payload?.code === "string" ? payload.code : "request_failed";
+    if (code === "discord_reauth_required" && await relinkDiscordSilently()) return leavingPage();
     const upstreamStatus = Number(payload?.upstream_status || 0);
     const message = code === "discord_rate_limited"
       ? `قيّد Discord تحديث قائمة السيرفرات مؤقتاً${upstreamStatus ? ` (HTTP ${upstreamStatus})` : ""}. احتفظنا بآخر قائمة ناجحة؛ انتظر قليلاً ثم أعد المحاولة.`

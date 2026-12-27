@@ -62,3 +62,40 @@ it("admin saves bot status and the bot receives it", async () => {
     expect((await (await post("bot/sync", { guilds: [] })).json()).global).toEqual({ status: "idle" });
   } finally { server.close(); }
 });
+
+it("saves ticket panels only for a bot that understands them, and keeps every send", async () => {
+  const gid = "123456789012345678", channel = "223456789012345678", secret = "s".repeat(40);
+  process.env.ATLAS_SYNC_SECRET = secret;
+  let row: any;
+  const app = express(); app.use(express.json());
+  registerBotSync(app, {
+    db: async (_p, init) => {
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      if (init?.method === "POST") { row = { pending: {}, version: 0, applied_version: 0, ...row, ...body[0] }; return [row]; }
+      if (init?.method === "PATCH") Object.assign(row, body);
+      return row ? [row] : [];
+    },
+    guildAuth: async () => ({ guilds: [{ id: gid, can_manage: true }] }), botInGuild: async () => true, sameOrigin: () => true,
+  });
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${(server.address() as any).port}/api/atlas`;
+  const post = (path: string, body: unknown) => fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` }, body: JSON.stringify(body) });
+  const sync = (current: object) => post("/bot/sync", { guilds: [{ guild_id: gid, channels: [{ id: channel, name: "a" }], roles: [], current }] });
+  const save = (settings: object) => post(`/dashboard/guilds/${gid}/bot`, { settings });
+  const option = { id: "o1", name: "دعم" };
+  const panel = { id: "p1", name: "لوحة", kind: "embed", style: "buttons", support_roles: ["323456789012345678", "423456789012345678"], category: null, closed_category: "523456789012345678", log_channel: null, options: [option] };
+  try {
+    await sync({});
+    expect((await save({ ticket_panels: [panel] })).status).toBe(409);
+    await sync({ ticket_panels: [] });
+    expect((await save({ ticket_panels: [{ ...panel, options: [] }] })).status).toBe(400);
+    expect((await save({ ticket_panels: [panel, panel] })).status).toBe(400);
+    expect((await save({ emoji_map: { ticket: "not an emoji" } })).status).toBe(400);
+    expect((await save({ ticket_panels: [panel], ticket_publish: [{ panel: "p1", channel }] })).status).toBe(200);
+    expect((await save({ ticket_publish: [{ panel: "p2", channel }] })).status).toBe(400);
+    expect(row.pending.ticket_publish.map((x: any) => x.panel)).toEqual(["p1"]);
+    expect((await save({ ticket_publish: [{ panel: "p1", channel }] })).status).toBe(200);
+    expect(row.pending.ticket_publish.map((x: any) => x.panel)).toEqual(["p1", "p1"]);
+    expect(row.pending.ticket_panels).toHaveLength(1);
+  } finally { server.close(); }
+});
