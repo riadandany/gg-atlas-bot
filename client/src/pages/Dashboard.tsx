@@ -200,7 +200,9 @@ export function Dashboard() {
       setUsingCachedList(false);
       setLastGuildSyncAt(null);
     }
-    setLoading(true);
+    const fresh = Boolean(cached && reloadKey === 0 && Date.now() - cached.savedAt < 5 * 60_000);
+    if (fresh) setUsingCachedList(false);
+    setLoading(!fresh);
     setError("");
     setReconnectRequired(false);
     setPosterError("");
@@ -208,7 +210,7 @@ export function Dashboard() {
     void atlasAccountRequest("/api/atlas/dashboard/profile",auth.session).catch((cause:any)=>{if(alive&&(cause?.code==="account_banned"||/حظر|إيقاف هذا الحساب/.test(String(cause?.message||""))))setBanReason(String(cause?.message||"تم إيقاف هذا الحساب عن استخدام ATLAS."))});
     void atlasDashboardRequest<PosterSubscription>("/api/atlas/dashboard/poster",auth.session).then(x=>{if(alive)setPoster(x)}).catch(e=>{if(alive)setPosterError(e instanceof Error?e.message:"تعذر تحميل حالة Poster")});
     void atlasAccountRequest<AccountSubscription>("/api/atlas/dashboard/subscription",auth.session).then(x=>{if(alive)setAccountPlan(x)}).catch(e=>{if(alive)setPlanError(e instanceof Error?e.message:"تعذر تحميل خطة الحساب")});
-    void atlasDashboardRequest<GuildSummary[]>("/api/atlas/dashboard/guilds", auth.session)
+    if (!fresh) void atlasDashboardRequest<GuildSummary[]>("/api/atlas/dashboard/guilds", auth.session)
       .then((result) => {
         if (!alive || requestId !== latestGuildRequest.current) return;
         setGuildsOwner(userId);
@@ -218,7 +220,7 @@ export function Dashboard() {
         setLastGuildSyncAt(syncedAt);
         writeAtlasGuildCache(userId, result);
       })
-      .catch((cause) => { if (alive && requestId === latestGuildRequest.current) { setError(cause instanceof Error ? cause.message : "تعذر تحميل سيرفراتك."); setReconnectRequired((cause as { code?: string })?.code === "discord_reauth_required"); } })
+      .catch((cause) => { if (alive && requestId === latestGuildRequest.current && !(cached && /429|rate_limit/.test(`${(cause as { code?: string })?.code} ${(cause as Error)?.message}`))) { setError(cause instanceof Error ? cause.message : "تعذر تحميل سيرفراتك."); setReconnectRequired((cause as { code?: string })?.code === "discord_reauth_required"); } })
       .finally(() => { if (alive && requestId === latestGuildRequest.current) setLoading(false); });
     return () => { alive = false; };
   }, [auth.session?.user.id, Boolean(auth.session?.provider_token), reloadKey]);

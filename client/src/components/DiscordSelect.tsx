@@ -2,7 +2,7 @@
 export type Resources = { channels: { id: string; name: string; type: number }[]; roles: { id: string; name: string }[]; emojis?: Emoji[] };
 export type Emoji = { id: string; name: string; animated: boolean };
 
-// Backward-compatible picker used by the retained guild settings draft.
+// Compatibility for the retained guild settings draft.
 import { X } from "lucide-react";
 
 export function discordKinds(id: string, label: string) {

@@ -20,7 +20,7 @@ type Page = { id: string; label: string; group: string; icon: string; desc: stri
 import SubTabs from "@/components/dash/SubTabs";
 import { PlanLock } from "@/components/PlanAccess";
 import { publicSettingsToRecord } from "@/lib/maintenance";
-import { parseRules, planAllows, type PlanRules } from "../../../../shared/planAccess";
+import { parseRules, planAllows, PLAN_LABELS, type PlanRules } from "../../../../shared/planAccess";
 
 const own = (id: string, label: string, group: string, mark: string, desc: string): Page => ({ id, label, group, icon: mark, desc });
 const fromSchema = (id: string) => BOT_SETTINGS.sections.find((s) => s.id === id)!;
@@ -203,7 +203,7 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
     <aside className={`ax-side${menu ? " open" : ""}`}>
       <div className="ax-server">{avatar ? <img src={avatar} alt="" /> : <span>{name.slice(0, 1)}</span>}<div><b dir="auto">{name}</b><small>{members ? `${members.toLocaleString("en-US")} عضو` : "سيرفر Discord"}</small></div><button type="button" className="ax-icon ax-close" aria-label="إغلاق القائمة" onClick={() => setMenu(false)}><X size={18} /></button></div>
       <Link href="/dashboard" className="ax-back"><ArrowRight size={15} /> كل السيرفرات</Link>
-      <nav aria-label="أقسام اللوحة">{GROUPS.map((group) => <div key={group}><small>{group}</small>{PAGES.filter((p) => p.group === group).map((p) => <button type="button" key={p.id} aria-current={p.id === page ? "page" : undefined} onClick={() => go(p.id)}><img src={icon(p.icon)} alt="" width={20} height={20} />{p.label}</button>)}</div>)}</nav>
+      <nav aria-label="أقسام اللوحة">{GROUPS.map((group) => <div key={group}><small>{group}</small>{PAGES.filter((p) => p.group === group).map((p) => <button type="button" key={p.id} aria-current={p.id === page ? "page" : undefined} onClick={() => go(p.id)}><img src={icon(p.icon)} alt="" width={20} height={20} />{p.label}{needed(p.id) && <small className="ax-lock">🔒 {PLAN_LABELS[needed(p.id)!]}</small>}</button>)}</div>)}</nav>
     </aside>
     {menu && <button type="button" className="ax-scrim" aria-label="إغلاق القائمة" onClick={() => setMenu(false)} />}
 

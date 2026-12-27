@@ -106,3 +106,6 @@ html[data-atlas-theme="dark"] .dashboard-state{background:radial-gradient(ellips
 .dashboard-nav-redeem{display:flex;align-items:center;gap:8px;padding:10px 13px;border:0;border-radius:11px;background:transparent;color:#a9c2d1;font:inherit;font-size:13px;cursor:pointer;transition:background .2s,color .2s}.dashboard-nav-redeem:hover,.dashboard-nav-redeem.active{background:rgba(82,177,214,.13);color:#e7faff}.dashboard-inline-action{padding:0;border:0;background:transparent;color:#80601e;font:inherit;font-size:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.dashboard-inline-action:hover{color:#a77e31}.dashboard-inline-action:focus-visible,.dashboard-nav-redeem:focus-visible{outline:2px solid #bb8c32;outline-offset:3px}
 html[data-atlas-theme="dark"] .dashboard-inline-action{color:#e0bd70}html[data-atlas-theme="dark"] .dashboard-nav-redeem{color:#c6bda9}html[data-atlas-theme="dark"] .dashboard-nav-redeem:hover,html[data-atlas-theme="dark"] .dashboard-nav-redeem.active{background:#302817;color:#f7e8bd}
 @media(max-width:760px){.dashboard-nav-redeem{flex:1;justify-content:center;gap:6px;padding:9px 8px;font-size:11px}}
+
+/* The bottom bar already has these links on phones. */
+@media (max-width:700px){.atlas-dashboard:has(.atlas-bottom-nav) .dashboard-nav{display:none}}

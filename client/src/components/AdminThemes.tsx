@@ -44,7 +44,7 @@ export default function AdminThemes({ api }: { api: Api }) {
       <button type="button" disabled={busy || !draft.name.trim()} onClick={() => void run(() => api("themes", "POST", draft), "تم الحفظ")}>{busy ? "جارٍ الحفظ…" : "حفظ"}</button>
       <button type="button" onClick={() => setDraft(null)}>إلغاء</button>
     </fieldset>}
-    {themes.map((t) => <article key={t.id} style={{ display: "grid", gap: 8, opacity: t.hidden ? 0.5 : 1 }}>
+    <div className="admin-themes">{themes.map((t) => <article key={t.id} style={{ display: "grid", gap: 8, opacity: t.hidden ? 0.5 : 1 }}>
       <img src={t.banner} alt="" loading="lazy" style={{ width: "100%", maxWidth: 420, borderRadius: 10 }} />
       <b>{t.name}{t.hidden ? " (محذوف)" : ""}</b>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -53,6 +53,6 @@ export default function AdminThemes({ api }: { api: Api }) {
           : <><button type="button" onClick={() => { setDraft({ id: t.id, name: t.name, color: t.color }); window.scrollTo({ top: 0 }); }}>تعديل</button>
             <button type="button" disabled={busy} onClick={() => void remove(t)}>حذف</button></>}
       </div>
-    </article>)}
+    </article>)}</div>
   </div>;
 }

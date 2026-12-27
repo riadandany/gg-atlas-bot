@@ -85,3 +85,9 @@
 @media(max-width:460px){.ax-orbit{flex-direction:column;text-align:center}}
 @media(max-width:520px){.ax-search{flex-basis:calc(100% - 54px);order:2}.ax .ax-burger{order:1}.ax-bar>.ax-status{order:4}.ax-bar>.ax-icon{order:3}.ax-results{max-height:55vh}.ax-result-group{display:none}.ax-results button{grid-template-columns:24px minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.ax-side{transition:none}}
+
+/* One bar only on phones: the panel's search bar with its menu. */
+.ax-lock{margin-inline-start:auto;font-size:11px;white-space:nowrap;color:#c9a84c}
+@media (max-width:900px){
+  .atlas-dashboard.is-panel .dashboard-topbar,.atlas-dashboard.is-panel .atlas-bottom-nav,.ax .ax-bottom{display:none!important}
+}

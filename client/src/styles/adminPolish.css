@@ -1,0 +1,15 @@
+/* Admin panel: consistent spacing, fields and buttons, phone first. */
+.admin-layout .admin-content { min-width: 0; }
+.admin-layout .admin-card { border-radius: 18px; padding: 18px; margin-bottom: 14px; }
+.admin-layout .admin-content :is(input:not([type=checkbox]):not([type=color]), select, textarea) { width: 100%; max-width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 12px; border: 1px solid #8886; border-radius: 10px; font: inherit; }
+.admin-layout .admin-content :is(.admin-form, .admin-code-form) label { display: grid; gap: 6px; }
+.admin-layout .admin-content button { min-height: 42px; border-radius: 10px; }
+.admin-layout details { border: 1px solid #8884 !important; border-radius: 12px; padding: 4px 14px !important; margin: 8px 0; }
+.admin-layout details label { display: grid !important; grid-template-columns: 1fr minmax(120px, 40%); }
+.admin-layout fieldset { border: 1px solid #c9a84c88; border-radius: 14px; padding: 14px; min-width: 0; }
+.admin-layout .admin-themes { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.admin-layout .admin-themes article { border: 1px solid #8884; border-radius: 14px; padding: 10px; align-content: start; }
+@media (max-width: 700px) {
+  .admin-layout .admin-content { padding-inline: 12px; }
+  .admin-layout .admin-grid, .admin-layout .admin-plan-grid { grid-template-columns: 1fr; }
+}

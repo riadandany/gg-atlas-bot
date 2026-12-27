@@ -34,9 +34,8 @@ export function parseRules(value: unknown): PlanRules {
   } catch { return {}; }
 }
 
-/** Poster is its own entitlement: a higher account plan does not include it. */
 export function planAllows(need: PlanNeed | undefined, plan: string, poster: boolean) {
-  if (!need || need === "free") return true;
-  if (need === "poster") return poster;
-  return plan === "pro_max" || plan === need;
+  // Each tier opens everything below it: Poster < Premium < Ultra Max.
+  const rank: Record<string, number> = { free: 0, poster: 1, pro: 2, pro_max: 3 };
+  return Math.max(rank[plan] ?? 0, poster ? 1 : 0) >= rank[need || "free"];
 }

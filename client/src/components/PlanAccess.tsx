@@ -16,7 +16,7 @@ export function PlanAccessPanel({ value, onChange, onSave, saving }: { value: st
     <select value={rules[key] || "free"} onChange={(e) => set(key, e.target.value)} style={{ minWidth: 130, minHeight: 40 }}>{needs.map((n) => <option key={n} value={n}>{PLAN_LABELS[n]}</option>)}</select>
   </label>;
   return <div className="admin-card">
-    <p>حدد الاشتراك المطلوب لكل صفحة، أو لكل ميزة داخلها. Ultra Max يشمل Premium، و Poster مستقل.</p>
+    <p>حدد الاشتراك المطلوب لكل صفحة، أو لكل ميزة داخلها. الترتيب: Poster ثم Premium ثم Ultra Max، وكل اشتراك أعلى يفتح ما تحته تلقائياً.</p>
     {ACCESS_PAGES.map((page) => <details key={page.id} style={{ borderTop: "1px solid #8884", padding: "6px 0" }}>
       <summary style={{ cursor: "pointer", padding: "8px 0" }}><b>{page.label}</b> — {PLAN_LABELS[rules[page.id] || "free"]}</summary>
       {picker(page.id, "الصفحة كاملة")}
@@ -28,7 +28,7 @@ export function PlanAccessPanel({ value, onChange, onSave, saving }: { value: st
 
 export function PlanLock({ need, discord }: { need: PlanNeed; discord: string }) {
   return <section className="ax-card">
-    <header className="ax-card-head"><h3>🔒 تحتاج اشتراك {PLAN_LABELS[need]}</h3></header>
+    <header className="ax-card-head"><h3>🔒 رقِّ اشتراكك إلى {PLAN_LABELS[need]} أو أعلى</h3></header>
     <p className="ax-note">فعّل رمز الاشتراك أو اطلبه من سيرفر Discord.</p>
     <p style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
       <a href="/subscriptions?redeem=1">تفعيل رمز</a>

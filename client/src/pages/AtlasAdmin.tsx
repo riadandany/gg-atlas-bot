@@ -1,6 +1,7 @@
 import Select from "@/components/Select";
 import AdminBotProfile from "@/components/AdminBotProfile";
 import MaintenanceSettingsPanel from "@/components/MaintenanceSettingsPanel";
+import "@/styles/adminPolish.css";
 import AdminThemes from "@/components/AdminThemes";
 import { PlanAccessPanel } from "@/components/PlanAccess";
 import { useCallback, useEffect, useState, useRef } from "react";
