@@ -3,7 +3,7 @@ export type Field = { key: string; label: string; type: "channel" | "voice" | "c
 export type Card = { title: string; fields: Field[]; toggle?: Field; note?: string };
 export type Section = { id: string; label: string; group: string; icon: string; desc: string; cards: Card[] };
 export const BOT_SETTINGS: { version: number; sections: Section[] } = {
- "version": 2,
+ "version": 3,
  "sections": [
   {
    "id": "welcome",
@@ -2009,6 +2009,122 @@ export const BOT_SETTINGS: { version: number; sections: Section[] } = {
         ]
        ],
        "default": "d8b566"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "helper",
+   "label": "المساعد والتجهيز",
+   "group": "المجتمع",
+   "icon": "robot",
+   "desc": "تجهيز تلقائي ومساعد أوامر",
+   "cards": [
+    {
+     "title": "المساعد",
+     "note": "اكتب طلبك ثم احفظ. مثال: فعل التذاكر والسجلات",
+     "fields": [
+      {
+       "key": "assistant_request",
+       "label": "طلبك",
+       "type": "textarea",
+       "max": 300
+      },
+      {
+       "key": "assistant_reply",
+       "label": "رد المساعد",
+       "type": "textarea",
+       "max": 1000
+      }
+     ]
+    },
+    {
+     "title": "تجهيز بضغطة",
+     "note": "فعّل ثم احفظ، وينفذ البوت خلال دقيقة",
+     "fields": [
+      {
+       "key": "do_welcome",
+       "label": "جهّز الترحيب",
+       "type": "toggle"
+      },
+      {
+       "key": "do_logs",
+       "label": "جهّز السجلات كاملة",
+       "type": "toggle"
+      },
+      {
+       "key": "do_tickets",
+       "label": "جهّز التذاكر",
+       "type": "toggle"
+      },
+      {
+       "key": "do_protection",
+       "label": "جهّز الحماية",
+       "type": "toggle"
+      },
+      {
+       "key": "do_azkar",
+       "label": "جهّز الأذكار",
+       "type": "toggle"
+      },
+      {
+       "key": "do_levels",
+       "label": "جهّز المستويات",
+       "type": "toggle"
+      },
+      {
+       "key": "do_suggest",
+       "label": "جهّز الاقتراحات",
+       "type": "toggle"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "azkar",
+   "label": "الأذكار",
+   "group": "المجتمع",
+   "icon": "gift",
+   "desc": "أذكار دورية وتسبيح",
+   "cards": [
+    {
+     "title": "الأذكار",
+     "toggle": {
+      "key": "azkar_enabled",
+      "label": "تفعيل الأذكار",
+      "type": "toggle"
+     },
+     "fields": [
+      {
+       "key": "azkar_channel",
+       "label": "قناة الأذكار",
+       "type": "channel"
+      },
+      {
+       "key": "azkar_minutes",
+       "label": "التكرار",
+       "type": "select",
+       "options": [
+        [
+         "30",
+         "كل نصف ساعة"
+        ],
+        [
+         "60",
+         "كل ساعة"
+        ],
+        [
+         "180",
+         "كل 3 ساعات"
+        ],
+        [
+         "720",
+         "كل 12 ساعة"
+        ]
+       ],
+       "default": "60"
       }
      ]
     }

@@ -22,6 +22,7 @@ from cogs.welcome import BACKGROUNDS
 from cogs.tickets import TICKET_TYPES, publish_panel
 from streak_rules import today
 from time_rules import month_key
+from site_setup_rules import parse_setup_request
 
 log = logging.getLogger("ameer.site_sync")
 # Keys with their own editor on the website (not part of settings_schema.json).
@@ -179,12 +180,35 @@ class SiteSync(commands.Cog):
 
     async def apply(self, guild: discord.Guild, settings: dict) -> None:
         """Apply one batch from the website. A bad item never blocks the others or repeats forever."""
+        results: list[str] = []
         try:
             await self.apply_tickets(guild, settings)
         except Exception:
             log.exception("Could not apply ticket settings in guild %s", guild.id)
         for key, value in settings.items():
             try:
+                if key in {"assistant_request", "assistant_reply"}:
+                    if key == "assistant_request" and str(value or "").strip():
+                        actions = parse_setup_request(str(value)[:300])
+                        if not actions:
+                            results.append("⚠️ لم أتعرف على النظام المطلوب. اذكر الترحيب أو السجلات أو التذاكر أو الحماية أو الأذكار أو المستويات أو الاقتراحات.")
+                        else:
+                            for action in actions:
+                                try:
+                                    results.append("✅ " + await self.setup_feature(guild, action))
+                                except Exception as exc:
+                                    log.exception("Assistant setup action %s failed in guild %s", action, guild.id)
+                                    results.append(f"❌ تعذر تجهيز {action.removeprefix('do_')}: {str(exc)[:180]}")
+                        await self.bot.db.set(guild.id, "assistant_request", "")
+                    continue
+                if key.startswith("do_") and key in {"do_welcome", "do_logs", "do_tickets", "do_protection", "do_azkar", "do_levels", "do_suggest"}:
+                    if value:
+                        try:
+                            results.append("✅ " + await self.setup_feature(guild, key))
+                        except Exception as exc:
+                            log.exception("Website setup action %s failed in guild %s", key, guild.id)
+                            results.append(f"❌ تعذر تنفيذ {key.removeprefix('do_')}: {str(exc)[:180]}")
+                    continue
                 if key in dash.FIELDS:
                     await self.apply_setting(guild, key, value)
                 elif key in EXTRA_KEYS:
@@ -195,6 +219,116 @@ class SiteSync(commands.Cog):
                     await self.send_message(guild, value)
             except Exception:
                 log.exception("Could not apply %s in guild %s", key, guild.id)
+        if results:
+            await self.bot.db.set(guild.id, "assistant_reply", "\n".join(results)[:1000])
+
+    async def ensure_text_channel(
+        self, guild: discord.Guild, name: str, *, key: str, private: bool = False
+    ) -> discord.TextChannel:
+        """Reuse a configured or exact-name text channel; only create if none is suitable."""
+        db = self.bot.db
+        stored = await db.get(guild.id, key)
+        channel = guild.get_channel(int(stored)) if stored else None
+        if isinstance(channel, discord.TextChannel):
+            return channel
+
+        candidates = [c for c in guild.text_channels if c.name == name]
+        if private:
+            # Never turn an existing public channel into an administrative log channel.
+            candidates = [c for c in candidates if c.permissions_for(guild.default_role).view_channel is False]
+            if not candidates:
+                fallbacks = ("سجلات-الإدارة", "سجلات-خاصة", "atlas-private-logs",
+                             *(f"سجلات-خاصة-{index}" for index in range(2, 101)))
+                for fallback in fallbacks:
+                    matches = [c for c in guild.text_channels if c.name == fallback]
+                    candidates = [c for c in matches
+                                  if c.permissions_for(guild.default_role).view_channel is False]
+                    if candidates:
+                        name = fallback
+                        break
+                    if not matches:
+                        name = fallback
+                        break
+        if candidates:
+            channel = candidates[0]
+        else:
+            overwrites = None
+            if private:
+                overwrites = {guild.default_role: discord.PermissionOverwrite(view_channel=False)}
+                if guild.me:
+                    overwrites[guild.me] = discord.PermissionOverwrite(
+                        view_channel=True, send_messages=True, read_message_history=True
+                    )
+            channel = await guild.create_text_channel(name, overwrites=overwrites, reason="ATLAS website setup")
+        await db.set(guild.id, key, channel.id)
+        return channel
+
+    async def setup_feature(self, guild: discord.Guild, action: str) -> str:
+        """Apply an idempotent baseline; preserve configured channels and avoid destructive changes."""
+        db = self.bot.db
+        if action == "do_welcome":
+            channel = await self.ensure_text_channel(guild, "الترحيب", key="welcome_channel")
+            return f"تم ضبط قناة الترحيب ({channel.mention})."
+
+        if action == "do_logs":
+            channel = await self.ensure_text_channel(guild, "السجلات", key="log_channel", private=True)
+            for key, field in dash.FIELDS.items():
+                if key.startswith("logx_") and field.get("type") == "toggle":
+                    await db.set(guild.id, key, True)
+            return f"تم ضبط قناة السجلات وتفعيل مفاتيح السجلات ({channel.mention})."
+
+        if action == "do_tickets":
+            stored = await db.get(guild.id, "ticket_category")
+            category = guild.get_channel(int(stored)) if stored else None
+            if not isinstance(category, discord.CategoryChannel):
+                category = discord.utils.get(guild.categories, name="التذاكر")
+                if category is None:
+                    category = await guild.create_category("التذاكر", reason="ATLAS website setup")
+                await db.set(guild.id, "ticket_category", category.id)
+            ticket_channel = await db.get(guild.id, "site_ticket_channel")
+            channel = guild.get_channel(int(ticket_channel)) if ticket_channel else None
+            if not isinstance(channel, discord.TextChannel):
+                channel = discord.utils.get(guild.text_channels, name="فتح-تذكرة")
+                if channel is None:
+                    channel = await guild.create_text_channel("فتح-تذكرة", category=category, reason="ATLAS website setup")
+                await db.set(guild.id, "site_ticket_channel", channel.id)
+            if not await db.get(guild.id, "site_ticket_panel_setup"):
+                panel_exists = False
+                try:
+                    async for message in channel.history(limit=50):
+                        if message.author == self.bot.user and any(
+                            embed.title == "مركز الدعم الفني" for embed in message.embeds
+                        ):
+                            panel_exists = True
+                            break
+                except discord.HTTPException:
+                    log.info("Could not inspect recent ticket panel messages in guild %s", guild.id)
+                if not panel_exists:
+                    await publish_panel(self.bot, channel)
+                await db.set(guild.id, "site_ticket_panel_setup", True)
+            return f"تم تجهيز تصنيف التذاكر ولوحة الفتح ({channel.mention}). عيّن رتبة فريق الدعم من اللوحة إذا لم تكن مضبوطة."
+
+        if action == "do_protection":
+            for key in ("anti_link", "anti_spam", "anti_raid"):
+                await db.set(guild.id, key, True)
+            return "فُعّلت الحماية الأساسية (الروابط والسبام والاندفاع) بإجراء Anti-Raid التنبيهي؛ لم أفعّل Anti-Nuke."
+
+        if action == "do_azkar":
+            channel = await self.ensure_text_channel(guild, "الأذكار", key="azkar_channel")
+            await db.set(guild.id, "azkar_enabled", True)
+            if await db.get(guild.id, "azkar_minutes") not in ("30", "60", "180", "720"):
+                await db.set(guild.id, "azkar_minutes", "60")
+            return f"فُعّلت الأذكار كل ساعة في ({channel.mention})."
+
+        if action == "do_levels":
+            channel = await self.ensure_text_channel(guild, "المستويات", key="level_up_channel")
+            return f"تم ضبط قناة إعلانات المستويات ({channel.mention})."
+
+        if action == "do_suggest":
+            channel = await self.ensure_text_channel(guild, "الاقتراحات", key="suggest_channel")
+            return f"تم ضبط قناة الاقتراحات ({channel.mention})."
+
+        raise ValueError("unknown website setup action")
 
     async def apply_setting(self, guild: discord.Guild, key: str, value) -> None:
         value = dash.clean(guild, key, value)

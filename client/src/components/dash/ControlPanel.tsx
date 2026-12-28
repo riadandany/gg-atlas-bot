@@ -31,7 +31,7 @@ const PAGES: Page[] = [
   own("giveaways", "السحوبات", "المجتمع", "gift", "ابدأ سحباً ينزل في القناة التي تختارها."),
   ...["moderation", "verification"].map(fromSchema),
   own("tickets", "التذاكر", "الحراسة", "ticket", "أنشئ لوحات التذاكر وأرسلها إلى القنوات."),
-  ...["jail", "assistant", "applications", "logs"].map(fromSchema),
+  ...["helper", "azkar", "jail", "assistant", "applications", "logs"].map(fromSchema),
   own("identity", "التخصيص", "البوت", "user_gear", "شكل البوت وإيموجياته داخل السيرفر."),
   own("message", "صانع الرسائل", "البوت", "paper_plane", "أرسل رسالة منسقة باسم البوت."),
 ];

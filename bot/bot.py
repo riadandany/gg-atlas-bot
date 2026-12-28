@@ -116,6 +116,7 @@ EXTENSIONS = (
     "cogs.backups",
     "cogs.ready_templates",
     "cogs.server_logs",
+    "cogs.azkar",
 )
 
 
