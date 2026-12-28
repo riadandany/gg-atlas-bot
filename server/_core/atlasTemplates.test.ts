@@ -3,87 +3,55 @@ import { expect, it, vi } from "vitest";
 import { registerAtlasTemplates } from "./atlasTemplates";
 
 const realFetch = globalThis.fetch.bind(globalThis);
-
-function start(db: (path: string) => Promise<any>) {
-  const app = express();
-  registerAtlasTemplates(app, {
-    db,
-    auth: (_req, _res, next) => next(),
-    allow: () => (_req, _res, next) => next(),
-    sameOrigin: () => true,
-    user: async () => null,
-  });
-  const server = app.listen(0);
-  const url = `http://127.0.0.1:${(server.address() as any).port}`;
-  return { server, url };
+function start(db: (path: string, init?: RequestInit) => Promise<any>, options: { user?: () => Promise<{ userId: string } | null>; sameOrigin?: () => boolean } = {}) {
+  const app = express(); app.use(express.json());
+  registerAtlasTemplates(app, { db, auth: (_req, _res, next) => next(), allow: () => (_req, _res, next) => next(), sameOrigin: options.sameOrigin || (() => true), user: options.user || (async () => null) });
+  const server = app.listen(0); const url = `http://127.0.0.1:${(server.address() as any).port}`; return { server, url };
 }
+const stop = (server: ReturnType<typeof express> extends never ? never : any) => new Promise<void>((resolve, reject) => server.close((error: Error) => error ? reject(error) : resolve()));
 
 it("exposes details only for approved templates and maps Discord data safely", async () => {
   vi.stubEnv("ATLAS_DISCORD_BOT_TOKEN", "template-test-token");
   const db = vi.fn(async (path: string) => path.includes("status=eq.approved") ? [{ id: "template-row" }] : []);
-  const discord = vi.fn<typeof fetch>().mockResolvedValue(Response.json({
-    usage_count: 9,
-    serialized_source_guild: {
-      roles: [{ name: "@everyone" }, { name: "مشرف" }],
-      channels: [
-        { id: "1", name: "general", type: 0, position: 2 },
-        { id: "2", name: "voice", type: 2, parent_id: "3", position: 1 },
-      ],
-    },
-  }));
-  vi.stubGlobal("fetch", discord);
-  const { server, url } = start(db);
-
-  try {
-    const response = await realFetch(`${url}/api/atlas/public/templates/abc123`);
-    expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toBe("public, max-age=300");
-    expect(await response.json()).toEqual({
-      uses: 9,
-      roles: ["مشرف"],
-      channels: [
-        { id: "1", name: "general", type: 0, parent: null, position: 2 },
-        { id: "2", name: "voice", type: 2, parent: "3", position: 1 },
-      ],
-    });
-    expect(new Headers(discord.mock.calls[0][1]?.headers).get("authorization")).toBe("Bot template-test-token");
-  } finally {
-    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
-  }
+  const discord = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ usage_count: 9, serialized_source_guild: { roles: [{ name: "@everyone" }, { name: "مشرف" }], channels: [{ id: "1", name: "general", type: 0, position: 2 }, { id: "2", name: "voice", type: 2, parent_id: "3", position: 1 }] } }));
+  vi.stubGlobal("fetch", discord); const { server, url } = start(db);
+  try { const response = await realFetch(`${url}/api/atlas/public/templates/abc123`); expect(response.status).toBe(200); expect(response.headers.get("cache-control")).toBe("public, max-age=300"); expect(await response.json()).toEqual({ uses: 9, roles: ["مشرف"], channels: [{ id: "1", name: "general", type: 0, parent: null, position: 2 }, { id: "2", name: "voice", type: 2, parent: "3", position: 1 }] }); expect(new Headers(discord.mock.calls[0][1]?.headers).get("authorization")).toBe("Bot template-test-token"); }
+  finally { await stop(server); vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
 });
-
 it("does not fetch a template from Discord unless it is approved", async () => {
-  const db = vi.fn(async () => []);
-  const discord = vi.fn<typeof fetch>();
-  vi.stubGlobal("fetch", discord);
-  const { server, url } = start(db);
-
+  const db = vi.fn(async () => []); const discord = vi.fn<typeof fetch>(); vi.stubGlobal("fetch", discord); const { server, url } = start(db);
+  try { const response = await realFetch(`${url}/api/atlas/public/templates/abc123`); expect(response.status).toBe(404); expect(await response.json()).toEqual({ error: "القالب غير موجود." }); expect(discord).not.toHaveBeenCalled(); }
+  finally { await stop(server); vi.unstubAllGlobals(); }
+});
+it("rejects malformed template codes before making upstream or database calls", async () => {
+  const db = vi.fn(async () => []); const discord = vi.fn<typeof fetch>(); vi.stubGlobal("fetch", discord); const { server, url } = start(db);
+  try { const response = await realFetch(`${url}/api/atlas/public/templates/%2F..`); expect(response.status).toBe(404); expect(db).not.toHaveBeenCalled(); expect(discord).not.toHaveBeenCalled(); }
+  finally { await stop(server); vi.unstubAllGlobals(); }
+});
+it("requires login, CSRF origin, and approved template before social writes", async () => {
+  const validId = "123e4567-e89b-12d3-a456-426614174000";
+  const db = vi.fn(async (path: string) => path.includes(`id=eq.${validId}`) && path.includes("status=eq.approved") ? [{ id: validId }] : []);
+  const anonymous = start(db); const logged = start(db, { user: async () => ({ userId: "member-1" }) }); const blockedOrigin = start(db, { user: async () => ({ userId: "member-1" }), sameOrigin: () => false });
   try {
-    const response = await realFetch(`${url}/api/atlas/public/templates/abc123`);
-    expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ error: "القالب غير موجود." });
-    expect(discord).not.toHaveBeenCalled();
-  } finally {
-    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    vi.unstubAllGlobals();
-  }
+    const unauth = await realFetch(`${anonymous.url}/api/atlas/public/templates/${validId}/rating`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rating: 5 }) }); expect(unauth.status).toBe(401);
+    const csrf = await realFetch(`${blockedOrigin.url}/api/atlas/public/templates/${validId}/rating`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rating: 5 }) }); expect(csrf.status).toBe(403);
+    const invalid = await realFetch(`${logged.url}/api/atlas/public/templates/${validId}/rating`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rating: 6 }) }); expect(invalid.status).toBe(400);
+    const badComment = await realFetch(`${logged.url}/api/atlas/public/templates/${validId}/comments`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ body: "x".repeat(501) }) }); expect(badComment.status).toBe(400);
+    const unapproved = await realFetch(`${logged.url}/api/atlas/public/templates/123e4567-e89b-12d3-a456-426614174001/like`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); expect(unapproved.status).toBe(404);
+  } finally { await Promise.all([stop(anonymous.server), stop(logged.server), stop(blockedOrigin.server)]); }
 });
 
-it("rejects malformed template codes before making upstream or database calls", async () => {
-  const db = vi.fn(async () => []);
-  const discord = vi.fn<typeof fetch>();
-  vi.stubGlobal("fetch", discord);
-  const { server, url } = start(db);
-
+it("stores multiple comments from the same member instead of replacing earlier comments", async () => {
+  const validId = "123e4567-e89b-12d3-a456-426614174000";
+  const db = vi.fn(async (path: string) => path.includes(`id=eq.${validId}`) && path.includes("status=eq.approved") ? [{ id: validId }] : []);
+  const { server, url } = start(db, { user: async () => ({ userId: "member-1" }) });
   try {
-    const response = await realFetch(`${url}/api/atlas/public/templates/%2F..`);
-    expect(response.status).toBe(404);
-    expect(db).not.toHaveBeenCalled();
-    expect(discord).not.toHaveBeenCalled();
-  } finally {
-    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    vi.unstubAllGlobals();
-  }
+    for (const body of ["التعليق الأول", "التعليق الثاني"]) {
+      const response = await realFetch(`${url}/api/atlas/public/templates/${validId}/comments`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ body }) });
+      expect(response.status).toBe(200);
+    }
+    const inserts = db.mock.calls.filter(([path, init]) => path === "atlas_template_comments" && init?.method === "POST");
+    expect(inserts).toHaveLength(2);
+    expect(inserts.map(([, init]) => JSON.parse(String(init?.body)).body)).toEqual(["التعليق الأول", "التعليق الثاني"]);
+  } finally { await stop(server); }
 });

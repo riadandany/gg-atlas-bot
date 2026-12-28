@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ArrowRight, BadgeCheck, Bell, Bot, Check, ChevronLeft, CircleAlert, Crown, ExternalLink, KeyRound, LayoutDashboard, LoaderCircle, LogOut, MessageCircle, RefreshCw, Shield, Users, X } from "lucide-react";
+import { ArrowRight, BadgeCheck, Bell, Bot, Check, ChevronLeft, CircleAlert, Crown, ExternalLink, KeyRound, LayoutDashboard, LoaderCircle, LogOut, MessageCircle, RefreshCw, Shield, Users, X, PanelsTopLeft } from "lucide-react";
 import { Link, Redirect, useParams } from "wouter";
 import { applySavedAtlasTheme, atlasAccountMutation, atlasAccountRequest, atlasDashboardMutation, atlasDashboardRequest, atlasGuildInviteUrl, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
 import { clearDiscordToken, clearRelinkGuard, withDiscordToken } from "@/lib/discordToken";
 import { readAtlasGuildCache, writeAtlasGuildCache } from "@/lib/atlasGuildCache";
 import "@/styles/dashboard.css";
+import "@/styles/dashboard-atlas-glass.css";
 import ControlPanel from "@/components/dash/ControlPanel";
 import { RequestPlanLink } from "@/components/PlanAccess";
 import DashboardWelcome from "@/components/DashboardWelcome";
@@ -112,6 +113,8 @@ function DashboardFrame({ session, client, active, onOpenRedeem, panel = false, 
       <Link href="/" className="dashboard-brand"><img src="/media/atlas/atlas-orbit-hd.webp" alt=""/><span>ATLAS</span><small>CONTROL</small></Link>
       <nav className="dashboard-nav" aria-label="قائمة لوحة المستخدم">
         <Link className={active === "servers" ? "active" : ""} href="/dashboard"><LayoutDashboard size={16}/> سيرفراتي</Link>
+        <Link href="/templates"><PanelsTopLeft size={16}/> قوالب المجتمع</Link>
+        <Link href="/subscriptions"><Crown size={16}/> الاشتراكات</Link>
         <button className={`dashboard-nav-redeem${active === "redeem" ? " active" : ""}`} type="button" onClick={onOpenRedeem}><BadgeCheck size={16}/> استرداد كود</button>
       </nav>
       <div className="dashboard-notification-area" ref={noticeRef}><button className="dashboard-notification-trigger" aria-label={`الإشعارات${notices.filter(item=>!item.read_at).length?`, ${notices.filter(item=>!item.read_at).length} غير مقروء`:""}`} aria-expanded={noticeOpen} onClick={()=>{setNoticeOpen(!noticeOpen);setAccountOpen(false)}}><Bell size={18}/>{notices.some(item=>!item.read_at)&&<i/>}</button>{noticeOpen&&<section className="dashboard-notification-popover" aria-label="إشعارات ATLAS"><h2>إشعاراتك</h2>{notices.length?notices.map(item=><article key={item.id} className={item.read_at?"":"unread"} onClick={()=>{if(!item.read_at)void markNoticeRead(item.id)}}><b>{item.title}</b><small>{new Date(item.created_at).toLocaleString("ar")}</small><div dangerouslySetInnerHTML={{__html:item.body_html}}/></article>):<p>لا توجد إشعارات حالياً.</p>}</section>}</div>
@@ -123,7 +126,7 @@ function DashboardFrame({ session, client, active, onOpenRedeem, panel = false, 
       </div>
     </header>
     <section className="dashboard-content">{children}</section>
-    {!panel && <nav className="atlas-bottom-nav" aria-label="التنقل السريع"><Link href="/dashboard"><LayoutDashboard size={19}/>الرئيسية</Link><Link href="/subscriptions"><Crown size={19}/>الاشتراكات</Link><button type="button" onClick={onOpenRedeem}><BadgeCheck size={19}/>استرداد كود</button><Link href="/features"><Bot size={19}/>المزايا</Link></nav>}
+    {!panel && <nav className="atlas-bottom-nav" aria-label="التنقل السريع"><Link href="/dashboard"><LayoutDashboard size={19}/>الرئيسية</Link><Link href="/templates"><PanelsTopLeft size={19}/>القوالب</Link><Link href="/subscriptions"><Crown size={19}/>الاشتراكات</Link><button type="button" onClick={onOpenRedeem}><BadgeCheck size={19}/>استرداد كود</button><Link href="/features"><Bot size={19}/>المزايا</Link></nav>}
     <footer className="dashboard-footer"><Shield size={14}/> يتم التحقق من عضوية السيرفر وملكيته من Discord عند كل طلب.</footer>
   </main>;
 }

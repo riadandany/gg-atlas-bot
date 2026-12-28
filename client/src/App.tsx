@@ -15,6 +15,7 @@ const Gallery = lazy(() => import("@/pages/Gallery"));
 const Team = lazy(() => import("@/pages/Team"));
 const TeamProfile = lazy(() => import("@/pages/Team").then((module) => ({ default: module.TeamProfile })));
 const AtlasAdmin = lazy(() => import("@/pages/AtlasAdmin"));
+const AnnouncementBar = lazy(() => import("@/components/AnnouncementBar"));
 const Dashboard = lazy(() => import("@/pages/Dashboard").then((module) => ({ default: module.Dashboard })));
 const GuildDashboard = lazy(() => import("@/pages/Dashboard").then((module) => ({ default: module.GuildDashboard })));
 const RedeemCode = lazy(() => import("@/pages/Dashboard").then((module) => ({ default: module.RedeemCode })));
@@ -25,7 +26,7 @@ function PageLoading() {
 
 export default function App() {
   return <><AtlasClickSoundService/><Suspense fallback={<PageLoading />}>
-    <MaintenanceGate><Switch>
+    <MaintenanceGate><Suspense fallback={null}><AnnouncementBar /></Suspense><Switch>
       <Route path="/">{() => isAuthReturn() ? <AuthCallback/> : <Home/>}</Route>
       <Route path="/features" component={Features} />
       <Route path="/subscriptions" component={Subscriptions} />

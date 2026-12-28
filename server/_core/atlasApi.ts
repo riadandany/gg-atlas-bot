@@ -973,12 +973,18 @@ export function registerAtlasApi(app: Express) {
       "maintenance_end_at",
       "maintenance_announcement",
       "plan_access",
+      "announcement_enabled",
+      "announcement_text",
+      "announcement_url",
     ]);
     if (!Array.isArray(entries) || entries.length > 60) return res.status(400).json({ error: "بيانات الإعدادات غير صحيحة" });
     try {
       for (const row of entries) {
         if (typeof row?.key !== "string" || !publicKeys.has(row.key)) continue;
         if (JSON.stringify(row.value ?? null).length > (row.key === "plan_access" ? 8000 : 3000)) return res.status(400).json({ error: "إحدى قيم الإعدادات طويلة جداً." });
+        if (row.key === "announcement_enabled" && row.value !== "true" && row.value !== "false") return res.status(400).json({ error: "قيمة تفعيل الإعلان غير صالحة." });
+        if (row.key === "announcement_text" && (typeof row.value !== "string" || row.value.length > 280)) return res.status(400).json({ error: "نص الإعلان يجب ألا يتجاوز 280 حرفاً." });
+        if (row.key === "announcement_url" && (typeof row.value !== "string" || (row.value.trim() && (() => { try { const url = new URL(row.value.trim()); return !["http:", "https:"].includes(url.protocol) || !url.hostname; } catch { return true; } })()))) return res.status(400).json({ error: "رابط الإعلان يجب أن يكون HTTP أو HTTPS صالحاً." });
         await db("site_settings?on_conflict=key", {
           method: "POST",
           headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
@@ -1141,6 +1147,54 @@ export function registerAtlasApi(app: Express) {
       await audit(admin, req.body.is_banned ? "discord_user.banned" : "discord_user.unbanned", "discord_user", req.params.id);
       return res.json(updated[0]);
     } catch { return res.status(503).json({ error: "تعذر تحديث حظر المستخدم." }); }
+  });
+
+  app.get("/api/atlas/admin/discord-users/:id/subscription", auth, allow("admins:read"), async (req, res) => {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(400).json({ error: "معرّف المستخدم غير صالح." });
+    try {
+      const rows = await db(`atlas_user_subscriptions?user_id=eq.${encodeURIComponent(req.params.id)}&select=user_id,plan_key,status,starts_at,ends_at,source,updated_at`);
+      const sub = rows?.[0];
+      if (!sub) return res.json(null);
+      const active = sub.status === "active" && Date.parse(sub.starts_at) <= Date.now() && Date.parse(sub.ends_at) > Date.now();
+      return res.json({ ...sub, status: active ? "active" : sub.status === "cancelled" ? "cancelled" : "inactive" });
+    } catch { return res.status(503).json({ error: "تعذر تحميل اشتراك العضو. تحقق من ترحيل اشتراكات الحساب." }); }
+  });
+
+  app.patch("/api/atlas/admin/discord-users/:id/subscription", auth, allow("subscriptions:write"), async (req, res) => {
+    const admin = (req as Request & { admin?: Admin }).admin!;
+    const userId = req.params.id;
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) return res.status(400).json({ error: "معرّف المستخدم غير صالح." });
+    const action = req.body?.action;
+    try {
+      const profile = await db(`atlas_discord_users?user_id=eq.${encodeURIComponent(userId)}&select=user_id`);
+      if (!profile?.length) return res.status(404).json({ error: "عضو Discord غير موجود." });
+      if (action === "revoke") {
+        const rows = await db(`atlas_user_subscriptions?user_id=eq.${encodeURIComponent(userId)}&select=user_id`, {
+          method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ status: "cancelled", source: "admin", updated_at: new Date().toISOString() }),
+        });
+        if (!rows?.length) return res.status(404).json({ error: "لا يوجد اشتراك حساب لإلغائه." });
+        await audit(admin, "user_subscription.revoked", "discord_user", userId);
+        const updated = await db(`atlas_user_subscriptions?user_id=eq.${encodeURIComponent(userId)}&select=user_id,plan_key,status,starts_at,ends_at,source,updated_at`);
+        return res.json(updated?.[0]);
+      }
+      if (action !== "grant") return res.status(400).json({ error: "اختر منح الاشتراك أو إلغاءه." });
+      const planKey = req.body?.plan_key;
+      const durationDays = req.body?.duration_days;
+      if (typeof planKey !== "string" || !/^[a-z][a-z0-9_]{0,63}$/.test(planKey) || !Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650) {
+        return res.status(400).json({ error: "اختر خطة حساب صالحة وحدد مدة من يوم إلى 3650 يوماً." });
+      }
+      const plan = await db(`atlas_subscription_plans?plan_key=eq.${encodeURIComponent(planKey)}&is_active=eq.true&select=plan_key,scope`);
+      if (!plan?.length || plan[0].scope !== "user") return res.status(400).json({ error: "الخطة غير نشطة أو ليست اشتراك حساب." });
+      const startsAt = new Date();
+      const endsAt = new Date(startsAt.getTime() + durationDays * 86400000);
+      const rows = await db("atlas_user_subscriptions?on_conflict=user_id&select=user_id,plan_key,status,starts_at,ends_at,source,updated_at", {
+        method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+        body: JSON.stringify({ user_id: userId, plan_key: planKey, status: "active", starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString(), source: "admin", updated_at: startsAt.toISOString() }),
+      });
+      if (!rows?.[0]) return res.status(503).json({ error: "لم يُرجع الخادم الاشتراك المحفوظ." });
+      await audit(admin, "user_subscription.granted", "discord_user", userId);
+      return res.json(rows[0]);
+    } catch { return res.status(503).json({ error: "تعذرت إدارة اشتراك العضو." }); }
   });
 
   app.post("/api/atlas/admin/notifications", auth, allow("admins:write"), async (req, res) => {
