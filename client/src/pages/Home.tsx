@@ -15,6 +15,7 @@ import "@/styles/atlas.css";
 import "@/styles/showcase.css";
 import "@/styles/home-glass.css";
 import "@/styles/lux.css";
+import "@/styles/atlas-home-redesign.css";
 import Shapes3D from "@/components/Shapes3D";
 
 const botInvite = "https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot";
@@ -114,6 +115,8 @@ export default function Home() {
   const accountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const previousHomeDesign = document.documentElement.dataset.atlasHomeDesign;
+    document.documentElement.dataset.atlasHomeDesign = "dark-glass";
     const stored = localStorage.getItem("atlas-theme");
     const preferred = stored === "dark" || stored === "light" ? stored : "light";
     document.documentElement.dataset.atlasTheme = preferred;
@@ -121,6 +124,10 @@ export default function Home() {
       const exitNotice = sessionStorage.getItem("atlas-exit-notice");
       if (exitNotice) { sessionStorage.removeItem("atlas-exit-notice"); setNotice({ kind: "success", text: exitNotice }); }
     } catch { /* Storage is optional. */ }
+    return () => {
+      if (previousHomeDesign) document.documentElement.dataset.atlasHomeDesign = previousHomeDesign;
+      else delete document.documentElement.dataset.atlasHomeDesign;
+    };
   }, []);
 
   useEffect(() => {
@@ -269,7 +276,7 @@ export default function Home() {
       </div>
     </header>
     {notice && <div className={`atlas-toast atlas-toast--${notice.kind}`} role="status"><span>{notice.text}</span><button aria-label="إغلاق" onClick={() => setNotice(null)}>×</button></div>}
-    <main className="atlas-main" id="top">
+    <main className="atlas-main atlas-main--redesign" id="top">
       {chapters.map((s, i) => <section className={`atlas-chapter atlas-chapter--${i + 1}`} key={s.id} id={s.id} data-screen={s.screen}>
         {i === 0 && <Shapes3D />}
         <img className="atlas-mascot" data-mascot src="/media/atlas/atlas-mascot-gold.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" />
@@ -287,7 +294,22 @@ export default function Home() {
         </div>
         <span className="atlas-index">0{i + 1}<i> / 04</i></span>
       </section>)}
-      <section className="atlas-feature-band" id="features-band"><div><img className="atlas-banner-asset" src="/media/atlas/atlas-banner-ar.gif" alt="ATLAS Bot — الشعار والهوية العربية" loading="lazy" decoding="async"/><span>01 — مجتمع ديسكورد</span><h2>بوابة أوضح لإدارة مجتمعك.</h2><p>راجع خطط ATLAS واستحقاقاتها، وتعرّف على صلاحيات الوصول قبل فتح لوحة السيرفر. الإعداد الظاهر هنا لا يثبت وحده تنفيذ البوت للميزة.</p></div><div className="atlas-feature-icons"><div><ShineBorder /><Bot /><b>مصمم لـ Discord</b><small>إضافة مباشرة للسيرفر</small></div><div><ShineBorder /><Gauge /><b>صلاحيات مؤكدة</b><small>المالك أو Administrator</small></div><div><ShineBorder /><Command /><b>خطط واستحقاقات</b><small>وفق بيانات الخطط الحالية</small></div></div></section>
+      <section className="atlas-feature-band" id="features-band">
+        <div>
+          <picture className="atlas-banner-picture">
+            <source media="(prefers-reduced-motion: reduce)" srcSet="/media/atlas/atlas-banner-ar-static.webp" />
+            <img className="atlas-banner-asset" src="/media/atlas/atlas-banner-ar.gif" alt="ATLAS Bot — الشعار والهوية العربية" loading="lazy" decoding="async" />
+          </picture>
+          <span>01 — مجتمع ديسكورد</span>
+          <h2>بوابة أوضح لإدارة مجتمعك.</h2>
+          <p>راجع خطط ATLAS واستحقاقاتها، وتعرّف على صلاحيات الوصول قبل فتح لوحة السيرفر. الإعداد الظاهر هنا لا يثبت وحده تنفيذ البوت للميزة.</p>
+        </div>
+        <div className="atlas-feature-icons">
+          <div><ShineBorder /><Bot /><b>مصمم لـ Discord</b><small>إضافة مباشرة للسيرفر</small></div>
+          <div><ShineBorder /><Gauge /><b>صلاحيات مؤكدة</b><small>المالك أو Administrator</small></div>
+          <div><ShineBorder /><Command /><b>خطط واستحقاقات</b><small>وفق بيانات الخطط الحالية</small></div>
+        </div>
+      </section>
       <AtlasGlobe />
       <AtlasOrbitShowcase inviteUrl={botInvite} />
       <section className="atlas-video-section" aria-labelledby="atlas-video-title"><div><p className="atlas-kicker">داخل عالم ATLAS</p><h2 id="atlas-video-title">أدواتٌ عملية، ومجتمعٌ أكثر تنظيماً.</h2><p>شاهد لمحة عن الإشراف والتفاعل والحماية التي يقدمها ATLAS لمجتمعك.</p></div><video controls playsInline preload="metadata" poster="/media/atlas/atlas-ad-poster.jpg" aria-label="فيديو تعريفي عن ATLAS"><source src="/media/atlas/atlas-ad.mp4" type="video/mp4"/>متصفحك لا يدعم تشغيل الفيديو.</video></section>

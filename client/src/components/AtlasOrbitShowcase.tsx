@@ -14,7 +14,7 @@ export default function AtlasOrbitShowcase({ inviteUrl }: { inviteUrl: string })
         <span className="atlas-sphere"><i /><i /><i /><i /><i /></span>
         <span className="atlas-ring" /><span className="atlas-ring" /><span className="atlas-ring" />
       </div>
-      <BorderBeam size={120} duration={9} borderWidth={2} />
+      <BorderBeam size={120} duration={88} borderWidth={2} />
     </section>
   );
 }

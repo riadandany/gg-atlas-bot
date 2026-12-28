@@ -24,11 +24,28 @@ export default function AtlasGlobe() {
         group.add(ring);
       }
       scene.add(group);
-      const draw = (time: number) => { group.rotation.y = time / 4000; renderer.render(scene, camera); };
-      const watch = new IntersectionObserver(([entry]) => renderer.setAnimationLoop(entry.isIntersecting ? draw : null));
+      const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+      let visible = false;
+      const draw = (time: number) => {
+        if (!motionPreference.matches) group.rotation.y = time / 14000;
+        renderer.render(scene, camera);
+      };
+      const syncMotion = () => {
+        if (!visible) return;
+        if (motionPreference.matches) {
+          renderer.setAnimationLoop(null);
+          draw(0);
+        } else renderer.setAnimationLoop(draw);
+      };
+      const watch = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) syncMotion();
+        else renderer.setAnimationLoop(null);
+      });
       watch.observe(el);
+      motionPreference.addEventListener("change", syncMotion);
       dispose = () => {
-        watch.disconnect(); renderer.setAnimationLoop(null);
+        watch.disconnect(); motionPreference.removeEventListener("change", syncMotion); renderer.setAnimationLoop(null);
         scene.traverse((o) => { const m = o as InstanceType<typeof THREE.Mesh>; m.geometry?.dispose(); (m.material as InstanceType<typeof THREE.Material> | undefined)?.dispose(); });
         renderer.dispose(); renderer.domElement.remove();
       };
