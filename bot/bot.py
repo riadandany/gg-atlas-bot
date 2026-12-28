@@ -108,6 +108,12 @@ EXTENSIONS = (
     "cogs.waiting_room",
     "cogs.voice_speaker",
     "cogs.templates",
+    "cogs.community_plus",
+    "cogs.guard",
+    "cogs.setup_center",
+    "cogs.insights",
+    "cogs.helpdesk",
+    "cogs.backups",
     "cogs.ready_templates",
     "cogs.server_logs",
 )
