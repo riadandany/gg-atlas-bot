@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import "@/styles/lux.css";
 import { Link, useRoute } from "wouter";
 import { ArrowRight, Code, Copy, Crown, Flame, Gem, Headset, Heart, Link2, MapPin, MessageCircle, Pause, PenLine, Play, Shield, Star } from "lucide-react";
 import TeamEffect from "@/components/TeamEffect";

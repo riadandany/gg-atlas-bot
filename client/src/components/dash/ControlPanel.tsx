@@ -12,6 +12,9 @@ import { GiveawayForm, MessageForm } from "@/components/dash/Actions";
 import Overview, { icon, systemsOf, type OverviewData } from "@/components/dash/Overview";
 import { BOT_SETTINGS, type Field } from "../../../../shared/botSettings";
 import "@/styles/panel.css";
+import "@/styles/panelComfort.css";
+import "@/styles/lux.css";
+import AssistantChat from "@/components/dash/AssistantChat";
 
 type Values = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type BotData = { linked: boolean; online?: boolean; waiting?: boolean; commands?: BotCommand[]; settings?: Values };
@@ -178,7 +181,7 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
     const schema = BOT_SETTINGS.sections.find((s) => s.id === id);
     if (!schema) return null;
     const tabs = [
-      ...schema.cards.map((card) => ({ label: card.title, node: <section className="ax-card">
+      ...schema.cards.filter((card) => !card.fields.some((f) => f.key === "assistant_request")).map((card) => ({ label: card.title, node: <section className="ax-card">
         <header className="ax-card-head"><h3>{card.title}</h3>{card.toggle && <Switch label={`تفعيل ${card.title}`} checked={Boolean(valueOf(card.toggle))} disabled={locked(card.toggle.key) || Boolean(needed(card.toggle.key))} onChange={(v) => set(card.toggle!.key, v)} />}</header>
         {card.note && <p className="ax-note">{card.note}</p>}
         {card.fields.map((field) => <PlanLock key={field.key} need={needed(field.key)} discord={access.discord}><FieldControl key={field.key} field={field} value={valueOf(field)} resources={resources} server={name} disabled={locked(field.key)} onChange={(v) => set(field.key, v)} /></PlanLock>)}
@@ -189,6 +192,7 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
   };
 
   const content = (id: string) => {
+    if (id === "helper") return <><AssistantChat request={String(merged.assistant_request || "")} reply={String(settings.assistant_reply || "")} onChange={(v) => set("assistant_request", v)} />{section(id)}</>;
     if (id === "home") return <Overview systems={systemsOf(merged)} info={settings.overview as OverviewData | undefined} members={members} go={go} />;
     if (id === "commands") return <CommandManager commands={data?.commands || []} off={merged.disabled_commands || []} disabled={!linked} onChange={(v) => set("disabled_commands", v)} />;
     if (id === "identity") return <Customize needed={needed} discord={access.discord} guildId={guildId} session={session} resources={resources} supported={!locked("emoji_map")} color={merged.brand_color || ""} emojiMap={merged.emoji_map || {}} set={set} />;

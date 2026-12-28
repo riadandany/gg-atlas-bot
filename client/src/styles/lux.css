@@ -1,0 +1,26 @@
+/* Liquid glass for the dashboard, moving team background and home decorations. */
+html body :is(.lx-head,.lx-body .ax-card,.lx-chat,.ax-bottom,.ax-ghost,.atlas-nav){background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 10px 30px rgba(0,0,0,.28);-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);color:#f6f4ef}
+.lx-acc{display:grid;gap:10px}
+.lx-head{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:56px;padding:0 20px;border-radius:22px;font:600 16px Cairo,sans-serif;cursor:pointer}
+.lx-head svg{transition:transform .25s}.is-open>.lx-head svg{transform:rotate(180deg)}
+.lx-body{margin-top:8px;animation:lx-in .25s ease}.lx-body .ax-card{border-radius:26px}.lx-body .ax-card-head h3{font-size:13px;opacity:.6}
+@keyframes lx-in{from{opacity:0;transform:translateY(-6px)}}
+.lx-chat{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:28px;min-height:55vh;justify-content:flex-end}
+.lx-msg{margin:0;max-width:85%;padding:11px 16px;border-radius:20px 20px 6px 20px;background:rgba(255,255,255,.1);white-space:pre-line;line-height:1.8}
+.lx-msg.me{align-self:flex-end;border-radius:20px 20px 20px 6px;background:#d8b566;color:#17140c}
+.lx-chips{display:flex;flex-wrap:wrap;gap:8px}.lx-chips button{padding:8px 14px;border-radius:99px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;font:inherit;cursor:pointer}
+.lx-chat textarea{width:100%;box-sizing:border-box;padding:14px 18px;border-radius:24px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:#fff;font:16px Cairo,sans-serif}
+.cz-pick{display:block;cursor:pointer;position:relative}.cz-pick input{position:absolute;width:1px;height:1px;opacity:0}.cz-pick:focus-within{outline:2px solid #d8b566}
+.cz-pick .cz-banner::after{content:"اضغط لتغيير البانر";display:block;position:absolute;inset-inline-end:8px;top:8px;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff;font-size:12px}.cz-pick .cz-banner{position:relative}
+html body .tm-page .tm-hero{text-align:center}html body .tm-page .tm-hero h1{background:none;-webkit-text-fill-color:#f1d596;color:#f1d596;animation:none;text-shadow:0 4px 30px rgba(216,181,102,.45)}
+html body .tm-page::before{animation:lx-aurora 14s ease-in-out infinite alternate}
+@keyframes lx-aurora{from{transform:translate3d(-4%,-2%,0) scale(1.05)}to{transform:translate3d(4%,3%,0) scale(1.18)}}
+.lx-3d{position:absolute;inset:0;overflow:hidden;pointer-events:none;perspective:900px}
+.lx-cube{position:absolute;width:56px;height:56px;transform-style:preserve-3d;animation:lx-spin 18s linear infinite}
+.lx-cube i{position:absolute;inset:0;border:1px solid rgba(233,198,120,.55);background:rgba(233,198,120,.07);transform:rotateY(calc(var(--r,0deg))) translateZ(28px)}
+.lx-cube i:nth-child(2){--r:90deg}.lx-cube i:nth-child(3){--r:180deg}.lx-cube i:nth-child(4){--r:270deg}.lx-cube i:nth-child(5){transform:rotateX(90deg) translateZ(28px)}.lx-cube i:nth-child(6){transform:rotateX(-90deg) translateZ(28px)}
+.lx-cube.c0{top:14%;left:7%}.lx-cube.c1{bottom:16%;right:8%;animation-duration:26s;animation-direction:reverse}
+.lx-ring{position:absolute;top:22%;right:10%;width:90px;height:90px;border-radius:50%;border:10px solid rgba(150,170,240,.25);animation:lx-spin 22s linear infinite}
+@keyframes lx-spin{to{transform:rotateX(360deg) rotateY(720deg)}}
+@media (max-width:768px){.atlas-feature-band,.atlas-video-section{display:none}.lx-ring,.lx-cube.c1{display:none}.lx-cube{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.lx-cube,.lx-ring,.tm-page::before,.lx-body{animation:none!important}}

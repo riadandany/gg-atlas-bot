@@ -14,6 +14,8 @@ import { ShineBorder } from "@/components/magicui/shine-border";
 import "@/styles/atlas.css";
 import "@/styles/showcase.css";
 import "@/styles/home-glass.css";
+import "@/styles/lux.css";
+import Shapes3D from "@/components/Shapes3D";
 
 const botInvite = "https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot";
 const chapters = [
@@ -269,6 +271,7 @@ export default function Home() {
     {notice && <div className={`atlas-toast atlas-toast--${notice.kind}`} role="status"><span>{notice.text}</span><button aria-label="إغلاق" onClick={() => setNotice(null)}>×</button></div>}
     <main className="atlas-main" id="top">
       {chapters.map((s, i) => <section className={`atlas-chapter atlas-chapter--${i + 1}`} key={s.id} id={s.id} data-screen={s.screen}>
+        {i === 0 && <Shapes3D />}
         <img className="atlas-mascot" data-mascot src="/media/atlas/atlas-mascot-gold.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" />
         <div className="atlas-copy" data-reveal>
           <div className="atlas-kicker">{s.tag}</div>

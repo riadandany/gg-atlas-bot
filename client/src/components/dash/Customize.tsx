@@ -95,8 +95,8 @@ export default function Customize({ guildId, session, resources, supported, colo
       <header className="ax-card-head"><h3>شكل البوت في السيرفر</h3></header>
       <p className="ax-note">اسم وصورة وبانر ونبذة للبوت بسيرفرك فقط. اترك الحقل فارغاً ليبقى كما هو.</p>
       <div className="cz-profile">
-        <div className="cz-banner">{banner ? <img src={banner} alt="معاينة البانر" /> : chosen ? <img src={chosen.banner} alt="" /> : null}</div>
-        <div className="cz-avatar">{avatar ? <img src={avatar} alt="معاينة الصورة" /> : chosen ? <img src={chosen.avatar} alt="" /> : <span>A</span>}</div>
+        <label className="cz-pick"><input type="file" accept="image/png,image/jpeg" disabled={!supported} onChange={(e) => { upload(e.target.files?.[0], 680, 240, setBanner); e.target.value = ""; }} /><div className="cz-banner">{banner ? <img src={banner} alt="معاينة البانر" /> : chosen ? <img src={chosen.banner} alt="" /> : null}</div></label>
+        <label className="cz-pick"><input type="file" accept="image/png,image/jpeg" disabled={!supported} onChange={(e) => { upload(e.target.files?.[0], 256, 256, setAvatar); e.target.value = ""; }} /><div className="cz-avatar">{avatar ? <img src={avatar} alt="معاينة الصورة" /> : chosen ? <img src={chosen.avatar} alt="" /> : <span>A</span>}</div></label>
         <b dir="auto">{nick || "ATLAS"}</b>{bio && <p dir="auto">{bio}</p>}
       </div>
       <div className="ax-field"><span>اسم البوت في السيرفر</span><input aria-label="اسم البوت في السيرفر" maxLength={32} placeholder="اتركه فارغاً للاسم الأصلي" value={nick} onChange={(e) => setNick(e.target.value)} /></div>

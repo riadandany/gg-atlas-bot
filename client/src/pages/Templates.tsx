@@ -51,7 +51,7 @@ export default function Templates() {
   });
 
   return <main className="tpl" dir="rtl">
-    <Link href="/">← الرئيسية</Link>
+    <nav className="tpl-nav"><Link href="/">← الرئيسية</Link><Link href="/gallery">المعرض</Link><Link href="/status">حالة الخدمة</Link></nav>
     <h1>قوالب السيرفرات</h1>
     <ReadyTemplates />
     <div className="tpl-add">

@@ -1,0 +1,10 @@
+/* Comfort layer: clearer focus, calmer cards, easier touch targets. */
+.ax-card{border-radius:20px;transition:border-color .2s,box-shadow .2s;margin-block-end:14px}
+.ax-card:focus-within{border-color:#d8b566;box-shadow:0 0 0 3px rgba(216,181,102,.18)}
+.ax-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ax-card textarea,.ax-card input:not([type=checkbox]):not([type=range]):not([type=color]),.ax-card select{min-height:44px;font-size:16px}
+.ax-card textarea{min-height:96px;line-height:1.7;resize:vertical}
+.ax-note{opacity:.75;line-height:1.7}
+.ax-card :focus-visible,.ax-bottom :focus-visible{outline:2px solid #e9c678;outline-offset:2px}
+.ax-bottom{padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-reduced-motion:reduce){.ax-card{transition:none}}
