@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Select from "@/components/Select";
-import { square } from "@/lib/image";
+import { bannerImage, square } from "@/lib/image";
 import MessageEditor from "@/components/MessageEditor";
 import "@/styles/guildTools.css";
 
@@ -10,19 +10,20 @@ const TYPES = [["watching", "Watching"], ["playing", "Playing"], ["listening", "
 const STATUSES = [["online", "🟢 متصل"], ["idle", "🌙 خامل"], ["dnd", "⛔ مشغول"], ["invisible", "⚫ مخفي"]];
 
 export default function AdminBotProfile({ api }: { api: Api }) {
-  const [profile, setProfile] = useState({ username: "", avatarUrl: "", description: "" });
+  const [profile, setProfile] = useState({ username: "", avatarUrl: "", bannerUrl: "", description: "" });
   const [original, setOriginal] = useState(profile);
   const [config, setConfig] = useState(DEFAULTS);
   const [avatar, setAvatar] = useState("");
+  const [banner, setBanner] = useState("");
   const [message, setMessage] = useState("");
-  const load = () => api("bot-profile").then((d) => { setProfile(d); setOriginal(d); setConfig({ ...DEFAULTS, ...d.config }); setAvatar(""); }).catch((e) => setMessage(e.message));
+  const load = () => api("bot-profile").then((d) => { setProfile(d); setOriginal(d); setConfig({ ...DEFAULTS, ...d.config }); setAvatar(""); setBanner(""); }).catch((e) => setMessage(e.message));
   useEffect(() => { void load(); }, []);
   const save = async (body: object) => {
     try { await api("bot-profile", "POST", body); await load(); setMessage("تم الحفظ ✅"); }
     catch (e) { setMessage(e instanceof Error ? e.message : "تعذر الحفظ"); }
   };
   const set = (key: string, v: string) => setConfig((c) => ({ ...c, [key]: v }));
-  const changed = { username: profile.username !== original.username ? profile.username : undefined, description: profile.description !== original.description ? profile.description : undefined, avatar: avatar || undefined };
+  const changed = { username: profile.username !== original.username ? profile.username : undefined, description: profile.description !== original.description ? profile.description : undefined, avatar: avatar || undefined, banner: banner || undefined };
   const options = (list: string[][]) => list.map(([value, label]) => ({ value, label }));
 
   return <div className="atlas-admin-bot">
@@ -33,6 +34,8 @@ export default function AdminBotProfile({ api }: { api: Api }) {
       <label>الاسم (يتغير مرتين بالساعة كحد أقصى)<input maxLength={32} value={profile.username} onChange={(e) => setProfile({ ...profile, username: e.target.value })} /></label>
       <label>الوصف (About me)<textarea rows={3} maxLength={400} value={profile.description} onChange={(e) => setProfile({ ...profile, description: e.target.value })} /></label>
       <label>الصورة<input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) square(f).then(setAvatar).catch(() => setMessage("تعذرت قراءة الصورة")); }} /></label>
+      <label>البنر (يُقص إلى 680×240)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; if (f) bannerImage(f).then(setBanner).catch(() => setMessage("تعذرت قراءة الصورة")); }} /></label>
+      {(banner || profile.bannerUrl) && <img src={banner || profile.bannerUrl} alt="بنر البوت" style={{ width: "100%", aspectRatio: "17 / 6", objectFit: "cover", borderRadius: 12 }} />}
       <div className="atlas-tool-actions"><button type="button" disabled={!Object.values(changed).some(Boolean) && changed.description === undefined} onClick={() => void save(changed)}>حفظ الهوية</button></div>
     </section>
     <section className="atlas-tool-card">

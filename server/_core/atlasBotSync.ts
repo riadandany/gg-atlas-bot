@@ -253,22 +253,23 @@ export function registerBotAdmin(app: Express, { db, auth, allow, sameOrigin }: 
   app.get("/api/atlas/admin/bot-profile", auth, allow("settings:read"), async (_req, res) => {
     try {
       const [user, application, config] = await Promise.all([discord("users/@me").then((r) => r.json()), discord("applications/@me").then((r) => r.json()), saved()]);
-      return res.json({ username: user.username || "", avatarUrl: user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=256` : "", description: application.description || "", config });
+      return res.json({ username: user.username || "", avatarUrl: user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=256` : "", bannerUrl: user.banner ? `https://cdn.discordapp.com/banners/${user.id}/${user.banner}.png?size=600` : "", description: application.description || "", config });
     } catch { return res.status(503).json({ error: "تعذر تحميل بيانات البوت" }); }
   });
 
   app.post("/api/atlas/admin/bot-profile", auth, allow("settings:write"), async (req, res) => {
     const bad = (status: number, error: string) => res.status(status).json({ error });
     if (!sameOrigin(req)) return bad(403, "طلب غير مسموح");
-    const { username, avatar, description, config } = req.body || {};
+    const { username, avatar, banner, description, config } = req.body || {};
     if (username !== undefined && !(typeof username === "string" && username.length >= 2 && username.length <= 32)) return bad(400, "الاسم من 2 إلى 32 حرفاً");
     if (avatar !== undefined && !(typeof avatar === "string" && avatar.length < 90_000 && /^data:image\/(png|jpeg);base64,/.test(avatar))) return bad(400, "صورة غير صالحة");
+    if (banner !== undefined && !(typeof banner === "string" && banner.length < 600_000 && /^data:image\/(png|jpeg);base64,/.test(banner))) return bad(400, "صورة البنر غير صالحة");
     if (description !== undefined && !(typeof description === "string" && description.length <= 400)) return bad(400, "الوصف حتى 400 حرف");
     if (config !== undefined && !Object.entries(config || {}).every(([k, v]) => typeof v === "string" && Object.hasOwn(CONFIG, k) && CONFIG[k](v))) return bad(400, "إعداد غير صالح");
     try {
-      if (username !== undefined || avatar !== undefined) {
-        const r = await discord("users/@me", { username, avatar });
-        if (!r.ok) return bad(502, "رفض Discord الاسم أو الصورة (الاسم يتغير مرتين بالساعة فقط)");
+      if (username !== undefined || avatar !== undefined || banner !== undefined) {
+        const r = await discord("users/@me", { username, avatar, banner });
+        if (!r.ok) return bad(502, "رفض Discord الاسم أو الصورة أو البنر (الاسم يتغير مرتين بالساعة فقط)");
       }
       if (description !== undefined && !(await discord("applications/@me", { description })).ok) return bad(502, "رفض Discord الوصف");
       if (config !== undefined) await db("atlas_bot_guilds?on_conflict=guild_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify([{ guild_id: "global", current: { ...(await saved()), ...config } }]) });

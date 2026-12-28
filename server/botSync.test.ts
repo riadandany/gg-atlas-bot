@@ -63,6 +63,32 @@ it("admin saves bot status and the bot receives it", async () => {
   } finally { server.close(); }
 });
 
+it("validates and saves the global bot banner", async () => {
+  const realFetch = globalThis.fetch;
+  let sentBody: any;
+  vi.stubGlobal("fetch", (input: any, init?: RequestInit) => {
+    if (String(input).startsWith("https://discord.com/api/v10/users/@me")) {
+      sentBody = JSON.parse(String(init?.body));
+      return Promise.resolve(Response.json({ ok: true }));
+    }
+    return realFetch(input, init);
+  });
+  const app = express(); app.use(express.json());
+  const pass = (_q: any, _s: any, next: any) => next();
+  registerBotAdmin(app, { db: async () => [], auth: pass, allow: () => pass, sameOrigin: () => true });
+  const server = app.listen(0);
+  const post = (body: unknown) => realFetch(`http://127.0.0.1:${(server.address() as any).port}/api/atlas/admin/bot-profile`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  try {
+    expect((await post({ banner: "data:image/gif;base64,Zm9v" })).status).toBe(400);
+    expect(sentBody).toBeUndefined();
+    const banner = `data:image/jpeg;base64,${"a".repeat(200)}`;
+    expect((await post({ banner })).status).toBe(200);
+    expect(sentBody.banner).toBe(banner);
+  } finally { server.close(); vi.unstubAllGlobals(); }
+});
+
 it("saves ticket panels only for a bot that understands them, and keeps every send", async () => {
   const gid = "123456789012345678", channel = "223456789012345678", secret = "s".repeat(40);
   process.env.ATLAS_SYNC_SECRET = secret;
