@@ -12,6 +12,6 @@
 @media(max-width:760px){
 .atlas-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 .atlas-dashboard{padding-bottom:96px}
-.atlas-bottom-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;z-index:30;inset-inline:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:8px;border:1px solid #dfbd70;border-radius:20px;background:#fffefa;box-shadow:0 10px 30px rgba(38,32,21,.16)}
+ .atlas-bottom-nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:fixed;z-index:30;inset-inline:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:8px;border:1px solid #dfbd70;border-radius:20px;background:#fffefa;box-shadow:0 10px 30px rgba(38,32,21,.16)}
 .atlas-bottom-nav>*{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;border:0;background:none;color:#211f1a;font-size:11px}
 }

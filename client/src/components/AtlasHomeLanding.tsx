@@ -63,6 +63,7 @@ const featureCards = [
 
 const navItems = [
   { href: "#features", label: "المزايا" },
+  { href: "/store", label: "المتجر" },
   { href: "#video", label: "لمحة مرئية" },
   { href: "#invite", label: "ابدأ مع ATLAS" },
 ];
