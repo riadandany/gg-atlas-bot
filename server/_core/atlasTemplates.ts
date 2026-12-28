@@ -33,6 +33,22 @@ export function registerAtlasTemplates(app: Express, { db, auth, allow, sameOrig
   const list = (filter: string) => db(`${TABLE}?${filter}select=id,code,title,description,status&order=created_at.desc&limit=100`);
 
   app.get("/api/atlas/public/templates", guard(async (_req, res) => res.json({ templates: await list("status=eq.approved&") })));
+  // Channels and roles of one approved template, read from Discord.
+  app.get("/api/atlas/public/templates/:code", guard(async (req, res) => {
+    const code = String(req.params.code);
+    if (!/^[A-Za-z0-9]{2,32}$/.test(code) || !(await db(`${TABLE}?code=eq.${code}&status=eq.approved&select=id`))?.length) return res.status(404).json({ error: "القالب غير موجود." });
+    const token = process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN;
+    const found = await fetch(`https://discord.com/api/v10/guilds/templates/${code}`, { headers: token ? { Authorization: `Bot ${token}` } : {} });
+    if (!found.ok) return res.status(502).json({ error: "تعذر قراءة القالب من ديسكورد." });
+    const info: any = await found.json();
+    const guild = info.serialized_source_guild || {};
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.json({
+      uses: Number(info.usage_count) || 0,
+      roles: (guild.roles || []).map((r: any) => String(r.name)).filter((n: string) => n !== "@everyone"),
+      channels: (guild.channels || []).map((c: any) => ({ id: String(c.id), name: String(c.name), type: Number(c.type), parent: c.parent_id == null ? null : String(c.parent_id), position: Number(c.position) || 0 })),
+    });
+  }));
   app.post("/api/atlas/dashboard/templates", guard(async (req, res) => {
     const me = await user(req, res);
     if (me) await add(req, res, me.userId, "pending");

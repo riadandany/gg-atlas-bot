@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import "@/styles/pages.css";
 import { useLocation } from "wouter";
 import { siteConfig } from "@/config/siteConfig";
 
@@ -23,23 +24,16 @@ export default function NotFound() {
   }, []);
 
   return (
-    <main className="kin-notfound">
-      <section className="kin-notfound__card" aria-labelledby="notfound-title">
-        <p className="kin-notfound__code" aria-hidden="true">
-          {notFound.code}
-        </p>
-        <h1 className="kin-modal__title" id="notfound-title">
-          {notFound.title}
-        </h1>
-        <p className="kin-modal__sub">{notFound.body}</p>
-        <button
-          type="button"
-          className="kin-btn kin-btn--primary"
-          onClick={() => setLocation("/")}
-        >
-          {notFound.cta}
-        </button>
-      </section>
+    <main className="nf" dir="rtl">
+      <div className="nf-orbit" aria-hidden="true"><i /><i /></div>
+      <p className="nf-code" aria-hidden="true">404</p>
+      <h1>{notFound.title}</h1>
+      <p>{notFound.body}</p>
+      <div className="nf-actions">
+        <button type="button" onClick={() => setLocation("/")}>{notFound.cta}</button>
+        <button type="button" className="ghost" onClick={() => setLocation("/templates")}>قوالب السيرفرات</button>
+        <button type="button" className="ghost" onClick={() => setLocation("/dashboard")}>لوحة التحكم</button>
+      </div>
     </main>
   );
 }

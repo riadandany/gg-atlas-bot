@@ -14,6 +14,7 @@ import { BOT_SETTINGS, type Field } from "../../../../shared/botSettings";
 import "@/styles/panel.css";
 import "@/styles/panelComfort.css";
 import "@/styles/lux.css";
+import "@/styles/pages.css";
 import AssistantChat from "@/components/dash/AssistantChat";
 
 type Values = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -193,7 +194,7 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
 
   const content = (id: string) => {
     if (id === "helper") return <><AssistantChat request={String(merged.assistant_request || "")} reply={String(settings.assistant_reply || "")} onChange={(v) => set("assistant_request", v)} />{section(id)}</>;
-    if (id === "home") return <Overview systems={systemsOf(merged)} info={settings.overview as OverviewData | undefined} members={members} go={go} />;
+    if (id === "home") return <><nav className="qk" aria-label="اختصارات">{([["welcome", "👋 الترحيب"], ["logs", "📖 السجلات"], ["tickets", "🎫 التذاكر"], ["identity", "🎨 شكل البوت"], ["helper", "✨ المساعد"]] as const).map(([key, label]) => <button type="button" key={key} onClick={() => go(key)}>{label}</button>)}</nav><Overview systems={systemsOf(merged)} info={settings.overview as OverviewData | undefined} members={members} go={go} /></>;
     if (id === "commands") return <CommandManager commands={data?.commands || []} off={merged.disabled_commands || []} disabled={!linked} onChange={(v) => set("disabled_commands", v)} />;
     if (id === "identity") return <Customize needed={needed} discord={access.discord} guildId={guildId} session={session} resources={resources} supported={!locked("emoji_map")} color={merged.brand_color || ""} emojiMap={merged.emoji_map || {}} set={set} />;
     if (id === "tickets") return <TicketStudio guildId={guildId} session={session} />;
