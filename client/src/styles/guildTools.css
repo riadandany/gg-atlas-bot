@@ -36,3 +36,14 @@
 .atlas-preview-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .atlas-preview-buttons span{display:inline-flex;gap:6px;align-items:center;padding:8px 14px;border-radius:8px;color:#fff}
 .atlas-discord-preview select{margin-top:10px}
+
+/* Small insertion tools live inside the writing surface instead of taking a separate toolbar row. */
+.atlas-editor-input{position:relative;min-width:0}
+.atlas-editor-input>textarea{display:block;min-height:104px;padding:12px 12px 48px!important;resize:vertical}
+.atlas-editor-tools{position:absolute;inset-inline-end:8px;bottom:8px;z-index:2;display:flex;align-items:center;gap:5px;padding:3px;border:1px solid #e8dfcb;border-radius:11px;background:rgba(255,254,250,.96);box-shadow:0 2px 8px rgba(30,25,15,.08)}
+.atlas-editor .atlas-editor-tools button{width:34px;min-width:34px;height:32px;min-height:32px;padding:0;border-radius:8px;color:#745a20}
+.atlas-editor .atlas-editor-tools button:hover,.atlas-editor .atlas-editor-tools button[aria-expanded=true]{background:#f4ecd8}
+.atlas-editor-input>textarea:focus-visible{outline:2px solid #b08a39;outline-offset:1px}
+html[data-atlas-theme=dark] .atlas-editor-tools{border-color:#4b3c22;background:#201c15}
+html[data-atlas-theme=dark] .atlas-editor .atlas-editor-tools button{border-color:#4b3c22;background:#28231a;color:#e2bd70}
+html[data-atlas-theme=dark] .atlas-editor .atlas-editor-tools button:hover,html[data-atlas-theme=dark] .atlas-editor .atlas-editor-tools button[aria-expanded=true]{background:#3a311f}

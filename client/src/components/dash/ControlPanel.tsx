@@ -66,18 +66,17 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
   const [leave, setLeave] = useState<(() => void) | null>(null);
   const [theme, setTheme] = useState(() => (document.documentElement.dataset.atlasTheme === "dark" ? "dark" : "light"));
   const dirty = Object.keys(draft).length > 0;
-  const [access, setAccess] = useState<{ rules: PlanRules; plan: string; poster: boolean; discord: string }>({ rules: {}, plan: "free", poster: false, discord: "" });
+  const [access, setAccess] = useState<{ rules: PlanRules; plan: string; discord: string }>({ rules: {}, plan: "free", discord: "" });
   useEffect(() => {
     let alive = true;
     void Promise.all([
       fetch("/api/atlas/public").then((r) => r.json()).then((d) => publicSettingsToRecord(d.settings) as Record<string, unknown>).catch(() => ({} as Record<string, unknown>)),
       atlasDashboardRequest<{ plan_key: string; status: string }>("/api/atlas/dashboard/subscription", session).catch(() => null),
-      atlasDashboardRequest<{ active: boolean }>("/api/atlas/dashboard/poster", session).catch(() => null),
-    ]).then(([pub, sub, post]) => { if (alive) setAccess({ rules: parseRules(pub.plan_access), plan: sub?.status === "active" ? sub.plan_key : "free", poster: Boolean(post?.active), discord: String(pub.discord_server_url || "") }); });
+    ]).then(([pub, sub]) => { if (alive) setAccess({ rules: parseRules(pub.plan_access), plan: sub?.status === "active" && sub.plan_key !== "poster" ? sub.plan_key : "free", discord: String(pub.discord_server_url || "") }); });
     return () => { alive = false; };
   }, [session.user.id]);
   /** The plan still missing for a page or setting, if any. */
-  const needed = (key: string) => (planAllows(access.rules[key], access.plan, access.poster) ? undefined : access.rules[key]);
+  const needed = (key: string) => (planAllows(access.rules[key], access.plan) ? undefined : access.rules[key]);
 
   const load = useCallback(() => atlasDashboardRequest<BotData>(`${base}/bot`, session).then(setData).catch((e) => setNotice({ text: e.message, bad: true })), [base, session]);
   useEffect(() => { void load(); const t = setInterval(() => { if (!document.hidden) void load(); }, 30000); return () => clearInterval(t); }, [load]);
@@ -212,7 +211,7 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
   return <div className="ax">
     <aside className={`ax-side${menu ? " open" : ""}`}>
       <div className="ax-server">{avatar ? <img src={avatar} alt="" /> : <span>{name.slice(0, 1)}</span>}<div><b dir="auto">{name}</b><small>{members ? `${members.toLocaleString("en-US")} عضو` : "سيرفر Discord"}</small></div><button type="button" className="ax-icon ax-close" aria-label="إغلاق القائمة" onClick={() => setMenu(false)}><X size={18} /></button></div>
-      <Link href="/dashboard" className="ax-back"><ArrowRight size={15} /> كل السيرفرات</Link>
+      <Link href="/dashboard" className="ax-back"><ArrowRight size={15} /> العودة إلى جميع السيرفرات</Link>
       <nav aria-label="أقسام اللوحة">{GROUPS.map((group) => <div key={group}><small>{group}</small>{PAGES.filter((p) => p.group === group).map((p) => <button type="button" key={p.id} aria-current={p.id === page ? "page" : undefined} onClick={() => go(p.id)}><img src={icon(p.icon)} alt="" width={20} height={20} />{p.label}{needed(p.id) && <small className="ax-lock">🔒 {PLAN_LABELS[needed(p.id)!]}</small>}</button>)}</div>)}</nav>
     </aside>
     {menu && <button type="button" className="ax-scrim" aria-label="إغلاق القائمة" onClick={() => setMenu(false)} />}

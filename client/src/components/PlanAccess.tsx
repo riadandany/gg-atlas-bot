@@ -3,7 +3,7 @@ import { Check, Lock } from "lucide-react";
 import { publicSettingsToRecord } from "@/lib/maintenance";
 import { ACCESS_PAGES, PLAN_LABELS, parseRules, type PlanNeed } from "../../../shared/planAccess";
 
-const needs = Object.keys(PLAN_LABELS) as PlanNeed[];
+const needs = (Object.keys(PLAN_LABELS) as PlanNeed[]).filter((need) => need !== "poster");
 
 export function PlanAccessPanel({ value, onChange, onSave, saving }: { value: string; onChange: (value: string) => void; onSave: () => void; saving: boolean }) {
   const rules = parseRules(value);
@@ -17,7 +17,7 @@ export function PlanAccessPanel({ value, onChange, onSave, saving }: { value: st
     <select value={rules[key] || "free"} onChange={(e) => set(key, e.target.value)} style={{ minWidth: 130, minHeight: 40 }}>{needs.map((n) => <option key={n} value={n}>{PLAN_LABELS[n]}</option>)}</select>
   </label>;
   return <div className="admin-card">
-    <p>حدد الاشتراك المطلوب لكل صفحة، أو لكل ميزة داخلها. الترتيب: Poster ثم Premium ثم Ultra Max، وكل اشتراك أعلى يفتح ما تحته تلقائياً.</p>
+    <p>حدد الاشتراك المطلوب لكل صفحة أو ميزة. تفتح خطة Premium ما دونها، وتفتح Ultra Max جميع الاستحقاقات.</p>
     {ACCESS_PAGES.map((page) => <details key={page.id} style={{ borderTop: "1px solid #8884", padding: "6px 0" }}>
       <summary style={{ cursor: "pointer", padding: "8px 0" }}><b>{page.label}</b> — {PLAN_LABELS[rules[page.id] || "free"]}</summary>
       {picker(page.id, "الصفحة كاملة")}
@@ -31,7 +31,6 @@ const inert = (el: HTMLDivElement | null) => el?.setAttribute("inert", "");
 
 function PlanActions({ discord }: { discord: string }) {
   return <p className="plan-actions">
-    <a href="/subscriptions?redeem=1">تفعيل رمز</a>
     {/^https:\/\//.test(discord) && <a href={discord} target="_blank" rel="noreferrer">طلب الاشتراك</a>}
   </p>;
 }

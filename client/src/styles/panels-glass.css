@@ -168,12 +168,12 @@ html body .dashboard-notification-popover a{color:rgba(206,196,181,1)}
 @media(max-width:560px){}
 html body .dashboard-refresh,html body .dashboard-alert button,html body .dashboard-button,html body .redeem-form>button{background:rgba(14,26,43,1);color:#fffaf0;border-color:rgba(255,255,255,.12)}
 html body .dashboard-refresh:hover,html body .dashboard-alert button:hover,html body .dashboard-button:hover,html body .redeem-form>button:hover{background:rgba(22,39,65,1);color:#fffaf0}
-html body .poster-status-card,html body .guild-entitlements{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8)}
-html body .poster-status-card h2,html body .guild-entitlements h2{color:rgba(240,237,233,1)}
-html body .poster-status-card p,html body .guild-entitlements p{color:rgba(206,196,181,1)}
-html body .poster-status-card>div>small,html body .guild-entitlements>small{color:#8f6b28}
+html body .account-plan-card,html body .guild-entitlements{border:1px solid rgba(255,255,255,.12);background:rgba(16,29,48,0.8)}
+html body .account-plan-card h2,html body .guild-entitlements h2{color:rgba(240,237,233,1)}
+html body .account-plan-card p,html body .guild-entitlements p{color:rgba(206,196,181,1)}
+html body .account-plan-card>div>small,html body .guild-entitlements>small{color:#8f6b28}
 html body .guild-entitlements li code{background:rgba(16,29,48,0.8);color:rgba(240,237,233,1)}
-html body .poster-status-card a{color:#80601e}
+html body .account-plan-card a{color:#80601e}
 @media(max-width:560px){}
 html body .guild-bot-presence-present{color:#39734c!important}
 html body .guild-bot-presence-absent{color:#93631f!important}
@@ -234,9 +234,9 @@ html[data-atlas-theme="dark"] .dashboard-state p{color:#c3b9a5}
 html[data-atlas-theme="dark"] .dashboard-state>a{color:#dfbd70}
 html[data-atlas-theme="dark"] .dashboard-footer{color:#a99f8b}
 html[data-atlas-theme="dark"] .dashboard-loading{color:#d1c7b3}
-html[data-atlas-theme="dark"] .poster-status-card,html[data-atlas-theme="dark"] .guild-entitlements,html[data-atlas-theme="dark"] .server-plan-card,html[data-atlas-theme="dark"] .redeem-form{border-color:rgba(205,169,91,.2);background:rgba(11,21,35,1);color:#f1e9d8}
-html[data-atlas-theme="dark"] .poster-status-card h2,html[data-atlas-theme="dark"] .guild-entitlements h2,html[data-atlas-theme="dark"] .server-plan-card h3,html[data-atlas-theme="dark"] .server-plan-card>strong,html[data-atlas-theme="dark"] .redeem-form-title h2{color:#f4eddf}
-html[data-atlas-theme="dark"] .poster-status-card p,html[data-atlas-theme="dark"] .guild-entitlements p,html[data-atlas-theme="dark"] .server-plan-card>p,html[data-atlas-theme="dark"] .server-plan-card>strong span,html[data-atlas-theme="dark"] .redeem-form-title p{color:#c3b9a5}
+html[data-atlas-theme="dark"] .account-plan-card,html[data-atlas-theme="dark"] .guild-entitlements,html[data-atlas-theme="dark"] .server-plan-card,html[data-atlas-theme="dark"] .redeem-form{border-color:rgba(205,169,91,.2);background:rgba(11,21,35,1);color:#f1e9d8}
+html[data-atlas-theme="dark"] .account-plan-card h2,html[data-atlas-theme="dark"] .guild-entitlements h2,html[data-atlas-theme="dark"] .server-plan-card h3,html[data-atlas-theme="dark"] .server-plan-card>strong,html[data-atlas-theme="dark"] .redeem-form-title h2{color:#f4eddf}
+html[data-atlas-theme="dark"] .account-plan-card p,html[data-atlas-theme="dark"] .guild-entitlements p,html[data-atlas-theme="dark"] .server-plan-card>p,html[data-atlas-theme="dark"] .server-plan-card>strong span,html[data-atlas-theme="dark"] .redeem-form-title p{color:#c3b9a5}
 html[data-atlas-theme="dark"] .server-plan-card.featured{border-color:rgba(205,169,91,.35);background:linear-gradient(150deg,rgba(17,31,52,1),rgba(11,21,35,1))}
 html[data-atlas-theme="dark"] .server-plan-card>button{border-color:#8b6c2e;background:rgba(16,29,48,1);color:#f5e9c8}
 html[data-atlas-theme="dark"] .plan-free-label{color:#d7c184}
@@ -293,9 +293,9 @@ html[data-atlas-theme="dark"] .dashboard-empty{border-color:rgba(255,255,255,.12
 html[data-atlas-theme="dark"] .dashboard-empty b,html[data-atlas-theme="dark"] .dashboard-state h1{color:#f4eddf}
 html[data-atlas-theme="dark"] .dashboard-empty p,html[data-atlas-theme="dark"] .dashboard-state p{color:#c1b69f}
 html[data-atlas-theme="dark"] .dashboard-empty a,html[data-atlas-theme="dark"] .dashboard-back,html[data-atlas-theme="dark"] .dashboard-state>a{color:#e2bd70}
-html[data-atlas-theme="dark"] .guild-dev-card,html[data-atlas-theme="dark"] .poster-status-card,html[data-atlas-theme="dark"] .guild-entitlements,html[data-atlas-theme="dark"] .server-plan-card,html[data-atlas-theme="dark"] .redeem-form{border-color:rgba(255,255,255,.12);background:rgba(11,21,35,1);color:#f1e9d8}
-html[data-atlas-theme="dark"] .guild-dev-card>p,html[data-atlas-theme="dark"] .poster-status-card p,html[data-atlas-theme="dark"] .guild-entitlements p,html[data-atlas-theme="dark"] .server-plan-card>p,html[data-atlas-theme="dark"] .server-plan-card>strong span,html[data-atlas-theme="dark"] .redeem-form-title p{color:#c3b9a5}
-html[data-atlas-theme="dark"] .server-plan-card h3,html[data-atlas-theme="dark"] .server-plan-card>strong,html[data-atlas-theme="dark"] .poster-status-card h2,html[data-atlas-theme="dark"] .guild-entitlements h2{color:#f4eddf}
+html[data-atlas-theme="dark"] .guild-dev-card,html[data-atlas-theme="dark"] .account-plan-card,html[data-atlas-theme="dark"] .guild-entitlements,html[data-atlas-theme="dark"] .server-plan-card,html[data-atlas-theme="dark"] .redeem-form{border-color:rgba(255,255,255,.12);background:rgba(11,21,35,1);color:#f1e9d8}
+html[data-atlas-theme="dark"] .guild-dev-card>p,html[data-atlas-theme="dark"] .account-plan-card p,html[data-atlas-theme="dark"] .guild-entitlements p,html[data-atlas-theme="dark"] .server-plan-card>p,html[data-atlas-theme="dark"] .server-plan-card>strong span,html[data-atlas-theme="dark"] .redeem-form-title p{color:#c3b9a5}
+html[data-atlas-theme="dark"] .server-plan-card h3,html[data-atlas-theme="dark"] .server-plan-card>strong,html[data-atlas-theme="dark"] .account-plan-card h2,html[data-atlas-theme="dark"] .guild-entitlements h2{color:#f4eddf}
 html[data-atlas-theme="dark"] .redeem-form>label{color:#e2d8c5}
 html[data-atlas-theme="dark"] .redeem-form input,html[data-atlas-theme="dark"] .redeem-form select{border-color:rgba(255,255,255,.12);background:rgba(7,13,22,1);color:#f4eddf}
 html[data-atlas-theme="dark"] .redeem-form>small,html[data-atlas-theme="dark"] .server-plans-footnote,html[data-atlas-theme="dark"] .dashboard-footer{color:#a99f8b}

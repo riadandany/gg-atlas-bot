@@ -20,15 +20,9 @@ type AuthState = {
   error: string;
 };
 
-type EntitlementPlan={plan_key:string;name:string;page_entitlements:string[];feature_entitlements:string[]};type PosterSubscription={active:boolean;plan:EntitlementPlan|null;active_post_count:number;posts?:Array<{id?:string;title?:string;url?:string;created_at?:string}>};
+type EntitlementPlan={plan_key:string;name:string;page_entitlements:string[];feature_entitlements:string[]};
 type RedemptionResult = { type?: "credits" | "product" | "subscription"; plan_key?: string | null; starts_at?: string | null; ends_at?: string | null; credits_balance?: number | null; product_id?: string | null };
 type AccountSubscription = EntitlementPlan & { status: string; starts_at: string | null; ends_at: string | null };
-
-function clearRedeemQuery() {
-  const url = new URL(window.location.href);
-  url.searchParams.delete("redeem");
-  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-}
 
 // Shared across pages so navigating never flashes the "checking session" screen again.
 let sessionCache: { client: SupabaseClient; session: DiscordSession | null } | null = null;
@@ -76,7 +70,7 @@ export function useAtlasSession(): AuthState {
   return { client, session, loading, error };
 }
 
-function DashboardFrame({ session, client, active, onOpenRedeem, panel = false, children }: { session: DiscordSession; client: SupabaseClient | null; active: "servers" | "redeem"; onOpenRedeem: () => void; panel?: boolean; children: ReactNode }) {
+function DashboardFrame({ session, client, panel = false, children }: { session: DiscordSession; client: SupabaseClient | null; panel?: boolean; children: ReactNode }) {
   const [accountOpen, setAccountOpen] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
@@ -164,13 +158,11 @@ export function Dashboard() {
   const [reconnectRequired, setReconnectRequired] = useState(false);
   const [filter, setFilter] = useState("all");
   const [reloadKey, setReloadKey] = useState(0);
-  const [poster,setPoster]=useState<PosterSubscription|null>(null);const [posterError,setPosterError]=useState("");const [accountPlan,setAccountPlan]=useState<AccountSubscription|null>(null);const [planError,setPlanError]=useState("");const [banReason,setBanReason]=useState<string|null>(null);const [dashboardRedeemOpen,setDashboardRedeemOpen]=useState(false);
+  const [accountPlan,setAccountPlan]=useState<AccountSubscription|null>(null);const [planError,setPlanError]=useState("");const [banReason,setBanReason]=useState<string|null>(null);
   const [guildsOwner, setGuildsOwner] = useState("");
   const [usingCachedList, setUsingCachedList] = useState(false);
   const [lastGuildSyncAt, setLastGuildSyncAt] = useState<number | null>(null);
   const latestGuildRequest = useRef(0);
-
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("redeem") === "1") setDashboardRedeemOpen(true); }, []);
 
   useEffect(() => {
     let lastAutomaticRefresh = Date.now();
@@ -206,11 +198,8 @@ export function Dashboard() {
     setLoading(!fresh);
     setError("");
     setReconnectRequired(false);
-    setPosterError("");
-    setPoster(null);
     void atlasAccountRequest("/api/atlas/dashboard/profile",auth.session).catch((cause:any)=>{if(alive&&(cause?.code==="account_banned"||/حظر|إيقاف هذا الحساب/.test(String(cause?.message||""))))setBanReason(String(cause?.message||"تم إيقاف هذا الحساب عن استخدام ATLAS."))});
-    void atlasDashboardRequest<PosterSubscription>("/api/atlas/dashboard/poster",auth.session).then(x=>{if(alive)setPoster(x)}).catch(e=>{if(alive)setPosterError(e instanceof Error?e.message:"تعذر تحميل حالة Poster")});
-    void atlasAccountRequest<AccountSubscription>("/api/atlas/dashboard/subscription",auth.session).then(x=>{if(alive)setAccountPlan(x)}).catch(e=>{if(alive)setPlanError(e instanceof Error?e.message:"تعذر تحميل خطة الحساب")});
+    void atlasAccountRequest<AccountSubscription>("/api/atlas/dashboard/subscription",auth.session).then(x=>{if(alive)setAccountPlan(x.plan_key?.toLowerCase()==="poster"?null:x)}).catch(e=>{if(alive)setPlanError(e instanceof Error?e.message:"تعذر تحميل خطة الحساب")});
     if (!fresh) void atlasDashboardRequest<GuildSummary[]>("/api/atlas/dashboard/guilds", auth.session)
       .then((result) => {
         if (!alive || requestId !== latestGuildRequest.current) return;
@@ -235,8 +224,8 @@ export function Dashboard() {
   const sorted = visible;
 
   if (banReason !== null) return <main className="dashboard-state" dir="rtl"><span className="dashboard-state-icon"><Shield size={25}/></span><h1>حسابك محظور</h1><p>{banReason}</p><button className="dashboard-button" onClick={()=>void auth.client?.auth.signOut().then(()=>location.assign("/"))}><LogOut size={17}/> تسجيل الخروج</button></main>;
-  return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setDashboardRedeemOpen(true)}>
-    <DashboardWelcome name={discordDisplayName(auth.session.user)} guilds={accountGuilds} plan={accountPlan?.name} loading={loading} onRefresh={() => { setError(""); setReloadKey((value) => value + 1); }}/>
+  return <DashboardFrame session={auth.session} client={auth.client}>
+    <DashboardWelcome name={discordDisplayName(auth.session.user)} guilds={accountGuilds}/>
     {reconnect && <ReconnectNotice error={error} onReconnect={login}/>}
     {error && !reconnect && <div className="dashboard-alert" role="alert"><CircleAlert size={19}/><div><b>{accountGuilds.length ? "تعذر تحديث قائمة Discord" : "تعذر تحميل سيرفرات Discord"}</b><p>{error}{accountGuilds.length && lastGuildSyncAt ? ` — بقيت آخر قائمة ناجحة ظاهرة (آخر تحديث ${new Date(lastGuildSyncAt).toLocaleString("ar")}).` : ""}</p><button onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> إعادة المحاولة</button></div></div>}
     {usingCachedList && !error && lastGuildSyncAt && <div className="dashboard-alert dashboard-cache-note" role="status"><Shield size={18}/><div><b>قائمة محفوظة لهذا الحساب</b><p>نعرض آخر قائمة ناجحة من {new Date(lastGuildSyncAt).toLocaleString("ar")}. يتم التحقق مجدداً من Discord قبل فتح لوحة أي سيرفر.</p></div></div>}
@@ -245,11 +234,9 @@ export function Dashboard() {
       <div className="guild-overview-item"><span><Crown size={17}/></span><div><b>{accountGuilds.filter((guild) => guild.can_manage).length}</b><small>لديك صلاحية إدارتها</small></div></div>
       <div className="guild-overview-item"><span><Users size={17}/></span><div><b>{accountGuilds.filter((guild) => !guild.can_manage).length}</b><small>عضو للعرض فقط</small></div></div>
     </section>
+    <section className="account-plan-card" aria-label="خطة الحساب"><div><small>خطة حسابك</small><h2>{accountPlan?.name || "Free"}</h2><p>{accountPlan?.status === "active" && accountPlan.ends_at ? `نشطة حتى ${new Date(accountPlan.ends_at).toLocaleDateString("ar")}` : "الخطة المجانية الافتراضية لحسابك."}</p>{planError&&<p role="status">تعذر التحقق من الخطة الآن: {planError}</p>}</div><button type="button" disabled={loading} onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> {loading ? "جارٍ التحديث…" : "تحديث"}</button></section>
     <div className="guild-list-heading"><div><h2>سيرفراتك</h2><p>لوحة السيرفر لا تُفتح إلا بعد تأكيد Discord وجود ATLAS، وبصلاحية المالك أو Administrator.</p></div><div className="guild-filters" role="group" aria-label="تصفية السيرفرات"><button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>الكل</button><button className={filter === "manage" ? "active" : ""} onClick={() => setFilter("manage")}>صلاحية إدارة</button><button className={filter === "member" ? "active" : ""} onClick={() => setFilter("member")}>عضو فقط</button></div></div>
     {loading && sorted.length === 0 ? <div className="dashboard-loading"><LoaderCircle className="spin" size={22}/> جارٍ جلب السيرفرات والتحقق من ATLAS…</div> : sorted.length ? <div className="guild-grid">{sorted.map((guild) => <GuildCard key={guild.id} guild={guild}/>)}</div> : error ? <div className="dashboard-empty" role="status"><Bot size={28}/><b>تعذّر تأكيد قائمة السيرفرات الآن</b><p>لم نتمكن من الوصول إلى Discord. لن نعتبر القائمة فارغة؛ أعد المحاولة بعد قليل.</p><button className="dashboard-button" onClick={() => { setError(""); setReloadKey((value) => value + 1); }}><RefreshCw size={15}/> إعادة المحاولة</button></div> : <div className="dashboard-empty"><Bot size={28}/><b>لم نعثر على سيرفرات ضمن هذا الاختيار</b><p>تأكد من أنك منضم إلى سيرفرات Discord أو جرّب مرشحاً آخر.</p><a href="https://discord.com/oauth2/authorize?client_id=1584606026991403131&permissions=8&integration_type=0&scope=bot" target="_blank" rel="noreferrer">إضافة ATLAS إلى سيرفر <ExternalLink size={14}/></a></div>}
-    <section className="poster-status-card"><div><small>اشتراك الحساب · يطبّق على جميع سيرفراتك</small><h2>{accountPlan?.name || "Free"}</h2><p>{accountPlan?.status === "active" && accountPlan.ends_at ? `نشط حتى ${new Date(accountPlan.ends_at).toLocaleDateString("ar")}` : "الخطة المجانية الافتراضية لحسابك."}</p>{planError&&<p role="status">تعذر التحقق من الخطة الآن: {planError}</p>}<Link href="/subscriptions">عرض الخطط</Link> · <button className="dashboard-inline-action" type="button" onClick={() => setDashboardRedeemOpen(true)}>استرداد كود</button></div></section>
-    <RedeemCodeDialog open={dashboardRedeemOpen} onClose={() => { setDashboardRedeemOpen(false); clearRedeemQuery(); }}/>
-    <section className="poster-status-card"><div><small>Poster · حساب Discord</small><h2>{poster?.active?"Active":"لا يوجد منشور نشط"}</h2><p>هذا الاستحقاق user-scoped (مرتبط بحساب Discord)، وليس بخطة سيرفر.</p>{poster?.plan&&<p>الخطة: {poster.plan.name} · المنشورات النشطة: {poster.active_post_count}</p>}</div>{posterError&&<p role="status">حالة Poster غير متاحة: {posterError}{/(ترحيل|هجرة|migration|schema)/i.test(posterError) && " — قد يلزم مراجعة ترحيل قاعدة البيانات إذا كان إعداد Poster غير موجود."}</p>}{poster?.posts?.map((post,i)=><p key={post.id||i}>{post.title||"منشور Poster"} {post.url&&<a href={post.url} target="_blank" rel="noreferrer">فتح المنشور</a>}</p>)}</section>
   </DashboardFrame>;
 }
 
@@ -261,10 +248,7 @@ export function GuildDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState("");
-  const [guildRedeemOpen,setGuildRedeemOpen]=useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("redeem") === "1") setGuildRedeemOpen(true); }, []);
 
   useEffect(() => {
     let lastAutomaticRefresh = Date.now();
@@ -298,13 +282,12 @@ export function GuildDashboard() {
   const loaded = guild?.id === guildId;
   // A background re-check must not unmount the page: that would drop picked images and unsaved text.
   const keepPage = loaded && /rate_limited|network_error|unavailable/.test(errorCode);
-  if (loading && !loaded) return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setGuildRedeemOpen(true)}><div className="dashboard-loading page-loading"><LoaderCircle className="spin" size={24}/> جارٍ التحقق من صلاحية الوصول…</div></DashboardFrame>;
+  if (loading && !loaded) return <DashboardFrame session={auth.session} client={auth.client}><div className="dashboard-loading page-loading"><LoaderCircle className="spin" size={24}/> جارٍ التحقق من صلاحية الوصول…</div></DashboardFrame>;
 
-  return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setGuildRedeemOpen(true)} panel>
+  return <DashboardFrame session={auth.session} client={auth.client} panel>
     {error && !keepPage && <Link className="dashboard-back" href="/dashboard"><ArrowRight size={16}/> الرجوع إلى سيرفراتي</Link>}
     {error && !keepPage ? <section className="guild-access-denied"><span><Shield size={25}/></span><small>{errorCode.includes("rate_limited") || errorCode === "network_error" ? "تعذّر التحقق مؤقتًا" : "وصول محدود"}</small><h1>{errorCode.includes("rate_limited") || errorCode === "network_error" ? "تعذّر التحقق من السيرفر الآن" : "لا يمكن فتح لوحة هذا السيرفر"}</h1><p>{error}</p>{errorCode === "discord_reauth_required" || error.includes("إعادة ربط") ? <button className="dashboard-button" onClick={login}><RefreshCw size={16}/> إعادة ربط Discord</button> : <button className="dashboard-button" onClick={retry}><RefreshCw size={16}/> إعادة المحاولة</button>}<a className="dashboard-button secondary" href="/dashboard">العودة إلى القائمة</a></section> : guild && <>
       <ControlPanel key={`${auth.session.user.id}:${guild.id}`} guildId={guild.id} name={guild.name} avatar={guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128` : ""} members={guild.approximate_member_count} session={auth.session}/>
-      <RedeemCodeDialog open={guildRedeemOpen} onClose={() => { setGuildRedeemOpen(false); clearRedeemQuery(); }}/>
     </>}
   </DashboardFrame>;
 }
@@ -317,6 +300,10 @@ export function RedeemCodeDialog({ open, onClose, onRedeemed }: { open: boolean;
   const [loginBusy, setLoginBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<RedemptionResult | null>(null);
+
+  useEffect(() => {
+    if (open) { setCode(""); setError(""); setResult(null); }
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -403,4 +390,4 @@ export function RedeemCodeDialog({ open, onClose, onRedeemed }: { open: boolean;
   </div>;
 }
 
-export function RedeemCode() { return <Redirect to="/subscriptions?redeem=1"/>; }
+export function RedeemCode() { return <Redirect to="/store"/>; }

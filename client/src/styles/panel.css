@@ -91,3 +91,6 @@
 @media (max-width:900px){
   .atlas-dashboard.is-panel .dashboard-topbar,.atlas-dashboard.is-panel .atlas-bottom-nav,.ax .ax-bottom{display:none!important}
 }
+
+.ax-back{min-height:40px;padding:0 10px;border:1px solid var(--ax-line);border-radius:10px;background:var(--ax-card-2);font-weight:600;text-decoration:none;transition:background .16s ease,border-color .16s ease}
+.ax-back:hover{border-color:var(--ax-gold);background:var(--ax-card)}

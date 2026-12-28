@@ -3,7 +3,7 @@ import { BOT_SETTINGS } from "./botSettings.js";
 export type PlanNeed = "free" | "pro" | "pro_max" | "poster";
 export type PlanRules = Record<string, PlanNeed>;
 // Database keys stay pro / pro_max so existing codes keep working; only the names changed.
-export const PLAN_LABELS: Record<PlanNeed, string> = { free: "مجاني", pro: "Premium", pro_max: "Ultra Max", poster: "Poster" };
+export const PLAN_LABELS: Record<PlanNeed, string> = { free: "مجاني", pro: "Premium", pro_max: "Ultra Max", poster: "Premium" };
 
 const OWN: [string, string, string[]][] = [
   ["commands", "الأوامر", ["disabled_commands"]],
@@ -30,12 +30,13 @@ export function pageOfKey(key: string) {
 export function parseRules(value: unknown): PlanRules {
   try {
     const raw = typeof value === "string" ? JSON.parse(value || "{}") : value;
-    return Object.fromEntries(Object.entries(raw || {}).filter(([, v]) => typeof v === "string" && Object.hasOwn(PLAN_LABELS, v))) as PlanRules;
+    return Object.fromEntries(Object.entries(raw || {}).filter(([, v]) => typeof v === "string" && Object.hasOwn(PLAN_LABELS, v)).map(([key, value]) => [key, value === "poster" ? "pro" : value])) as PlanRules;
   } catch { return {}; }
 }
 
-export function planAllows(need: PlanNeed | undefined, plan: string, poster: boolean) {
-  // Each tier opens everything below it: Poster < Premium < Ultra Max.
-  const rank: Record<string, number> = { free: 0, poster: 1, pro: 2, pro_max: 3 };
-  return Math.max(rank[plan] ?? 0, poster ? 1 : 0) >= rank[need || "free"];
+export function planAllows(need: PlanNeed | undefined, plan: string, _legacyPosterEntitlement = false) {
+  // Poster is no longer a supported website subscription tier.
+  const planRank: Record<string, number> = { free: 0, poster: 0, pro: 1, pro_max: 2 };
+  const needRank: Record<string, number> = { free: 0, poster: 1, pro: 1, pro_max: 2 };
+  return (planRank[plan] ?? 0) >= needRank[need || "free"];
 }
