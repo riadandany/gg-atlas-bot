@@ -78,6 +78,7 @@ EXTENSIONS = (
     "cogs.security",
     "cogs.community",
     "cogs.economy",
+    "cogs.credits_store",
     "cogs.tickets",
     "cogs.verification",
     "cogs.applications",

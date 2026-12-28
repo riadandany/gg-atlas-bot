@@ -98,8 +98,8 @@ export default function Subscriptions() {
     window.history.replaceState(window.history.state, "", next);
   }, []);
 
-  return <main className="atlas-public-page" dir="rtl">
-    <header className="public-topbar"><Link href="/" className="public-brand"><img src="/media/atlas/atlas-orbit-hd.webp" alt=""/> ATLAS <span>BOT</span></Link><nav aria-label="التنقل الرئيسي"><Link href="/features">المزايا</Link><Link href="/subscriptions" aria-current="page">الاشتراكات</Link><Link href="/">الرئيسية</Link></nav></header>
+  return <main className="atlas-public-page atlas-account-public" dir="rtl">
+    <header className="public-topbar"><Link href="/" className="public-brand"><img src="/media/atlas/atlas-orbit-hd.webp" alt=""/> ATLAS <span>BOT</span></Link><nav aria-label="التنقل الرئيسي"><Link href="/features">المزايا</Link><Link href="/subscriptions" aria-current="page">الاشتراكات</Link></nav></header>
     <section className="public-hero public-subscription-hero">
       <div className="public-hero-copy">
         <p className="public-eyebrow">خطط ATLAS المنشورة</p>

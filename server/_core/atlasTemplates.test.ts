@@ -55,3 +55,41 @@ it("stores multiple comments from the same member instead of replacing earlier c
     expect(inserts.map(([, init]) => JSON.parse(String(init?.body)).body)).toEqual(["التعليق الأول", "التعليق الثاني"]);
   } finally { await stop(server); }
 });
+
+it("limits template edits and deletes to the authenticated owner", async () => {
+  const id = "123e4567-e89b-12d3-a456-426614174000";
+  let ownershipChecks = 0;
+  const db = vi.fn(async (path: string) => {
+    if (!path.includes(`id=eq.${id}`) || !path.includes("submitted_by=eq.owner-1")) return [];
+    ownershipChecks += 1;
+    return ownershipChecks === 1 ? [] : [{ id }];
+  });
+  const { server, url } = start(db, { user: async () => ({ userId: "owner-1" }) });
+  try {
+    const patch = (user: string) => realFetch(`${url}/api/atlas/dashboard/templates/${id}`, { method: "PATCH", headers: { "content-type": "application/json", "x-test-user": user }, body: JSON.stringify({ title: "Mine", description: "Details", tags: ["community"], is_visible: true }) });
+    const denied = await patch("other"); expect(denied.status).toBe(404);
+    const updated = await patch("owner-1"); expect(updated.status).toBe(200);
+    expect(db.mock.calls.some(([path, init]) => path.includes(`id=eq.${id}&submitted_by=eq.owner-1`) && init?.method === "PATCH")).toBe(true);
+  } finally { await stop(server); }
+});
+
+it("does not delete a template when the authenticated user is not its owner", async () => {
+  const id = "123e4567-e89b-12d3-a456-426614174000";
+  const db = vi.fn(async () => []);
+  const { server, url } = start(db, { user: async () => ({ userId: "not-owner" }) });
+  try {
+    const response = await realFetch(`${url}/api/atlas/dashboard/templates/${id}`, { method: "DELETE" });
+    expect(response.status).toBe(404);
+    expect(db.mock.calls.some(([path, init]) => init?.method === "DELETE" && path.includes(`id=eq.${id}`))).toBe(false);
+  } finally { await stop(server); }
+});
+
+it("requires a signed-in user and validates managed template metadata", async () => {
+  const db = vi.fn(async () => []);
+  const anonymous = start(db); const signed = start(db, { user: async () => ({ userId: "owner-1" }) });
+  try {
+    const body = { title: "A", description: "", tags: [], link: "not-discord" };
+    const unauth = await realFetch(`${anonymous.url}/api/atlas/dashboard/templates/manage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); expect(unauth.status).toBe(401);
+    const invalid = await realFetch(`${signed.url}/api/atlas/dashboard/templates/manage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, title: "" }) }); expect(invalid.status).toBe(400);
+  } finally { await Promise.all([stop(anonymous.server), stop(signed.server)]); }
+});

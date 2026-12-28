@@ -12,6 +12,8 @@ from pathlib import Path
 import discord
 from discord.ext import commands
 
+from tts_rules import audio_suffix, complete_audio_future
+
 log = logging.getLogger("ameer.voice_greeter")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -119,15 +121,8 @@ class VoiceGreeter(commands.Cog):
 
                 loop = asyncio.get_running_loop()
                 done: asyncio.Future = loop.create_future()
-                def _finish(error: Exception | None) -> None:
-                    if done.done():
-                        return
-                    if error is not None:
-                        done.set_exception(error)
-                    else:
-                        done.set_result(None)
                 def _after(error: Exception | None) -> None:
-                    loop.call_soon_threadsafe(_finish, error)
+                    loop.call_soon_threadsafe(complete_audio_future, done, error)
 
                 source = discord.FFmpegPCMAudio(
                     str(GREETING_FILE), executable=ffmpeg,
@@ -139,7 +134,7 @@ class VoiceGreeter(commands.Cog):
                 if text and speaker:
                     try:
                         parts = await speaker.synthesize(guild.id, str(text).replace("{user}", member.display_name)[:200])
-                        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as handle:
+                        with tempfile.NamedTemporaryFile(suffix=audio_suffix(parts[0]), delete=False) as handle:
                             handle.write(parts[0])
                         temp = handle.name
                         source = discord.FFmpegPCMAudio(temp, executable=ffmpeg, options="-vn")

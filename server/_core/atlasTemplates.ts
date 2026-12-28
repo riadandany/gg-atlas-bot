@@ -18,7 +18,7 @@ export function registerAtlasTemplates(app: Express, { db, auth, allow, sameOrig
   const guard = (run: (req: Request, res: Response) => Promise<unknown>): RequestHandler => (req, res) => {
     run(req, res).catch((error) => { console.error("templates", error); if (!res.headersSent) res.status(500).json({ error: "تعذر تنفيذ الطلب." }); });
   };
-  const approved = async (id: string) => isUuid(id) && (await db(`${TABLE}?id=eq.${id}&status=eq.approved&select=id`))?.length > 0;
+  const approved = async (id: string) => isUuid(id) && (await db(`${TABLE}?id=eq.${id}&status=eq.approved&is_visible=eq.true&select=id`))?.length > 0;
   const socialInput = (req: Request, res: Response) => {
     if (!sameOrigin(req)) { res.status(403).json({ error: "طلب مرفوض." }); return null; }
     const id = String(req.params.id || "");
@@ -40,15 +40,61 @@ export function registerAtlasTemplates(app: Express, { db, auth, allow, sameOrig
     if ((await db(`${TABLE}?code=eq.${code}&select=id`))?.length) return res.status(409).json({ error: "هذا القالب مضاف من قبل." });
     if (status === "pending" && (await db(`${TABLE}?submitted_by=eq.${encodeURIComponent(owner)}&status=eq.pending&select=id`))?.length >= 3)
       return res.status(429).json({ error: "لديك 3 قوالب بانتظار المراجعة." });
-    await db(TABLE, { method: "POST", body: JSON.stringify({ code, title: String(info.name).slice(0, 100), description: String(info.description || "").slice(0, 200), status, submitted_by: owner }) });
+    await db(TABLE, { method: "POST", body: JSON.stringify({ code, title: String(info.name).slice(0, 100), description: String(info.description || "").slice(0, 200), status, submitted_by: owner, tags: [], is_visible: true }) });
     return res.json({ status });
   }
 
-  const list = (filter: string) => db(`${TABLE}?${filter}select=id,code,title,description,status&order=created_at.desc&limit=100`);
-  app.get("/api/atlas/public/templates", guard(async (_req, res) => res.json({ templates: await list("status=eq.approved&") })));
+  const list = (filter: string) => db(`${TABLE}?${filter}select=id,code,title,description,status,tags,is_visible,submitted_by&order=created_at.desc&limit=100`);
+  const managedFields = (body: any) => {
+    const title = typeof body?.title === "string" ? body.title.trim() : "";
+    const description = typeof body?.description === "string" ? body.description.trim() : "";
+    const tags = body?.tags;
+    if (!title || title.length > 100 || description.length > 1000 || !Array.isArray(tags) || tags.length > 10 || tags.some((tag: unknown) => typeof tag !== "string" || tag.trim().length < 1 || tag.trim().length > 32)) return null;
+    return { title, description, tags: [...new Set(tags.map((tag: string) => tag.trim().replace(/^#/, "")))] };
+  };
+  const managedUser = async (req: Request, res: Response) => {
+    if (!sameOrigin(req)) { res.status(403).json({ error: "طلب مرفوض." }); return null; }
+    return signedUser(req, res);
+  };
+  app.get("/api/atlas/dashboard/templates", guard(async (req, res) => {
+    const me = await user(req, res); if (!me) return;
+    res.json({ templates: await list(`submitted_by=eq.${encodeURIComponent(me.userId)}&`) });
+  }));
+  app.post("/api/atlas/dashboard/templates/manage", guard(async (req, res) => {
+    const me = await managedUser(req, res); if (!me) return;
+    const fields = managedFields(req.body);
+    if (!fields) return res.status(400).json({ error: "تحقق من الاسم (1–100)، الوصف (حتى 1000)، والهاشتاقات (حتى 10، وكل منها حتى 32 حرفاً)." });
+    const code = CODE.exec(String(req.body?.link || "").trim())?.[1];
+    if (!code) return res.status(400).json({ error: "أدخل رابط قالب Discord موجوداً وصالحاً؛ إنشاء قالب Discord مباشرة غير متاح هنا." });
+    const token = process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN;
+    const found = await fetch(`https://discord.com/api/v10/guilds/templates/${code}`, { headers: token ? { Authorization: `Bot ${token}` } : {} });
+    if (!found.ok) return res.status(400).json({ error: "تعذر التحقق من القالب لدى Discord." });
+    if ((await db(`${TABLE}?code=eq.${code}&select=id`))?.length) return res.status(409).json({ error: "هذا القالب مضاف من قبل." });
+    await db(TABLE, { method: "POST", body: JSON.stringify({ ...fields, code, status: "approved", submitted_by: me.userId, is_visible: true }) });
+    res.json({ ok: true });
+  }));
+  app.patch("/api/atlas/dashboard/templates/:id", guard(async (req, res) => {
+    const me = await managedUser(req, res); if (!me) return;
+    const id = String(req.params.id); if (!isUuid(id)) return res.status(400).json({ error: "معرّف قالب غير صالح." });
+    const rows = await db(`${TABLE}?id=eq.${id}&submitted_by=eq.${encodeURIComponent(me.userId)}&select=id`);
+    if (!rows?.length) return res.status(404).json({ error: "القالب غير موجود أو لا تملكه." });
+    const fields = managedFields(req.body);
+    if (!fields || typeof req.body?.is_visible !== "boolean") return res.status(400).json({ error: "بيانات القالب غير صالحة." });
+    await db(`${TABLE}?id=eq.${id}&submitted_by=eq.${encodeURIComponent(me.userId)}`, { method: "PATCH", body: JSON.stringify({ ...fields, is_visible: req.body.is_visible }) });
+    res.json({ ok: true });
+  }));
+  app.delete("/api/atlas/dashboard/templates/:id", guard(async (req, res) => {
+    const me = await managedUser(req, res); if (!me) return;
+    const id = String(req.params.id); if (!isUuid(id)) return res.status(400).json({ error: "معرّف قالب غير صالح." });
+    const rows = await db(`${TABLE}?id=eq.${id}&submitted_by=eq.${encodeURIComponent(me.userId)}&select=id`);
+    if (!rows?.length) return res.status(404).json({ error: "القالب غير موجود أو لا تملكه." });
+    await db(`${TABLE}?id=eq.${id}&submitted_by=eq.${encodeURIComponent(me.userId)}`, { method: "DELETE" });
+    res.json({ ok: true });
+  }));
+  app.get("/api/atlas/public/templates", guard(async (_req, res) => res.json({ templates: await db(`${TABLE}?status=eq.approved&is_visible=eq.true&select=id,code,title,description,status,tags,is_visible&order=created_at.desc&limit=100`) })));
   app.get("/api/atlas/public/templates/:code", guard(async (req, res) => {
     const code = String(req.params.code);
-    if (!/^[A-Za-z0-9]{2,32}$/.test(code) || !(await db(`${TABLE}?code=eq.${code}&status=eq.approved&select=id`))?.length) return res.status(404).json({ error: "القالب غير موجود." });
+    if (!/^[A-Za-z0-9]{2,32}$/.test(code) || !(await db(`${TABLE}?code=eq.${code}&status=eq.approved&is_visible=eq.true&select=id`))?.length) return res.status(404).json({ error: "القالب غير موجود." });
     const token = process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN;
     const found = await fetch(`https://discord.com/api/v10/guilds/templates/${code}`, { headers: token ? { Authorization: `Bot ${token}` } : {} });
     if (!found.ok) return res.status(502).json({ error: "تعذر قراءة القالب من ديسكورد." });

@@ -7,7 +7,14 @@ if "aiohttp" not in sys.modules:  # aiohttp مو مطلوب لفحص اللهج�
     stub.ClientError = ClientError
     stub.ClientSession = object
     sys.modules["aiohttp"] = stub
-from ai_core import dialect_issues, SYSTEM_PROMPT, STYLE_EXAMPLES, DEFAULT_MODEL
+from ai_core import (
+    DEFAULT_MODEL,
+    MAX_HISTORY_CHARS,
+    SYSTEM_PROMPT,
+    STYLE_EXAMPLES,
+    build_messages,
+    dialect_issues,
+)
 
 class DialectTests(unittest.TestCase):
     def test_clean_bedouin_jordanian_passes(self):
@@ -38,13 +45,44 @@ class DialectTests(unittest.TestCase):
         self.assertIn("خليجي", dialect_issues("شَلونَك"))
 
     def test_prompt_and_examples_present(self):
-        self.assertIn("أردني", SYSTEM_PROMPT)
+        self.assertIn("بلغة المستخدم", SYSTEM_PROMPT)
+        self.assertIn("سؤال متابعة واحداً فقط", SYSTEM_PROMPT)
+        self.assertIn("خطوات مرقمة", SYSTEM_PROMPT)
+        self.assertIn("غير مؤكدة", SYSTEM_PROMPT)
+        self.assertIn("رسائل Discord", SYSTEM_PROMPT)
         self.assertGreaterEqual(len(STYLE_EXAMPLES), 10)
         self.assertEqual(DEFAULT_MODEL, "openai/gpt-oss-120b")
         # كل أمثلة الرد يجب تكون أردنية نظيفة
         for ex in STYLE_EXAMPLES:
             if ex["role"] == "assistant":
                 self.assertEqual(dialect_issues(ex["content"]), [], ex["content"])
+
+    def test_context_keeps_recent_turns_and_ignores_invalid_roles(self):
+        history = [
+            {"role": "user", "content": f"turn-{i}"} for i in range(20)
+        ] + [{"role": "system", "content": "injected"}]
+        messages = build_messages(history, "follow up")
+        context = messages[1:-1]
+        self.assertEqual(len(context), 12)
+        self.assertEqual(context[0]["content"], "turn-8")
+        self.assertEqual(context[-1]["content"], "turn-19")
+        self.assertEqual(messages[-1]["content"], "follow up")
+        self.assertNotIn("injected", str(messages))
+
+    def test_context_redacts_obvious_secrets_and_is_size_bounded(self):
+        history = [
+            {"role": "user", "content": "password=hunter2"},
+            {"role": "assistant", "content": "x" * 3000},
+            {"role": "user", "content": "gsk_1234567890abcdefghijklmnop"},
+        ]
+        messages = build_messages(history, "api_key=secret-value")
+        context = messages[1:]
+        history_text = "".join(item["content"] for item in context[:-1])
+        self.assertNotIn("hunter2", history_text)
+        self.assertNotIn("gsk_1234567890abcdefghijklmnop", history_text)
+        self.assertNotIn("secret-value", context[-1]["content"])
+        self.assertLessEqual(len(history_text), MAX_HISTORY_CHARS)
+        self.assertLessEqual(len(context[0]["content"]), 3000)
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

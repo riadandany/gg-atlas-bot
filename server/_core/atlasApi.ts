@@ -3,6 +3,7 @@ import { registerThemes } from "./atlasThemes.js";
 import { registerBotAdmin, registerBotSync } from "./atlasBotSync.js";
 import { registerAtlasMedia } from "./atlasMedia.js";
 import { registerAtlasTemplates } from "./atlasTemplates.js";
+import { registerAtlasStore } from "./atlasStore.js";
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response, NextFunction } from "express";
 import { parse as parseCookie } from "cookie";
@@ -17,6 +18,7 @@ const permissions = [
   "admins:read",
   "admins:write",
   "audit:read",
+  "store:write",
 ] as const;
 type Permission = (typeof permissions)[number];
 type Admin = {
@@ -350,7 +352,7 @@ async function dashboardUserAuth(req: Request, res: Response, recordLogin = fals
       const metadata = user.user_metadata || {};
       const username = String(data.user_name || data.username || metadata.user_name || metadata.username || metadata.name || "Discord user").slice(0, 100);
       const displayName = String(data.full_name || data.global_name || metadata.full_name || metadata.name || username).slice(0, 100);
-      const avatarUrl = String(data.avatar_url || metadata.avatar_url || metadata.picture || "").slice(0, 1000);
+      const avatarUrl = String(data.avatar_url || metadata.avatar_url || metadata.picture || "").slice(0, 500);
       await db("atlas_discord_users?on_conflict=user_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify({ user_id: user.id, discord_id: discordId, username, display_name: displayName, avatar_url: avatarUrl, last_login_at: new Date().toISOString() }) });
     }
     return { userId: user.id, discordId };
@@ -566,6 +568,7 @@ export function registerAtlasApi(app: Express) {
   registerBotAdmin(app, { db, auth, allow, sameOrigin });
   registerThemes(app, { db, auth, allow, sameOrigin });
   registerBotSync(app, { db, guildAuth: dashboardGuildAuth, botInGuild: requireAtlasBotInGuild, sameOrigin });
+  registerAtlasStore(app, { db, auth, allow, sameOrigin, dashboardUserAuth: (req, res) => dashboardUserAuth(req, res, true) });
   app.post("/api/atlas/webhooks/discord-post", async (req, res) => {
     const secret = process.env.ATLAS_DISCORD_WEBHOOK_SECRET || "";
     const stamp = req.get("x-atlas-timestamp") || "";

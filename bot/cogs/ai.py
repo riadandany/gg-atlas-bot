@@ -15,7 +15,7 @@ from .common import BRAND, make_embed
 
 log = logging.getLogger("ameer.ai")
 
-from ai_core import API_URL, DEFAULT_MODEL, STYLE_EXAMPLES, SYSTEM_PROMPT, AIError, reply
+from ai_core import DEFAULT_MODEL, AIError, reply, sanitize_text
 
 
 class AICog(commands.Cog):
@@ -30,7 +30,7 @@ class AICog(commands.Cog):
         self.bot = bot
         self.model = os.getenv("GROQ_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
         self._histories: dict[tuple[int, int, int], deque[dict[str, str]]] = defaultdict(
-            lambda: deque(maxlen=16)
+            lambda: deque(maxlen=12)
         )
         self._last_request: dict[tuple[int, int], float] = {}
         self._last_activity: dict[tuple[int, int, int], float] = {}
@@ -166,6 +166,12 @@ class AICog(commands.Cog):
             return
         content = (message.content or "").strip()
         if not content:
+            if message.attachments:
+                await message.reply(
+                    "أرسل سؤالك كنص؛ لا أستطيع قراءة المرفقات في هذه القناة حالياً.",
+                    mention_author=False,
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
             return
         if len(content) > 6000:
             await message.reply(
@@ -205,7 +211,8 @@ class AICog(commands.Cog):
         lock = self._user_locks.setdefault(user_key, asyncio.Lock())
         async with lock:
             history = self._histories[user_key]
-            user_content = f"{message.author.display_name}: {content}"
+            # This history is already scoped to one user and channel; don't retain a mutable display name.
+            user_content = sanitize_text(content, limit=6000)
             try:
                 async with self._semaphore:
                     async with message.channel.typing():

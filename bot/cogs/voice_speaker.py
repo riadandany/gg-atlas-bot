@@ -19,7 +19,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from ai_core import AIError, DEFAULT_MODEL, reply
-from tts_rules import chunks
+from tts_rules import audio_suffix, chunks, complete_audio_future
 from .common import DANGER, SUCCESS, WARNING, make_embed, send_error
 
 log = logging.getLogger("ameer.voice_speaker")
@@ -151,7 +151,11 @@ class VoiceSpeaker(commands.GroupCog, group_name="voice", group_description="ا�
         if voice is None or not voice.is_connected():
             raise SpeakError("انقطع اتصال البوت بالروم. جرّب مرة ثانية.")
 
-        fd, path = tempfile.mkstemp(suffix=".wav")
+        try:
+            suffix = audio_suffix(audio)
+        except ValueError as exc:
+            raise SpeakError("صيغة الصوت المولّد غير مدعومة؛ أعد المحاولة أو تحقق من خدمة الصوت.") from exc
+        fd, path = tempfile.mkstemp(suffix=suffix)
         try:
             with os.fdopen(fd, "wb") as handle:
                 handle.write(audio)
@@ -159,9 +163,7 @@ class VoiceSpeaker(commands.GroupCog, group_name="voice", group_description="ا�
             done: asyncio.Future = loop.create_future()
 
             def _after(error: Exception | None) -> None:
-                if error:
-                    log.warning("Speech playback error: %s", error)
-                loop.call_soon_threadsafe(lambda: done.done() or done.set_result(None))
+                loop.call_soon_threadsafe(complete_audio_future, done, error)
 
             try:
                 voice.play(discord.FFmpegPCMAudio(
@@ -172,9 +174,13 @@ class VoiceSpeaker(commands.GroupCog, group_name="voice", group_description="ا�
                 raise SpeakError("ميزة الصوت غير مثبتة على السيرفر (FFmpeg أو PyNaCl).") from exc
             try:
                 await asyncio.wait_for(done, timeout=PLAY_TIMEOUT)
-            except asyncio.TimeoutError:
+            except asyncio.TimeoutError as exc:
                 if voice.is_playing():
                     voice.stop()
+                raise SpeakError("انتهت مهلة تشغيل الصوت؛ تحقق من FFmpeg واتصال الروم الصوتي.") from exc
+            except Exception as exc:
+                log.warning("Speech playback failed", exc_info=True)
+                raise SpeakError(f"فشل تشغيل الصوت عبر FFmpeg ({type(exc).__name__}). تحقق من تثبيت FFmpeg ثم أعد المحاولة.") from exc
         finally:
             try:
                 os.unlink(path)

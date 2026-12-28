@@ -15,6 +15,7 @@ const Gallery = lazy(() => import("@/pages/Gallery"));
 const Team = lazy(() => import("@/pages/Team"));
 const TeamProfile = lazy(() => import("@/pages/Team").then((module) => ({ default: module.TeamProfile })));
 const AtlasAdmin = lazy(() => import("@/pages/AtlasAdmin"));
+const Store = lazy(() => import("@/pages/Store"));
 const AnnouncementBar = lazy(() => import("@/components/AnnouncementBar"));
 const Dashboard = lazy(() => import("@/pages/Dashboard").then((module) => ({ default: module.Dashboard })));
 const GuildDashboard = lazy(() => import("@/pages/Dashboard").then((module) => ({ default: module.GuildDashboard })));
@@ -30,6 +31,7 @@ export default function App() {
       <Route path="/">{() => isAuthReturn() ? <AuthCallback/> : <Home/>}</Route>
       <Route path="/features" component={Features} />
       <Route path="/subscriptions" component={Subscriptions} />
+      <Route path="/store" component={Store} />
       <Route path="/templates" component={Templates} />
       <Route path="/status" component={Status} />
       <Route path="/gallery" component={Gallery} />
