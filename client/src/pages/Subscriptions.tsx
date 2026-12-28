@@ -4,6 +4,7 @@ import { ArrowUpLeft, BadgeCheck, Bot, CircleAlert, Gift, LoaderCircle, RefreshC
 import { RedeemCodeDialog, useAtlasSession } from "@/pages/Dashboard";
 import { applySavedAtlasTheme, atlasAccountRequest } from "@/lib/atlasAuth";
 import "@/styles/publicPages.css";
+import "@/styles/atlasPalette.css";
 
 type Plan = {
   plan_key: string;
@@ -99,7 +100,7 @@ export default function Subscriptions() {
   }, []);
 
   return <main className="atlas-public-page atlas-account-public" dir="rtl">
-    <header className="public-topbar"><Link href="/" className="public-brand"><img src="/media/atlas/atlas-orbit-hd.webp" alt=""/> ATLAS <span>BOT</span></Link><nav aria-label="التنقل الرئيسي"><Link href="/features">المزايا</Link><Link href="/subscriptions" aria-current="page">الاشتراكات</Link></nav></header>
+    <header className="public-topbar"><Link href="/" className="public-brand"><img src="/media/atlas/atlas-orbit-hd.webp" alt=""/> ATLAS <span>BOT</span></Link></header>
     <section className="public-hero public-subscription-hero">
       <div className="public-hero-copy">
         <p className="public-eyebrow">خطط ATLAS المنشورة</p>

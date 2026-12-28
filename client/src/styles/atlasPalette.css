@@ -1,0 +1,79 @@
+/* ATLAS navy-and-gold identity. Imported after page styles; homepage remains intentionally untouched. */
+:root{--atlas-navy:#06111f;--atlas-navy-soft:#0b1b2c;--atlas-gold:#dfbd70;--atlas-ivory:#f4f0e6}
+html[data-atlas-theme] .atlas-account-public{--pub-bg:#06111f;--pub-card:#0b1b2c;--pub-ink:#f4f0e6;--pub-muted:#bac5d1;--pub-gold:#dfbd70;--pub-line:rgba(223,189,112,.2);background:radial-gradient(ellipse at 78% 4%,rgba(202,163,82,.13),transparent 34%),#06111f;color:#f4f0e6}
+html[data-atlas-theme] .atlas-account-public .public-topbar{background:rgba(6,17,31,.92);border-bottom-color:rgba(223,189,112,.2)}
+html[data-atlas-theme] .atlas-account-public .public-brand,html[data-atlas-theme] .atlas-account-public .public-hero h1,html[data-atlas-theme] .atlas-account-public .public-section-heading h2,html[data-atlas-theme] .atlas-account-public .public-cta h2,html[data-atlas-theme] .atlas-account-public .public-notice h2{color:#f4f0e6}
+html[data-atlas-theme] .atlas-account-public .public-hero{background:radial-gradient(ellipse at 82% 10%,rgba(223,189,112,.11),transparent 42%),linear-gradient(120deg,#0b1b2c,#091827);border-color:rgba(223,189,112,.18);box-shadow:0 18px 48px rgba(0,0,0,.23)}
+html[data-atlas-theme] .atlas-account-public .public-capability,html[data-atlas-theme] .atlas-account-public .public-plan-card{background:#0b1b2c;border-color:rgba(223,189,112,.18);color:#f4f0e6}
+html[data-atlas-theme] .atlas-account-public .public-notice{background:linear-gradient(115deg,rgba(130,98,38,.2),rgba(11,27,44,.78) 75%);border-color:rgba(223,189,112,.25)}
+html[data-atlas-theme] .atlas-account-public .public-button:not(.public-button--quiet){background:linear-gradient(130deg,#edcf83,#c79d4b);border-color:#d7b461;color:#091523}
+html[data-atlas-theme] .atlas-account-public .public-button--quiet{background:#10243a;border-color:rgba(223,189,112,.25);color:#f4f0e6}
+html[data-atlas-theme] .atlas-account-public .public-icon{background:rgba(223,189,112,.14);color:#edcf83}
+html[data-atlas-theme] .atlas-account-public .public-plan-current{background:linear-gradient(110deg,rgba(73,142,88,.12),rgba(11,27,44,.45))}
+
+html[data-atlas-theme] .atlas-store{--st-ink:#f4f0e6;--st-muted:#bac5d1;--st-gold:#dfbd70;--st-line:rgba(223,189,112,.2);--st-paper:#0b1b2c;background:radial-gradient(ellipse at 8% 0%,rgba(202,163,82,.13),transparent 36%),#06111f;color:#f4f0e6}
+html[data-atlas-theme] .atlas-store :is(.store-topbar,.store-welcome,.store-product,.store-panel){border-color:rgba(223,189,112,.19);background:#0b1b2c;color:#f4f0e6;box-shadow:0 10px 34px rgba(0,0,0,.25)}
+html[data-atlas-theme] .atlas-store .store-hero{border-color:rgba(223,189,112,.2);background:radial-gradient(ellipse at 80% 10%,rgba(223,189,112,.13),transparent 45%),linear-gradient(120deg,#0b1b2c,#091827);box-shadow:0 18px 50px rgba(0,0,0,.22)}
+html[data-atlas-theme] .atlas-store :is(.store-hero h1,.store-section-title h2,.store-product-copy h3,.store-user b,.store-admin-block h3){color:#f4f0e6}
+html[data-atlas-theme] .atlas-store :is(.store-hero p,.store-product-copy p,.store-user small,.store-balance small,.store-inventory small,.store-muted,.store-footer){color:#bac5d1}
+html[data-atlas-theme] .atlas-store :is(.store-brand small,.store-hero>div>small,.store-section-title>div>small,.store-product-copy>small,.store-section-title h2 svg){color:#dfbd70}
+html[data-atlas-theme] .atlas-store :is(.store-mark,.store-user>span,.store-balance>svg){border-color:rgba(223,189,112,.28);background:#192a3b;color:#dfbd70}
+html[data-atlas-theme] .atlas-store .store-credit{border-color:rgba(223,189,112,.28);background:#192a3b;color:#edcf83}
+html[data-atlas-theme] .atlas-store .store-categories button{border-color:rgba(223,189,112,.22);background:#0b1b2c;color:#d4d9df}
+html[data-atlas-theme] .atlas-store .store-categories button.active{border-color:#dfbd70;background:#dfbd70;color:#091523}
+html[data-atlas-theme] .atlas-store .store-preview{border-color:rgba(223,189,112,.18);background:radial-gradient(ellipse at center,rgba(223,189,112,.12),#102238 74%)}
+html[data-atlas-theme] .atlas-store .store-buy,html[data-atlas-theme] .atlas-store .store-panel button,html[data-atlas-theme] .atlas-store .store-login button{border-color:#dfbd70;background:#dfbd70;color:#091523}
+html[data-atlas-theme] .atlas-store :is(.store-bio textarea,.store-redeem input){border-color:rgba(223,189,112,.25);background:#06111f;color:#f4f0e6}
+html[data-atlas-theme] .atlas-store .store-redeem label{color:#e2d8c5}
+html[data-atlas-theme] .atlas-store .store-inventory article,html[data-atlas-theme] .atlas-store .store-equipped{border-color:rgba(223,189,112,.16)}
+html[data-atlas-theme] .atlas-store .store-redeem-invite>button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-top:12px;border:0;border-radius:10px;background:#dfbd70;color:#091523;font:700 12px var(--font-text);cursor:pointer}
+
+html[data-atlas-theme] .admin-shell{background:radial-gradient(ellipse at 75% 5%,rgba(198,158,73,.14),transparent 42%),#06111f;color:#f4f0e6}
+html[data-atlas-theme] .admin-login,html[data-atlas-theme] .admin-card{border-color:rgba(223,189,112,.18);background:rgba(11,27,44,.96);color:#f4f0e6;box-shadow:0 16px 44px rgba(0,0,0,.22)}
+html[data-atlas-theme] .admin-content h1,html[data-atlas-theme] .admin-card h2,html[data-atlas-theme] .admin-add-form h3{color:#f4f0e6}
+html[data-atlas-theme] .admin-content>header small{border-color:rgba(223,189,112,.25);background:#10243a;color:#dfbd70}
+html[data-atlas-theme] .admin-card p,html[data-atlas-theme] .admin-subhead p{color:#c1cbd4}
+html[data-atlas-theme] .admin-login input,html[data-atlas-theme] .admin-form input,html[data-atlas-theme] .admin-form textarea,html[data-atlas-theme] .admin-add-fields input,html[data-atlas-theme] .admin-add-fields select,html[data-atlas-theme] .admin-code-form input,html[data-atlas-theme] .admin-code-form select{border-color:rgba(223,189,112,.22);background:#06111f;color:#f4f0e6}
+html[data-atlas-theme] .admin-login form>button,html[data-atlas-theme] .admin-form>button,html[data-atlas-theme] .admin-subhead>button,html[data-atlas-theme] .admin-add-actions button:not(.admin-cancel),html[data-atlas-theme] .admin-code-form button,html[data-atlas-theme] .admin-plan-save{background:#dfbd70;color:#091523}
+html[data-atlas-theme] .admin-login label,html[data-atlas-theme] .admin-form label,html[data-atlas-theme] .admin-add-fields>label,html[data-atlas-theme] .admin-code-form>label,html[data-atlas-theme] .admin-account-controls{color:#e2d8c5}
+html[data-atlas-theme] .admin-subhead,html[data-atlas-theme] .admin-account,html[data-atlas-theme] .admin-code-row,html[data-atlas-theme] .admin-feature{border-color:rgba(223,189,112,.15)}
+html[data-atlas-theme] .admin-sidebar{background:#04101d;border-color:rgba(223,189,112,.17)}
+html[data-atlas-theme] .admin-sidebar>button.active,html[data-atlas-theme] .admin-sidebar>button:hover{background:rgba(223,189,112,.13);color:#f1d58e}
+html[data-atlas-theme] .admin-add-form,html[data-atlas-theme] .store-admin-block{border-color:rgba(223,189,112,.2);background:#0a1a2b}
+html[data-atlas-theme] .atlas-discord-user{border-color:rgba(223,189,112,.15)}
+
+html[data-atlas-theme] .atlas-dashboard{background:radial-gradient(ellipse at 12% 0%,rgba(223,189,112,.12),transparent 35%),radial-gradient(ellipse at 90% 35%,rgba(31,87,139,.14),transparent 38%),#06111f;color:#f4f0e6}
+html[data-atlas-theme] .atlas-dashboard .dashboard-topbar{background:rgba(8,24,40,.94);border-color:rgba(223,189,112,.2);box-shadow:0 12px 38px rgba(0,0,0,.28)}
+html[data-atlas-theme] .atlas-dashboard .dashboard-brand,html[data-atlas-theme] .atlas-dashboard .dashboard-heading h1,html[data-atlas-theme] .atlas-dashboard .guild-list-heading h2{color:#f4f0e6}
+html[data-atlas-theme] .atlas-dashboard .dashboard-brand small,html[data-atlas-theme] .atlas-dashboard .dashboard-heading>div>small{color:#dfbd70}
+html[data-atlas-theme] .atlas-dashboard .dashboard-heading p,html[data-atlas-theme] .atlas-dashboard .guild-list-heading p{color:#bac5d1}
+html[data-atlas-theme] .atlas-dashboard .dashboard-account-trigger,html[data-atlas-theme] .atlas-dashboard .dashboard-notification-trigger{border-color:rgba(223,189,112,.27);background:#10243a;color:#edcf83}
+html[data-atlas-theme] .atlas-dashboard .dashboard-account-menu,html[data-atlas-theme] .atlas-dashboard .dashboard-notification-popover{border-color:rgba(223,189,112,.24);background:#0b1b2c;color:#f4f0e6}
+html[data-atlas-theme] .atlas-dashboard .dashboard-button,html[data-atlas-theme] .atlas-dashboard .dashboard-refresh{border-color:#dfbd70;background:#dfbd70;color:#091523}
+html[data-atlas-theme] .atlas-dashboard .guild-overview-item,html[data-atlas-theme] .atlas-dashboard .poster-status-card,html[data-atlas-theme] .atlas-dashboard .guild-entitlements{border-color:rgba(223,189,112,.18);background:#0b1b2c;color:#f4f0e6;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+html[data-atlas-theme] .atlas-dashboard .guild-overview-item>span{border-color:rgba(223,189,112,.2);background:#162b40;color:#dfbd70}
+html[data-atlas-theme] .atlas-dashboard .guild-filters{border-color:rgba(223,189,112,.18);background:#081827}
+html[data-atlas-theme] .atlas-dashboard .guild-filters button{color:#c1cbd4}
+html[data-atlas-theme] .atlas-dashboard .guild-filters button.active{background:#dfbd70;color:#091523}
+html[data-atlas-theme] .atlas-dashboard .guild-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+html[data-atlas-theme] .atlas-dashboard .guild-card{position:relative;min-width:0;min-height:218px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:84px 38px auto 48px;gap:0;padding:0;overflow:hidden;border:1px solid rgba(223,189,112,.2);border-radius:18px;background:linear-gradient(150deg,#0d2135,#091827);color:#f4f0e6;text-align:center;text-decoration:none;box-shadow:0 12px 30px rgba(0,0,0,.22);opacity:1}
+html[data-atlas-theme] .atlas-dashboard .guild-card-owner:hover{transform:translateY(-2px);border-color:rgba(223,189,112,.58);background:#0d2135}
+html[data-atlas-theme] .atlas-dashboard .guild-card-banner{position:absolute;inset:0 0 auto;height:112px;background-color:#102943;background-position:center;background-size:cover}
+html[data-atlas-theme] .atlas-dashboard .guild-card-banner:after{position:absolute;inset:0;content:"";background:linear-gradient(180deg,rgba(4,14,27,.05),rgba(4,14,27,.82))}
+html[data-atlas-theme] .atlas-dashboard .guild-tag{position:absolute;z-index:2;top:10px;inset-inline-end:9px;max-width:calc(100% - 18px);overflow:hidden;padding:5px 8px;border:1px solid rgba(255,255,255,.24);background:rgba(4,14,27,.72);color:#e5eaf0;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+html[data-atlas-theme] .atlas-dashboard .guild-tag-owner{border-color:rgba(223,189,112,.55);background:rgba(4,14,27,.78);color:#f1d58e}
+html[data-atlas-theme] .atlas-dashboard .guild-avatar{position:absolute;z-index:2;top:62px;inset-inline-start:50%;width:62px;height:62px;transform:translateX(50%);overflow:hidden;border:3px solid #0b1b2c;border-radius:50%;background:#142a40;color:#dfbd70;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+html[data-atlas-theme] .atlas-dashboard .guild-avatar img{width:100%;height:100%;object-fit:cover}
+html[data-atlas-theme] .atlas-dashboard .guild-card-copy{grid-column:1;grid-row:3;min-width:0;display:grid;justify-items:center;align-content:start;gap:4px;padding:8px 8px 5px;text-align:center}
+html[data-atlas-theme] .atlas-dashboard .guild-card-copy b{max-width:100%;color:#f4f0e6;font-size:13px}
+html[data-atlas-theme] .atlas-dashboard .guild-card-copy small{justify-content:center;max-width:100%;color:#bac5d1;font-size:10px}
+html[data-atlas-theme] .atlas-dashboard .guild-card-copy .guild-bot-presence{font-size:9px!important;line-height:1.35}
+html[data-atlas-theme] .atlas-dashboard .guild-card-footer{grid-column:1;grid-row:4;display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;margin:0 10px 9px;border:1px solid rgba(223,189,112,.5);border-radius:10px;background:#dfbd70;color:#091523;font-size:11px;font-weight:800}
+html[data-atlas-theme] .atlas-dashboard .guild-card-readonly .guild-card-footer{border-color:rgba(223,189,112,.18);background:#10243a;color:#c7cfda}
+html[data-atlas-theme] .atlas-dashboard .guild-card-missing .guild-card-footer{display:none}
+html[data-atlas-theme] .atlas-dashboard .guild-card-missing .guild-invite{grid-column:1;grid-row:4;min-height:38px;margin:0 8px 8px;padding:0 6px;border:0;border-radius:9px;background:#dfbd70;color:#091523;font-size:9px;line-height:1.3}
+html[data-atlas-theme] .atlas-dashboard .guild-arrow{display:none}
+html[data-atlas-theme] .atlas-dashboard .dashboard-footer{color:#aebaca}
+@media(max-width:620px){html[data-atlas-theme] .atlas-dashboard .guild-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}html[data-atlas-theme] .atlas-dashboard .guild-card{min-height:208px;grid-template-rows:78px 36px auto 46px}html[data-atlas-theme] .atlas-dashboard .guild-avatar{top:58px;width:58px;height:58px}html[data-atlas-theme] .atlas-dashboard .guild-tag{font-size:8px;padding:4px 6px}html[data-atlas-theme] .atlas-dashboard .guild-card-copy{padding-inline:5px}html[data-atlas-theme] .atlas-dashboard .guild-card-copy b{font-size:12px}html[data-atlas-theme] .atlas-dashboard .guild-card-copy small{font-size:9px}html[data-atlas-theme] .atlas-dashboard .guild-invite{font-size:8px}}
+@media(max-width:360px){html[data-atlas-theme] .atlas-dashboard .guild-grid{grid-template-columns:1fr}}
+body:has(.atlas-site-bottom-nav) :is(.atlas-public-page,.atlas-store,.tpl,.atlas-dashboard){padding-bottom:calc(116px + env(safe-area-inset-bottom))!important}

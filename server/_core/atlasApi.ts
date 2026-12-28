@@ -237,7 +237,7 @@ function canonical(value: any): string {
 }
 function validSnowflake(value: unknown): value is string { return typeof value === "string" && /^[0-9]{17,20}$/.test(value); }
 
-type DiscordGuild = { id: string; name: string; icon: string | null; owner: boolean; is_administrator: boolean; can_manage: boolean; approximate_member_count?: number };
+type DiscordGuild = { id: string; name: string; icon: string | null; banner?: string | null; owner: boolean; is_administrator: boolean; can_manage: boolean; approximate_member_count?: number };
 type AtlasBotPresence = "present" | "absent" | "unavailable" | "not_applicable";
 
 function hasGuildAdministratorPermission(value: unknown): boolean {
@@ -447,6 +447,7 @@ async function dashboardGuildAuth(req: Request, res: Response): Promise<{ guilds
       const isAdministrator = hasGuildAdministratorPermission(guild.permissions);
       return {
         id: guild.id, name: guild.name, icon: typeof guild.icon === "string" ? guild.icon : null,
+        ...(typeof guild.banner === "string" ? { banner: guild.banner } : {}),
         owner, is_administrator: isAdministrator, can_manage: owner || isAdministrator,
         ...(Number.isFinite(guild.approximate_member_count) ? { approximate_member_count: guild.approximate_member_count } : {}),
       };

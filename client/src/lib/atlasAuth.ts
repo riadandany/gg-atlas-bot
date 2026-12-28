@@ -6,6 +6,7 @@ export type GuildSummary = {
   id: string;
   name: string;
   icon: string | null;
+  banner?: string | null;
   owner: boolean;
   is_administrator: boolean;
   can_manage: boolean;

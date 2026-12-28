@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ArrowRight, BadgeCheck, Bell, Bot, Check, ChevronLeft, CircleAlert, Crown, ExternalLink, KeyRound, LayoutDashboard, LoaderCircle, LogOut, MessageCircle, RefreshCw, Shield, Users, X, PanelsTopLeft, ShoppingBag } from "lucide-react";
+import { ArrowRight, Bell, Bot, Check, ChevronLeft, CircleAlert, Crown, ExternalLink, KeyRound, LoaderCircle, LogOut, MessageCircle, RefreshCw, Shield, Users, X } from "lucide-react";
 import { Link, Redirect, useParams } from "wouter";
-import { applySavedAtlasTheme, atlasAccountMutation, atlasAccountRequest, atlasDashboardMutation, atlasDashboardRequest, atlasGuildInviteUrl, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
+import { applySavedAtlasTheme, AtlasApiError, atlasAccountMutation, atlasAccountRequest, atlasDashboardMutation, atlasDashboardRequest, atlasGuildInviteUrl, beginDiscordLogin, discordAvatarUrl, discordDisplayName, getAtlasAuthClient, type DiscordSession, type GuildSummary } from "@/lib/atlasAuth";
 import { clearDiscordToken, clearRelinkGuard, withDiscordToken } from "@/lib/discordToken";
 import { readAtlasGuildCache, writeAtlasGuildCache } from "@/lib/atlasGuildCache";
 import "@/styles/dashboard.css";
 import "@/styles/dashboard-atlas-glass.css";
+import "@/styles/atlasNavigation.css";
+import "@/styles/atlasPalette.css";
 import ControlPanel from "@/components/dash/ControlPanel";
 import { RequestPlanLink } from "@/components/PlanAccess";
 import DashboardWelcome from "@/components/DashboardWelcome";
@@ -19,7 +21,7 @@ type AuthState = {
 };
 
 type EntitlementPlan={plan_key:string;name:string;page_entitlements:string[];feature_entitlements:string[]};type PosterSubscription={active:boolean;plan:EntitlementPlan|null;active_post_count:number;posts?:Array<{id?:string;title?:string;url?:string;created_at?:string}>};
-type RedemptionResult = { plan_key: string; starts_at: string; ends_at: string };
+type RedemptionResult = { type?: "credits" | "product" | "subscription"; plan_key?: string | null; starts_at?: string | null; ends_at?: string | null; credits_balance?: number | null; product_id?: string | null };
 type AccountSubscription = EntitlementPlan & { status: string; starts_at: string | null; ends_at: string | null };
 
 function clearRedeemQuery() {
@@ -111,13 +113,6 @@ function DashboardFrame({ session, client, active, onOpenRedeem, panel = false, 
   return <main className={panel ? "atlas-dashboard is-panel" : "atlas-dashboard"} dir="rtl">
     <header className="dashboard-topbar">
       <Link href="/" className="dashboard-brand"><img src="/media/atlas/atlas-orbit-hd.webp" alt=""/><span>ATLAS</span><small>CONTROL</small></Link>
-      <nav className="dashboard-nav" aria-label="قائمة لوحة المستخدم">
-        <Link className={active === "servers" ? "active" : ""} href="/dashboard"><LayoutDashboard size={16}/> سيرفراتي</Link>
-        <Link href="/templates"><PanelsTopLeft size={16}/> قوالب المجتمع</Link>
-        <Link href="/subscriptions"><Crown size={16}/> الاشتراكات</Link>
-        <Link href="/store"><ShoppingBag size={16}/> المتجر</Link>
-        <button className={`dashboard-nav-redeem${active === "redeem" ? " active" : ""}`} type="button" onClick={onOpenRedeem}><BadgeCheck size={16}/> استرداد كود</button>
-      </nav>
       <div className="dashboard-notification-area" ref={noticeRef}><button className="dashboard-notification-trigger" aria-label={`الإشعارات${notices.filter(item=>!item.read_at).length?`, ${notices.filter(item=>!item.read_at).length} غير مقروء`:""}`} aria-expanded={noticeOpen} onClick={()=>{setNoticeOpen(!noticeOpen);setAccountOpen(false)}}><Bell size={18}/>{notices.some(item=>!item.read_at)&&<i/>}</button>{noticeOpen&&<section className="dashboard-notification-popover" aria-label="إشعارات ATLAS"><h2>إشعاراتك</h2>{notices.length?notices.map(item=><article key={item.id} className={item.read_at?"":"unread"} onClick={()=>{if(!item.read_at)void markNoticeRead(item.id)}}><b>{item.title}</b><small>{new Date(item.created_at).toLocaleString("ar")}</small><div dangerouslySetInnerHTML={{__html:item.body_html}}/></article>):<p>لا توجد إشعارات حالياً.</p>}</section>}</div>
       <div className="dashboard-account" ref={accountRef}>
         <button className="dashboard-account-trigger" aria-haspopup="menu" aria-expanded={accountOpen} onClick={() => {setAccountOpen(!accountOpen);setNoticeOpen(false)}}>
@@ -127,7 +122,6 @@ function DashboardFrame({ session, client, active, onOpenRedeem, panel = false, 
       </div>
     </header>
     <section className="dashboard-content">{children}</section>
-    {!panel && <nav className="atlas-bottom-nav" aria-label="التنقل السريع"><Link href="/dashboard"><LayoutDashboard size={19}/>الرئيسية</Link><Link href="/templates"><PanelsTopLeft size={19}/>القوالب</Link><Link href="/subscriptions"><Crown size={19}/>الاشتراكات</Link><Link href="/store"><ShoppingBag size={19}/>المتجر</Link><button type="button" onClick={onOpenRedeem}><BadgeCheck size={19}/>استرداد كود</button><Link href="/features"><Bot size={19}/>المزايا</Link></nav>}
     <footer className="dashboard-footer"><Shield size={14}/> يتم التحقق من عضوية السيرفر وملكيته من Discord عند كل طلب.</footer>
   </main>;
 }
@@ -142,17 +136,20 @@ function ReconnectNotice({ onReconnect, error }: { onReconnect: () => void; erro
 }
 
 function GuildCard({ guild }: { guild: GuildSummary }) {
-  const icon = guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128` : "";
+  const imageFormat = (hash: string) => hash.startsWith("a_") ? "gif" : "png";
+  const icon = guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.${imageFormat(guild.icon)}?size=128` : "";
+  const banner = guild.banner ? `https://cdn.discordapp.com/banners/${guild.id}/${guild.banner}.${imageFormat(guild.banner)}?size=900` : "";
   const roleLabel = guild.owner ? "مالك" : guild.is_administrator ? "إداري · Administrator" : "عضو";
   const presence = guild.atlas_bot_presence || "unavailable";
   const canOpen = guild.can_manage && presence === "present";
   const content = <>
+    <span className="guild-card-banner" aria-hidden="true" style={{ backgroundImage: banner ? `linear-gradient(180deg,rgba(4,14,27,.06),rgba(4,14,27,.68)),url("${banner}")` : undefined }}/>
+    <span className={guild.can_manage ? "guild-tag guild-tag-owner" : "guild-tag"}>{guild.owner ? <><Crown size={13}/> {roleLabel}</> : guild.is_administrator ? <><Shield size={13}/> {roleLabel}</> : roleLabel}</span>
     <span className="guild-avatar">{icon ? <img src={icon} alt="" loading="lazy"/> : <Bot size={25}/>}</span>
     <span className="guild-card-copy"><b>{guild.name}</b><small>{typeof guild.approximate_member_count === "number" ? <><Users size={13}/> {guild.approximate_member_count.toLocaleString("en-US")} عضو</> : "سيرفر Discord"}</small>{guild.can_manage && <small className={`guild-bot-presence guild-bot-presence-${presence}`}>{presence === "present" ? "ATLAS موجود · لوحة السيرفر متاحة" : presence === "absent" ? "ATLAS غير موجود في هذا السيرفر" : "تعذّر التحقق · لوحة السيرفر مقفلة"}</small>}</span>
-    <span className={guild.can_manage ? "guild-tag guild-tag-owner" : "guild-tag"}>{guild.owner ? <><Crown size={13}/> {roleLabel}</> : guild.is_administrator ? <><Shield size={13}/> {roleLabel}</> : roleLabel}</span>
-    {canOpen && <ChevronLeft className="guild-arrow" size={18}/>}
+    <span className="guild-card-footer">{canOpen ? <>إدارة <ChevronLeft size={16}/></> : guild.can_manage && presence === "absent" ? "أضف ATLAS للمتابعة" : guild.can_manage ? "التحقق غير متاح" : "عرض فقط"}</span>
   </>;
-  if (canOpen) return <Link className="guild-card guild-card-owner" href={`/dashboard/servers/${encodeURIComponent(guild.id)}`} aria-label={`لوحة ${guild.name} — قيد التطوير`}>{content}</Link>;
+  if (canOpen) return <Link className="guild-card guild-card-owner" href={`/dashboard/servers/${encodeURIComponent(guild.id)}`} aria-label={`فتح لوحة ${guild.name}`}>{content}</Link>;
   if (guild.can_manage && presence === "absent") return <article className="guild-card guild-card-missing" aria-label={`${guild.name}، البوت غير موجود واللوحة مقفلة`}>{content}<a className="guild-invite" href={atlasGuildInviteUrl(guild.id)} target="_blank" rel="noopener noreferrer"><Bot size={15}/> إضافة ATLAS إلى هذا السيرفر <ExternalLink size={14}/></a></article>;
   return guild.can_manage
     ? <article className="guild-card guild-card-readonly" aria-label={`${guild.name}، تعذر التحقق من البوت، اللوحة مقفلة`}>{content}</article>
@@ -234,7 +231,8 @@ export function Dashboard() {
   const reconnect = Boolean(error && (reconnectRequired || /إعادة ربط|انتهت صلاحية (?:تفويض|ربط) Discord/i.test(error)));
   const accountGuilds = guildsOwner === auth.session.user.id ? guilds : [];
   const visible = accountGuilds.filter((guild) => filter === "all" || (filter === "manage" ? guild.can_manage : !guild.can_manage));
-  const sorted = [...visible].sort((a, b) => Number(b.can_manage) - Number(a.can_manage) || a.name.localeCompare(b.name));
+  // Keep Discord's returned order, as in the reference, instead of inventing an alphabetical sort.
+  const sorted = visible;
 
   if (banReason !== null) return <main className="dashboard-state" dir="rtl"><span className="dashboard-state-icon"><Shield size={25}/></span><h1>حسابك محظور</h1><p>{banReason}</p><button className="dashboard-button" onClick={()=>void auth.client?.auth.signOut().then(()=>location.assign("/"))}><LogOut size={17}/> تسجيل الخروج</button></main>;
   return <DashboardFrame session={auth.session} client={auth.client} active="servers" onOpenRedeem={() => setDashboardRedeemOpen(true)}>
@@ -345,7 +343,13 @@ export function RedeemCodeDialog({ open, onClose, onRedeemed }: { open: boolean;
     if (!auth.session || !code.trim()) return;
     setBusy(true); setError("");
     try {
-      const redeemed = await atlasAccountMutation<RedemptionResult>("/api/atlas/dashboard/codes/redeem", { code: code.trim() }, auth.session);
+      let redeemed: RedemptionResult;
+      try {
+        redeemed = { ...await atlasAccountMutation<RedemptionResult>("/api/atlas/dashboard/codes/redeem", { code: code.trim() }, auth.session), type: "subscription" };
+      } catch (cause) {
+        if (!(cause instanceof AtlasApiError) || cause.code !== "invalid_code") throw cause;
+        redeemed = await atlasAccountMutation<RedemptionResult>("/api/atlas/store/redeem", { code: code.trim() }, auth.session);
+      }
       setResult(redeemed); setCode("");
       onRedeemed?.();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "تعذر استرداد الرمز."); }
@@ -363,29 +367,35 @@ export function RedeemCodeDialog({ open, onClose, onRedeemed }: { open: boolean;
   };
   if (!open) return null;
 
+  const rewardType = result?.type || "subscription";
   const planName = result?.plan_key === "pro_max" ? "Ultra Max" : result?.plan_key === "pro" ? "Premium" : result?.plan_key || "اشتراكك";
+  const successDescription = rewardType === "credits"
+    ? `تمت إضافة الكريدت إلى محفظتك${result?.credits_balance != null ? `؛ رصيدك الآن ${Number(result.credits_balance).toLocaleString("ar")} كريدت` : ""}.`
+    : rewardType === "product"
+      ? "أُضيف المنتج إلى مخزون حسابك. افتح المتجر لعرضه وتجهيزه."
+      : `تم تفعيل ${planName} على حسابك، وأصبحت مزاياه متاحة عبر جميع سيرفراتك.`;
   return <div className="atlas-redeem-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
     <section ref={dialogRef} tabIndex={-1} className={`atlas-redeem-dialog${result ? " is-success" : ""}`} role="dialog" aria-modal="true" aria-labelledby="atlas-redeem-title" aria-describedby="atlas-redeem-description" dir="rtl">
       <button className="atlas-redeem-close" type="button" aria-label="إغلاق نافذة الاسترداد" onClick={onClose} disabled={busy}><X size={19}/></button>
       {!result ? <>
         <span className="atlas-redeem-mark"><KeyRound size={23}/></span>
-        <p className="atlas-redeem-eyebrow">ترقية حساب ATLAS</p>
-        <h2 id="atlas-redeem-title">استرداد رمز الاشتراك</h2>
-        <p className="atlas-redeem-description" id="atlas-redeem-description">أدخل رمز الهدية لتفعيل الخطة على حسابك، وتطبيق مزاياها على جميع سيرفراتك.</p>
+        <p className="atlas-redeem-eyebrow">مكافآت ATLAS</p>
+        <h2 id="atlas-redeem-title">استرداد مكافأة</h2>
+        <p className="atlas-redeem-description" id="atlas-redeem-description">أدخل رمز المكافأة لاسترداد اشتراك أو كريدت أو منتج على حسابك.</p>
         {auth.loading ? <div className="atlas-redeem-auth-state" role="status"><LoaderCircle className="public-spinner" size={20}/> جارٍ التحقق من جلسة الدخول…</div> : !auth.session ? <div className="atlas-redeem-auth-state"><p>سجّل الدخول بحساب Discord المرتبط بالاشتراك قبل استرداد الرمز.</p><button className="atlas-redeem-primary" type="button" onClick={() => void startLogin()} disabled={loginBusy}>{loginBusy ? <><LoaderCircle className="public-spinner" size={17}/> جارٍ فتح Discord…</> : "تسجيل الدخول والمتابعة"}</button></div> : <form className="atlas-redeem-form" onSubmit={(event) => void redeem(event)}>
-          <label htmlFor="atlas-redeem-code">رمز الهدية</label>
+          <label htmlFor="atlas-redeem-code">رمز المكافأة</label>
           <input id="atlas-redeem-code" dir="ltr" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder="ATLAS-XXXXXXXX-…" required maxLength={48}/>
           {error && <p className="atlas-redeem-error" role="alert">{error}</p>}
-          <button className="atlas-redeem-primary" type="submit" disabled={busy || !code.trim()}>{busy ? <><LoaderCircle className="public-spinner" size={17}/> جارٍ التحقق من الرمز…</> : "استرداد الرمز"}</button>
+          <button className="atlas-redeem-primary" type="submit" disabled={busy || !code.trim()}>{busy ? <><LoaderCircle className="public-spinner" size={17}/> جارٍ التحقق من الرمز…</> : "استرداد المكافأة"}</button>
           <small>الرمز يخضع لتواريخ الصلاحية وعدد مرات الاستخدام المحدد.</small>
         </form>}
         {!auth.loading && !auth.session && error && <p className="atlas-redeem-error" role="alert">{error}</p>}
       </> : <div className="atlas-redeem-success">
         <span className="atlas-redeem-success-orbit" aria-hidden="true"><span><Check size={34} strokeWidth={2.6}/></span></span>
-        <p className="atlas-redeem-eyebrow">اكتمل التفعيل</p>
-        <h2 id="atlas-redeem-title">تم استرداد الرمز بنجاح</h2>
-        <p className="atlas-redeem-description" id="atlas-redeem-description">تم تفعيل <b>{planName}</b> على حسابك، وأصبحت مزاياه متاحة عبر جميع سيرفراتك.</p>
-        <p className="atlas-redeem-expiry">صالح حتى <b>{new Date(result.ends_at).toLocaleString("ar")}</b></p>
+        <p className="atlas-redeem-eyebrow">اكتمل الاسترداد</p>
+        <h2 id="atlas-redeem-title">{rewardType === "subscription" ? "تم تفعيل الاشتراك" : "تم استرداد المكافأة بنجاح"}</h2>
+        <p className="atlas-redeem-description" id="atlas-redeem-description">{successDescription}</p>
+        {result?.ends_at && <p className="atlas-redeem-expiry">صالح حتى <b>{new Date(result.ends_at).toLocaleString("ar")}</b></p>}
         <button className="atlas-redeem-primary atlas-redeem-done" type="button" onClick={onClose}>تم</button>
       </div>}
       {!result && <RequestPlanLink/>}

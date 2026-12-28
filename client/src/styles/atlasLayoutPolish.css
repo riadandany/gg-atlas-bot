@@ -1,0 +1,21 @@
+/* Shared layout refinements for ATLAS routes. */
+.atlas-site-bottom-nav{left:50%;right:auto;transform:translateX(-50%)}
+@media(max-width:620px){.atlas-site-bottom-nav{left:8px;right:8px;transform:none}}
+.tpl-manager-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
+.tpl-manager-heading>div{min-width:0}
+.tpl-manager-heading h2{margin:0}
+.tpl-manager-heading p{margin:6px 0 0;color:#c5ced8;line-height:1.65}
+.tpl-add-trigger{flex:none;min-height:42px;padding:0 16px!important;border:1px solid rgba(223,189,112,.65)!important;border-radius:12px!important;background:linear-gradient(130deg,#edcf83,#c79d4b)!important;color:#091523!important;box-shadow:0 8px 22px rgba(0,0,0,.18);font-weight:800!important}
+.tpl-manager-form{margin-top:14px;padding-top:14px;border-top:1px solid rgba(223,189,112,.16)}
+.admin-rewards{display:grid;gap:18px}
+.admin-reward-subscription{display:grid;gap:16px}
+.admin-reward-subscription .admin-code-form{grid-template-columns:repeat(3,minmax(0,1fr))}
+.admin-reward-subscription .admin-code-form .atlas-field{min-width:0}
+.admin-reward-subscription .admin-code-form>button{align-self:end}
+.atlas-store-admin--catalog .store-admin-block:nth-of-type(n+3),.atlas-store-admin--codes .store-admin-block:nth-of-type(-n+2){display:none}
+.atlas-store-admin--codes .store-admin-block{margin:0}
+html[data-atlas-theme] .admin-reward-subscription .admin-card{border-color:rgba(223,189,112,.18);background:#0b1b2c;color:#f4f0e6}
+html[data-atlas-theme] .admin-reward-subscription .admin-code-row{border-color:rgba(223,189,112,.15)}
+html[data-atlas-theme] .admin-reward-subscription .admin-code-form input,html[data-atlas-theme] .admin-reward-subscription .admin-code-form select{border-color:rgba(223,189,112,.22);background:#06111f;color:#f4f0e6}
+html[data-atlas-theme] .admin-reward-subscription .admin-code-form button,html[data-atlas-theme] .admin-reward-subscription .admin-code-actions button{background:#dfbd70;color:#091523}
+@media(max-width:620px){.tpl-manager-heading{align-items:flex-start;flex-direction:column}.tpl-add-trigger{width:100%}.admin-reward-subscription .admin-code-form{grid-template-columns:1fr}.admin-reward-subscription .admin-code-form>button{align-self:stretch}}

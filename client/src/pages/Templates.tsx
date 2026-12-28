@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { beginDiscordLogin, getAtlasAuthClient } from "@/lib/atlasAuth";
 import "@/styles/templates.css";
+import "@/styles/atlasPalette.css";
+import "@/styles/atlasLayoutPolish.css";
 import ReadyTemplates from "@/components/ReadyTemplates";
 
 type Template = { id: string; code: string; title: string; description: string; status: string; tags?: string[]; is_visible?: boolean; submitted_by?: string };
@@ -13,7 +15,7 @@ async function call(path: string, body?: unknown, token?: string, method?: strin
 export default function Templates() {
   const [items, setItems] = useState<Template[]>([]); const [social, setSocial] = useState<Record<string, Social>>({});
   const [admin, setAdmin] = useState(false); const [loggedIn, setLoggedIn] = useState(false); const [userId, setUserId] = useState(""); const [link, setLink] = useState(""); const [note, setNote] = useState(""); const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [form, setForm] = useState({ title: "", description: "", tags: "" }); const [editing, setEditing] = useState<string | null>(null);
+  const [form, setForm] = useState({ title: "", description: "", tags: "" }); const [editing, setEditing] = useState<string | null>(null); const [formOpen, setFormOpen] = useState(false);
   const load = useCallback(async () => {
     let currentUserId = "";
     try { const session = (await (await getAtlasAuthClient()).auth.getSession()).data.session; currentUserId = session?.user.id || ""; } catch { /* Public listing can work without an auth client. */ }
@@ -34,18 +36,18 @@ export default function Templates() {
   const run = async (work: () => Promise<void>) => { try { await work(); await load(); } catch (e) { setNote((e as Error).message); } };
   const authToken = async () => { const session = (await (await getAtlasAuthClient()).auth.getSession()).data.session; if (!session) { await beginDiscordLogin("/templates"); return null; } return session.access_token; };
   const authenticatedPost = async (path: string, body: unknown) => { const token = await authToken(); if (!token) return false; await call(path, body, token); return true; };
-  const submitManaged = () => run(async () => { const token = await authToken(); if (!token) return; const tags = form.tags.split(",").map(t => t.trim()).filter(Boolean); if (editing) await call(`dashboard/templates/${editing}`, { ...form, tags, is_visible: items.find(t => t.id === editing)?.is_visible !== false }, token, "PATCH"); else await call("dashboard/templates/manage", { ...form, tags, link }, token); setForm({ title: "", description: "", tags: "" }); setLink(""); setEditing(null); setNote(editing ? "تم تحديث القالب." : "أُضيف القالب إلى مكتبتك."); });
-  const edit = (t: Template) => { setEditing(t.id); setForm({ title: t.title, description: t.description, tags: (t.tags || []).join(", ") }); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const submitManaged = () => run(async () => { const token = await authToken(); if (!token) return; const tags = form.tags.split(",").map(t => t.trim()).filter(Boolean); if (editing) await call(`dashboard/templates/${editing}`, { ...form, tags, is_visible: items.find(t => t.id === editing)?.is_visible !== false }, token, "PATCH"); else await call("dashboard/templates/manage", { ...form, tags, link }, token); setForm({ title: "", description: "", tags: "" }); setLink(""); setEditing(null); setFormOpen(false); setNote(editing ? "تم تحديث القالب." : "أُضيف القالب إلى مكتبتك."); });
+  const edit = (t: Template) => { setEditing(t.id); setForm({ title: t.title, description: t.description, tags: (t.tags || []).join(", ") }); setFormOpen(true); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const copy = (code: string) => run(async () => { await navigator.clipboard.writeText(`@ATLAS template https://discord.new/${code}`); setNote("نُسخ الأمر. لا ينشئ الموقع سيرفراً؛ افتح Discord واستخدم الرابط بنفسك."); });
   const socialAction = (id: string, path: string, body: unknown) => run(async () => { if (await authenticatedPost(`public/templates/${id}/${path}`, body)) await refreshSocial(id); });
   const own = (t: Template) => loggedIn && Boolean(userId) && t.submitted_by === userId;
   return <main className="tpl" dir="rtl">
-    <nav className="tpl-nav"><Link href="/gallery">المعرض</Link><Link href="/status">حالة الخدمة</Link></nav>
     <header className="tpl-heading"><span>مجتمع ATLAS</span><h1>قوالب السيرفرات</h1><p>اكتشف القوالب وأدر قوالبك وشارك رأيك مع المجتمع.</p></header>
     <ReadyTemplates />
-    <section className="tpl-manager" aria-label="إدارة قوالبي"><h2>إدارة قوالبي</h2><p>أضف رابط قالب Discord موجوداً؛ لا ينشئ ATLAS قالب Discord أو سيرفراً نيابةً عنك.</p>
-      <div className="tpl-manager-form">{!editing && <label>رابط قالب Discord<input dir="ltr" value={link} onChange={e => setLink(e.target.value)} placeholder="https://discord.new/..." /></label>}
+    <section className="tpl-manager" aria-label="إدارة قوالبي"><header className="tpl-manager-heading"><div><h2>إدارة قوالبي</h2><p>أضف رابط قالب Discord موجوداً؛ لا ينشئ ATLAS قالب Discord أو سيرفراً نيابةً عنك.</p></div><button type="button" className="tpl-add-trigger" aria-expanded={formOpen} onClick={() => { if (formOpen && editing) { setEditing(null); setForm({ title: "", description: "", tags: "" }); setLink(""); } setFormOpen(!formOpen); }}>{formOpen ? "إغلاق" : "+ إضافة قالب"}</button></header>
+      {formOpen && <div className="tpl-manager-form">{!editing && <label>رابط قالب Discord<input dir="ltr" value={link} onChange={e => setLink(e.target.value)} placeholder="https://discord.new/..." /></label>}
       <label>الاسم<input maxLength={100} value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} /></label><label>الوصف<textarea maxLength={1000} rows={3} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></label><label>هاشتاقات (افصل بينها بفواصل)<input maxLength={330} value={form.tags} onChange={e => setForm(f => ({ ...f, tags: e.target.value }))} placeholder="ألعاب، مجتمع" /></label><div><button onClick={submitManaged} disabled={!form.title.trim() || (!editing && !link.trim())}>{editing ? "حفظ التعديلات" : "إضافة إلى قوالبي"}</button>{editing && <button className="tpl-secondary" onClick={() => { setEditing(null); setForm({ title: "", description: "", tags: "" }); }}>إلغاء</button>}</div></div>
+      }
     </section>
     <p className="tpl-note" role="status" aria-live="polite">{note}</p>
     <section aria-label="قوالب السيرفرات">

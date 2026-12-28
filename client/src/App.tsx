@@ -1,10 +1,13 @@
 import { lazy, Suspense } from "react";
-import { Route, Switch } from "wouter";
+import { Route, Switch, useLocation } from "wouter";
 import NotFound from "@/pages/NotFound";
 import { AtlasClickSoundService } from "@/components/AtlasClickSound";
 import AuthCallback, { isAuthReturn } from "@/components/AuthCallback";
 import MaintenanceGate from "@/components/MaintenanceGate";
 import "@/styles/publicPages.css";
+import AtlasBottomNav, { type AtlasNavKey } from "@/components/AtlasBottomNav";
+import "@/styles/atlasNavigation.css";
+import "@/styles/atlasLayoutPolish.css";
 
 const Home = lazy(() => import("@/pages/Home"));
 const Features = lazy(() => import("@/pages/Features"));
@@ -25,6 +28,17 @@ function PageLoading() {
   return <main aria-live="polite" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#f8f7f3", color: "#514c40", fontFamily: "Cairo, sans-serif" }}>جارٍ فتح صفحة ATLAS…</main>;
 }
 
+function SiteNavigation() {
+  const [location] = useLocation();
+  if (location === "/" || location.startsWith("/admin") || location === "/404") return null;
+  const active: AtlasNavKey = location.startsWith("/dashboard") ? "servers"
+    : location.startsWith("/templates") ? "templates"
+    : location.startsWith("/subscriptions") ? "subscriptions"
+    : location.startsWith("/store") ? "store"
+    : location.startsWith("/redeem") ? "redeem" : "features";
+  return <AtlasBottomNav active={active}/>;
+}
+
 export default function App() {
   return <><AtlasClickSoundService/><Suspense fallback={<PageLoading />}>
     <MaintenanceGate><Suspense fallback={null}><AnnouncementBar /></Suspense><Switch>
@@ -43,6 +57,6 @@ export default function App() {
       <Route path="/redeem" component={RedeemCode} />
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
-    </Switch></MaintenanceGate>
+    </Switch><SiteNavigation/></MaintenanceGate>
   </Suspense></>;
 }
