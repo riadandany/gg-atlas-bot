@@ -58,7 +58,6 @@ export default function Templates() {
   const [form, setForm] = useState<Draft>(emptyDraft);
   const [link, setLink] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
-  const [editingAdmin, setEditingAdmin] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileData, setProfileData] = useState<{ templates: Template[]; comments: { id: string; template_id: string; body: string; created_at: string }[]; followers: { follower_id: string; display_name?: string; avatar_url?: string | null }[]; following: { followed_id: string }[] }>({ templates: [], comments: [], followers: [], following: [] });
@@ -78,20 +77,24 @@ export default function Templates() {
     if (activeCategory !== "الكل" && !nextCategories.includes(activeCategory)) setActiveCategory("الكل");
     try {
       const result = await call("admin/templates");
-      setItems(Array.isArray(result?.templates) ? result.templates : []); setAdmin(true); setLoggedIn(Boolean(currentUserId));
+      setItems(Array.isArray(result?.templates) ? result.templates : []);
+      setAdmin(true);
+      setLoggedIn(Boolean(currentUserId));
+      return;
     } catch {
-      try {
+      setAdmin(false);
+    }
+    try {
         const mine = await call("dashboard/templates");
         const publicResult = await call("public/templates").catch(() => ({ templates: [] }));
         const merged = new Map<string, Template>();
         for (const item of Array.isArray(publicResult?.templates) ? publicResult.templates : []) if (item?.id) merged.set(item.id, item);
         for (const item of Array.isArray(mine?.templates) ? mine.templates : []) if (item?.id) merged.set(item.id, item);
-        setItems([...merged.values()]); setLoggedIn(true); setAdmin(false);
+        setItems([...merged.values()]); setLoggedIn(true);
       } catch {
-        try { const result = await call("public/templates"); setItems(Array.isArray(result?.templates) ? result.templates : []); setLoggedIn(false); setAdmin(false); }
+        try { const result = await call("public/templates"); setItems(Array.isArray(result?.templates) ? result.templates : []); setLoggedIn(false); }
         catch (error) { setNote((error as Error).message); }
       }
-    }
   }, [activeCategory]);
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   useEffect(() => {
@@ -116,38 +119,40 @@ export default function Templates() {
       .finally(() => { if (active) setDetailsLoading(false); });
     return () => { active = false; };
   }, [selected]);
+  const [sort, setSort] = useState("new");
   const visibleItems = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     return items.filter(template => {
-      if (template.status !== "approved" && !(admin || (loggedIn && template.submitted_by === userId))) return false;
-      if (template.status === "approved" && template.is_visible === false && !(admin || (loggedIn && template.submitted_by === userId))) return false;
+      if (template.status !== "approved" && !(loggedIn && template.submitted_by === userId)) return false;
+      if (template.status === "approved" && template.is_visible === false && !(loggedIn && template.submitted_by === userId)) return false;
       if (activeCategory !== "الكل" && (template.category || "عام") !== activeCategory) return false;
       const haystack = [template.title, template.description, template.category, ...(template.tags || [])].join(" ").toLocaleLowerCase();
       return !query || haystack.includes(query);
-    }).sort((a, b) => Date.parse(b.created_at || "") - Date.parse(a.created_at || ""));
-  }, [items, search, activeCategory, admin, loggedIn, userId]);
+    }).sort((a, b) => (sort === "likes" ? (social[b.id]?.likes ?? 0) - (social[a.id]?.likes ?? 0) : 0) || Date.parse(b.created_at || "") - Date.parse(a.created_at || ""));
+  }, [items, search, activeCategory, loggedIn, userId, sort, social]);
   const refreshSocial = async (id: string) => { const data = await call(`public/templates/${id}/social`); setSocial(current => ({ ...current, [id]: { ...data, comments: Array.isArray(data?.comments) ? data.comments : [] } })); };
   const run = async (work: () => Promise<void>) => { try { await work(); await load(); } catch (error) { setNote((error as Error).message); } };
   const authToken = async () => { const session = (await (await getAtlasAuthClient()).auth.getSession()).data.session; if (!session) { await beginDiscordLogin("/templates"); return null; } return session.access_token; };
   const authenticatedPost = async (path: string, body: unknown) => { const token = await authToken(); if (!token) return false; await call(path, body, token); return true; };
-  const resetForm = () => { setForm(emptyDraft); setLink(""); setEditing(null); setEditingAdmin(false); };
+  const resetForm = () => { setForm(emptyDraft); setLink(""); setEditing(null); };
   const submitManaged = () => run(async () => {
     const token = await authToken(); if (!token) return;
     const tags = form.tags.split(",").map(tag => tag.trim()).filter(Boolean);
     const payload = { ...form, banner_url: form.banner_url.trim(), preview_image_url: form.preview_image_url.trim(), tags };
-    if (editing) await call(`${editingAdmin ? "admin" : "dashboard"}/templates/${editing}`, { ...payload, is_visible: items.find(template => template.id === editing)?.is_visible !== false }, editingAdmin ? undefined : token, "PATCH");
+    if (editing) await call(`dashboard/templates/${editing}`, { ...payload, is_visible: items.find(template => template.id === editing)?.is_visible !== false }, token, "PATCH");
     else await call("dashboard/templates/manage", { ...payload, link }, token);
     resetForm(); setFormOpen(false); setNote(editing ? "تم تحديث القالب." : "أُضيف القالب إلى المكتبة.");
   });
-  const edit = (template: Template, adminEdit = false) => {
+  const edit = (template: Template) => {
     setSelected(null); setEditing(template.id);
-    setEditingAdmin(adminEdit);
     setForm({ title: template.title, description: template.description, tags: (template.tags || []).join(", "), category: template.category || "عام", banner_url: template.banner_url || "", preview_image_url: template.preview_image_url || "" });
     setFormOpen(true); window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const copy = async (code: string) => {
-    try { await navigator.clipboard.writeText(code); setNote("نُسخ الرمز. في Discord اكتب /apply-template، اختر الأمر من القائمة، ثم الصق الرمز في خانة code وأكّد التطبيق."); }
-    catch { setNote("تعذر النسخ تلقائياً؛ استخدم رمز القالب الظاهر في المعاينة مع /apply-template."); }
+    // منشن البوت بصيغة <@id> يبقى منشناً حقيقياً عند اللصق في Discord.
+    const command = `<@1584606026991403131> template https://discord.new/${code}`;
+    try { await navigator.clipboard.writeText(command); setNote("نُسخ الأمر كاملاً ✓ الصقه في أي روم بسيرفرك (لمالك السيرفر) ثم اضغط تأكيد التطبيق."); }
+    catch { setNote(`تعذر النسخ التلقائي، انسخ الأمر يدوياً: ${command}`); }
   };
   const socialAction = (id: string, path: string, body: unknown) => run(async () => { if (await authenticatedPost(`public/templates/${id}/${path}`, body)) await refreshSocial(id); });
   const own = (template: Template) => loggedIn && Boolean(userId) && template.submitted_by === userId;
@@ -185,6 +190,9 @@ export default function Templates() {
       </div>
       <div className="tpl-form-actions"><button type="button" onClick={submitManaged} disabled={!form.title.trim() || (!editing && !link.trim())}>{editing ? "حفظ التعديلات" : "إضافة إلى المكتبة"}</button><button type="button" className="tpl-secondary" onClick={() => { resetForm(); setFormOpen(false); }}>إلغاء</button></div>
     </section></div>}
+    <nav className="tpl-categories" aria-label="ترتيب القوالب">
+      {[["new", "الأحدث"], ["likes", "الأكثر إعجاباً"]].map(([key, label]) => <button type="button" key={key} className={sort === key ? "is-active" : ""} aria-pressed={sort === key} onClick={() => setSort(key)}>{label}</button>)}
+    </nav>
     <nav className="tpl-categories" aria-label="تصنيفات القوالب">
       {["الكل", ...categories].map(category => <button type="button" key={category} className={activeCategory === category ? "is-active" : ""} aria-pressed={activeCategory === category} onClick={() => setActiveCategory(category)}>{category}</button>)}
     </nav>
@@ -205,8 +213,6 @@ export default function Templates() {
             {template.status === "approved" && template.is_visible !== false && <button type="button" className={`tpl-like-button ${stats?.liked ? "is-liked" : ""}`} aria-pressed={!!stats?.liked} onClick={() => socialAction(template.id, "like", {})}>♥ {stats?.liked ? "أعجبك" : "إعجاب"}</button>}
             {template.status === "approved" && template.is_visible !== false && <button type="button" className="tpl-secondary" onClick={() => setSelected(template)}>تعليق</button>}
             {template.submitted_by && template.submitted_by !== "admin" && !own(template) && <button type="button" className="tpl-secondary" onClick={() => toggleFollow(template.submitted_by!)}>{followInfo[template.submitted_by]?.following ? "إلغاء المتابعة" : "متابعة"} · {followInfo[template.submitted_by]?.count ?? 0}</button>}
-            {admin && template.status === "pending" && <button type="button" onClick={() => run(() => call(`admin/templates/${template.id}/approve`, {}))}>قبول</button>}
-            {admin && <><button type="button" className="tpl-secondary" onClick={() => edit(template, true)}>تعديل إداري</button><button type="button" className="tpl-delete" onClick={() => run(async () => { if (!window.confirm("حذف قالب هذا العضو نهائياً؟")) return; await call(`admin/templates/${template.id}/delete`, {}); })}>حذف إداري</button></>}
           </div>
         </article>;
       })}
@@ -242,7 +248,7 @@ export default function Templates() {
             {!!selectedSocial?.comments.length && <section className="tpl-spec-section"><h3>تعليقات المجتمع</h3><ul className="tpl-comments">{selectedSocial.comments.map(comment => <li key={comment.id}><p>{comment.body}</p><time dateTime={comment.created_at}>{dateLabel(comment.created_at)}</time>{admin && <button type="button" className="tpl-delete" onClick={() => run(async () => { if (window.confirm("حذف هذا التعليق؟")) { await call(`admin/templates/${selected.id}/comments/${comment.id}`, undefined, undefined, "DELETE"); await refreshSocial(selected.id); } })}>حذف التعليق</button>}</li>)}</ul></section>}
             <form className="tpl-comment-form" onSubmit={event => { event.preventDefault(); const body = drafts[selected.id] || ""; if (body.trim()) run(async () => { if (await authenticatedPost(`public/templates/${selected.id}/comments`, { body })) { setDrafts(current => ({ ...current, [selected.id]: "" })); await refreshSocial(selected.id); } }); }}><label htmlFor={`comment-${selected.id}`}>أضف تعليقاً (حتى 500 حرف)</label><textarea id={`comment-${selected.id}`} maxLength={500} rows={2} value={drafts[selected.id] || ""} onChange={event => setDrafts(current => ({ ...current, [selected.id]: event.target.value }))} /><button type="submit" className="tpl-secondary" disabled={!(drafts[selected.id] || "").trim()}>إرسال التعليق</button></form>
             {!detailsLoading && !details && <p className="tpl-preview-notice" role="alert">تعذر تحميل تفاصيل القالب؛ أعد فتح المعاينة لاحقاً قبل النسخ.</p>}
-            {details && <div className="tpl-modal-actions"><button type="button" onClick={() => void copy(selected.code)}>نسخ رمز أمر التطبيق</button><a className="tpl-external" href={`https://discord.new/${encodeURIComponent(selected.code)}`} target="_blank" rel="noreferrer">فتح المعاينة في Discord ↗</a></div>}
+            {details && <div className="tpl-modal-actions"><button type="button" onClick={() => void copy(selected.code)}>نسخ الأمر الكامل</button><a className="tpl-external" href={`https://discord.new/${encodeURIComponent(selected.code)}`} target="_blank" rel="noreferrer">فتح المعاينة في Discord ↗</a></div>}
           </>}
         </div>
       </section>

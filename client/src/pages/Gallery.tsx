@@ -35,7 +35,7 @@ export default function Gallery() {
     return text.includes(query.trim().toLowerCase()) && (!topic || new RegExp(topic).test(text));
   }), [items, query, topic]);
 
-  const command = open ? `@ATLAS template https://discord.new/${open.code}` : "";
+  const command = open ? `<@1584606026991403131> template https://discord.new/${open.code}` : "";
   const groups = useMemo(() => {
     const all = [...(detail?.channels ?? [])].sort((a, b) => a.position - b.position);
     const loose = { id: "", name: "", children: all.filter((c) => c.type !== 4 && !c.parent) };

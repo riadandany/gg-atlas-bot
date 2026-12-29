@@ -1159,6 +1159,7 @@ export function registerAtlasApi(app: Express) {
       return res.status(400).json({ error: "اسم المستخدم مطلوب وكلمة المرور يجب أن تكون من 12 حرفاً على الأقل." });
     }
     if (!["admin", "editor", "analyst"].includes(role)) return res.status(400).json({ error: "الدور المحدد غير صالح." });
+    if (!["owner", "admin"].includes(admin.role) && Array.isArray(requested) && requested.some((item: Permission) => !(admin.permissions || []).includes(item))) return res.status(403).json({ error: "لا يمكنك منح صلاحية لا تملكها." });
     if (role === "admin" && admin.role !== "owner") return res.status(403).json({ error: "يمكن للمالك فقط منح دور المسؤول كامل الصلاحيات." });
     if (!Array.isArray(requested) || requested.some((item: unknown) => !permissions.includes(item as Permission))) {
       return res.status(400).json({ error: "قائمة الصلاحيات غير صالحة." });
@@ -1180,6 +1181,8 @@ export function registerAtlasApi(app: Express) {
   app.patch("/api/atlas/admin/admins/:id", auth, allow("admins:write"), async (req, res) => {
     const admin = (req as Request & { admin?: Admin }).admin!;
     if (req.params.id === admin.id && req.body?.is_active === false) return res.status(400).json({ error: "لا يمكن تعطيل حسابك الحالي." });
+    if (req.params.id === admin.id && admin.role !== "owner" && ("role" in (req.body || {}) || "permissions" in (req.body || {}))) return res.status(403).json({ error: "لا يمكنك تعديل دورك أو صلاحياتك." });
+    if (!["owner", "admin"].includes(admin.role) && Array.isArray(req.body?.permissions) && req.body.permissions.some((item: Permission) => !(admin.permissions || []).includes(item))) return res.status(403).json({ error: "لا يمكنك منح صلاحية لا تملكها." });
     const allowed: Record<string, unknown> = {};
     if ("role" in (req.body || {})) {
       if (!["admin", "editor", "analyst"].includes(req.body.role)) return res.status(400).json({ error: "الدور المحدد غير صالح." });
@@ -1200,6 +1203,7 @@ export function registerAtlasApi(app: Express) {
     try {
       const targets = await db(`admin_users?id=eq.${encodeURIComponent(req.params.id)}&select=id,role`);
       if (!targets?.length) return res.status(404).json({ error: "الحساب غير موجود." });
+      if (targets[0].role === "admin" && admin.role !== "owner") return res.status(403).json({ error: "تعديل المسؤولين للمالك فقط." });
       if (targets[0].role === "owner") return res.status(403).json({ error: "حساب المالك الأساسي محمي من التعديل هنا." });
       const updated = await db(`admin_users?id=eq.${encodeURIComponent(req.params.id)}`, {
         method: "PATCH",
