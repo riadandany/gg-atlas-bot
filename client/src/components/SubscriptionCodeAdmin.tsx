@@ -1,5 +1,5 @@
-import type { FormEvent, Dispatch, SetStateAction } from "react";
-import { Copy } from "lucide-react";
+import React, { type FormEvent, type Dispatch, type SetStateAction } from "react";
+import { Copy, Pause, Play, Archive } from "lucide-react";
 import Select from "@/components/Select";
 
 type Plan = { plan_key: string; name: string; scope: string; is_active: boolean };
@@ -19,10 +19,12 @@ type Props = {
   refresh: () => void;
   notify: (message: string) => void;
   setError: (message: string) => void;
+  setCodeActive: (id: string, is_active: boolean) => void;
+  archiveCode: (id: string) => void;
 };
 
-export default function SubscriptionCodeAdmin({ codeEligiblePlans, codes, codeForm, setCodeForm, generatedCode, loading, error, createSubscriptionCode, copyStoredCode, refresh, notify, setError }: Props) {
-  return <div className="admin-reward-subscription">
+export default function SubscriptionCodeAdmin({ codeEligiblePlans, codes, codeForm, setCodeForm, generatedCode, loading, error, createSubscriptionCode, copyStoredCode, refresh, notify, setError, setCodeActive, archiveCode }: Props) {
+  return <div className="admin-reward-subscription" data-testid="subscription-code-admin">
     <section className="admin-card">
       <header className="admin-subhead"><div><h2>إنشاء رمز اشتراك</h2><p>أصدر رمزاً لخطة حساب نشطة، أو انسخه لاحقاً من القائمة.</p></div></header>
       <form className="admin-code-form" onSubmit={createSubscriptionCode}>
@@ -39,7 +41,7 @@ export default function SubscriptionCodeAdmin({ codeEligiblePlans, codes, codeFo
     </section>
     <section className="admin-card">
       <header className="admin-subhead"><div><h2>رموز الاشتراك الصادرة</h2><p>لا يظهر الرمز الكامل في القائمة؛ استخدم زر النسخ بجانب الرمز عند الحاجة.</p></div><button type="button" onClick={refresh} disabled={loading}>تحديث القائمة</button></header>
-      {loading ? <p className="admin-empty" role="status">جارٍ تحميل بيانات الاشتراكات…</p> : error ? <div className="admin-error" role="alert">{error}<button type="button" onClick={refresh}>إعادة المحاولة</button></div> : codes.length === 0 ? <p className="admin-empty">لا توجد رموز اشتراك حتى الآن. أنشئ رمزاً من النموذج أعلاه.</p> : <div className="admin-code-list">{codes.map(code => <article className="admin-code-row" key={code.id}><div><b dir="ltr">{code.code_hint}</b><span className={`admin-account-status ${!code.is_active || code.redeemed_count >= code.max_uses ? "inactive" : ""}`}>{!code.is_active ? "معطّل" : code.redeemed_count >= code.max_uses ? "مكتمل الاستخدام" : "نشط"}</span><p>الخطة: {code.plan_key} · المدة: {code.duration_days} يوم · الاستخدام: {code.redeemed_count}/{code.max_uses}</p></div><div><small>الصلاحية</small><p>{new Date(code.valid_from).toLocaleString("ar")} – {new Date(code.valid_until).toLocaleString("ar")}</p><small>أُنشئ: {new Date(code.created_at).toLocaleString("ar")}</small></div><div className="admin-code-actions">{code.can_copy_code ? <button type="button" onClick={() => copyStoredCode(code.id)} disabled={loading}><Copy size={15}/> نسخ الرمز</button> : <small>رمز قديم؛ لا يمكن استرجاعه</small>}</div></article>)}</div>}
+      {loading ? <p className="admin-empty" role="status">جارٍ تحميل بيانات الاشتراكات…</p> : error ? <div className="admin-error" role="alert">{error}<button type="button" onClick={refresh}>إعادة المحاولة</button></div> : codes.length === 0 ? <p className="admin-empty">لا توجد رموز اشتراك حتى الآن. أنشئ رمزاً من النموذج أعلاه.</p> : <div className="admin-code-list" role="list">{codes.map(code => <article className="admin-code-row" key={code.id} role="listitem"><div><b dir="ltr">{code.code_hint}</b><span className={`admin-account-status ${!code.is_active || code.redeemed_count >= code.max_uses ? "inactive" : ""}`}>{!code.is_active ? "معطّل" : code.redeemed_count >= code.max_uses ? "مكتمل الاستخدام" : "نشط"}</span><p>الخطة: {code.plan_key} · المدة: {code.duration_days} يوم · الاستخدام: {code.redeemed_count}/{code.max_uses}</p></div><div><small>الصلاحية</small><p>{new Date(code.valid_from).toLocaleString("ar")} – {new Date(code.valid_until).toLocaleString("ar")}</p><small>أُنشئ: {new Date(code.created_at).toLocaleString("ar")}</small></div><div className="admin-code-actions">{code.is_active && code.redeemed_count < code.max_uses && <button type="button" onClick={() => { if (window.confirm("إيقاف هذا الرمز مؤقتاً؟ لن يمكن استرداده حتى تستأنفه.")) setCodeActive(code.id, false); }} disabled={loading} aria-label="إيقاف الرمز"><Pause size={15}/> إيقاف</button>}{!code.is_active && code.redeemed_count < code.max_uses && <button type="button" onClick={() => { if (window.confirm("استئناف هذا الرمز؟ سيصبح قابلاً للاسترداد مجدداً ضمن مدة صلاحيته.")) setCodeActive(code.id, true); }} disabled={loading} aria-label="استئناف الرمز"><Play size={15}/> استئناف</button>}{code.can_copy_code ? <button type="button" onClick={() => copyStoredCode(code.id)} disabled={loading}><Copy size={15}/> نسخ الرمز</button> : <small>رمز قديم؛ لا يمكن استرجاعه</small>}<button type="button" className="admin-code-archive" onClick={() => { if (window.confirm("أرشفة هذا الرمز؟ سيُمنع استرداده، وسيبقى سجل الاستردادات محفوظاً.")) archiveCode(code.id); }} disabled={loading} aria-label="حذف (أرشفة) الرمز"><Archive size={15}/> حذف</button></div></article>)}</div>}
     </section>
   </div>;
 }

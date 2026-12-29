@@ -449,6 +449,8 @@ class Panel(discord.ui.View):
         return "👥 تغير الحد."
 
     async def invite(self, room) -> str:
+        if await self.cog.bot.db.get(room.guild.id, "emergency_active"):
+            raise PanelError("إنشاء الدعوات متوقف أثناء وضع الطوارئ.")
         invite = await room.create_invite(max_age=3600, max_uses=10, unique=True, reason="ATLAS Voice Room")
         return f"🔗 {invite.url}\nصالح ساعة و10 استخدامات. الرابط ما يتخطى القفل."
 
@@ -536,6 +538,8 @@ class Panel(discord.ui.View):
         key = (self.data["owner"], member.id)
         if time.monotonic() - self.cog.dm_sent.get(key, float("-inf")) < DM_COOLDOWN:
             raise PanelError("بعتت له دعوة قبل شوي.")
+        if await self.cog.bot.db.get(room.guild.id, "emergency_active"):
+            raise PanelError("إنشاء الدعوات متوقف أثناء وضع الطوارئ.")
         await self.permit(room)
         invite = await room.create_invite(max_age=3600, max_uses=1, unique=True, reason="ATLAS Voice Room")
         try:

@@ -112,7 +112,7 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
     if (secret.length < 32 || given.length !== wanted.length || !timingSafeEqual(given, wanted)) return fail(res, 401, "unauthorized");
     try {
       for (const a of (req.body?.applied || []).slice(0, 10)) {
-        if (isId(a.guild_id) && Number.isInteger(a.version)) await db(`${table}?guild_id=eq.${a.guild_id}&version=eq.${a.version}`, { method: "PATCH", body: JSON.stringify({ applied_version: a.version, pending: {} }) });
+        if (isId(a.guild_id) && Number.isInteger(a.version) && a.success === true) await db(`${table}?guild_id=eq.${a.guild_id}&version=eq.${a.version}`, { method: "PATCH", body: JSON.stringify({ applied_version: a.version, pending: {} }) });
       }
       const seen_at = new Date().toISOString();
       // The command list is the same for every server, so it lives once on the "global" row.

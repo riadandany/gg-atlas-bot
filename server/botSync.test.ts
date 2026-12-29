@@ -27,7 +27,9 @@ it("links dashboard and bot end to end", async () => {
     expect((await post(bot, { settings: { welcome_channel: "999999999999999999" } })).status).toBe(400);
     expect((await post(bot, { settings: { welcome_channel: channel } })).status).toBe(200);
     expect((await (await post("/bot/sync", snapshot)).json()).pending[0].settings.welcome_channel).toBe(channel);
-    expect((await (await post("/bot/sync", { ...snapshot, applied: [{ guild_id: gid, version: 1 }] })).json()).pending).toEqual([]);
+    const unconfirmed = await post("/bot/sync", { ...snapshot, applied: [{ guild_id: gid, version: 1, success: false }] });
+    expect((await unconfirmed.json()).pending[0].settings.welcome_channel).toBe(channel);
+    expect((await (await post("/bot/sync", { ...snapshot, applied: [{ guild_id: gid, version: 1, success: true }] })).json()).pending).toEqual([]);
   } finally { server.close(); }
 });
 

@@ -178,12 +178,14 @@ class SiteSync(commands.Cog):
         except (discord.HTTPException, ValueError):
             log.exception("Could not publish ticket panel %s", panel["id"])
 
-    async def apply(self, guild: discord.Guild, settings: dict) -> None:
-        """Apply one batch from the website. A bad item never blocks the others or repeats forever."""
+    async def apply(self, guild: discord.Guild, settings: dict) -> bool:
+        """Apply one batch from the website and report whether every item was handled."""
         results: list[str] = []
+        successful = True
         try:
             await self.apply_tickets(guild, settings)
         except Exception:
+            successful = False
             log.exception("Could not apply ticket settings in guild %s", guild.id)
         for key, value in settings.items():
             try:
@@ -191,12 +193,14 @@ class SiteSync(commands.Cog):
                     if key == "assistant_request" and str(value or "").strip():
                         actions = parse_setup_request(str(value)[:300])
                         if not actions:
+                            successful = False
                             results.append("⚠️ لم أتعرف على النظام المطلوب. اذكر الترحيب أو السجلات أو التذاكر أو الحماية أو الأذكار أو المستويات أو الاقتراحات.")
                         else:
                             for action in actions:
                                 try:
                                     results.append("✅ " + await self.setup_feature(guild, action))
                                 except Exception as exc:
+                                    successful = False
                                     log.exception("Assistant setup action %s failed in guild %s", action, guild.id)
                                     results.append(f"❌ تعذر تجهيز {action.removeprefix('do_')}: {str(exc)[:180]}")
                         await self.bot.db.set(guild.id, "assistant_request", "")
@@ -206,21 +210,28 @@ class SiteSync(commands.Cog):
                         try:
                             results.append("✅ " + await self.setup_feature(guild, key))
                         except Exception as exc:
+                            successful = False
                             log.exception("Website setup action %s failed in guild %s", key, guild.id)
                             results.append(f"❌ تعذر تنفيذ {key.removeprefix('do_')}: {str(exc)[:180]}")
                     continue
                 if key in dash.FIELDS:
-                    await self.apply_setting(guild, key, value)
+                    if not await self.apply_setting(guild, key, value):
+                        successful = False
                 elif key in EXTRA_KEYS:
                     await self.apply_extra(guild, key, value)
                 elif key == "giveaway_start":
                     await self.start_giveaway(guild, value)
                 elif key == "send_message":
                     await self.send_message(guild, value)
+                else:
+                    successful = False
+                    log.warning("Unsupported website setting %s in guild %s", key, guild.id)
             except Exception:
+                successful = False
                 log.exception("Could not apply %s in guild %s", key, guild.id)
         if results:
             await self.bot.db.set(guild.id, "assistant_reply", "\n".join(results)[:1000])
+        return successful
 
     async def ensure_text_channel(
         self, guild: discord.Guild, name: str, *, key: str, private: bool = False
@@ -330,19 +341,20 @@ class SiteSync(commands.Cog):
 
         raise ValueError("unknown website setup action")
 
-    async def apply_setting(self, guild: discord.Guild, key: str, value) -> None:
+    async def apply_setting(self, guild: discord.Guild, key: str, value) -> bool:
         value = dash.clean(guild, key, value)
         if value is dash.SKIP:
             log.warning("Ignored an invalid website value for %s in guild %s", key, guild.id)
-            return
+            return False
         db = self.bot.db
         # Changing the verified role during a lockdown would leave old channel overrides behind.
         if key == "verified_role_id" and await db.get(guild.id, "verification_enabled"):
-            return
+            return False
         # Starting a season must not pay out immediately for the running month.
         if key == "season_enabled" and value and not await db.get(guild.id, "season_enabled"):
             await db.set(guild.id, "season_last_month", month_key(today()))
         await db.set(guild.id, key, value)
+        return True
 
     async def apply_extra(self, guild: discord.Guild, key: str, value) -> None:
         if key == "welcome_bg":
@@ -402,7 +414,7 @@ class SiteSync(commands.Cog):
             for start in range(0, len(guilds), 5):
                 batch = guilds[start:start + 5]
                 ids = {str(g.id) for g in batch}
-                applied = [{"guild_id": g, "version": v} for g, v in self.applied.items() if g in ids]
+                applied = [{"guild_id": g, "version": v, "success": True} for g, v in self.applied.items() if g in ids]
                 body = {"guilds": [await self.snapshot(g) for g in batch], "applied": applied}
                 if start == 0:
                     body["commands"] = command_list(self.bot.tree)
@@ -422,8 +434,8 @@ class SiteSync(commands.Cog):
                 for item in pending:
                     guild = self.bot.get_guild(int(item["guild_id"]))
                     if guild:
-                        await self.apply(guild, item["settings"])
-                        self.applied[item["guild_id"]] = item["version"]
+                        if await self.apply(guild, item["settings"]):
+                            self.applied[item["guild_id"]] = item["version"]
         except Exception:
             log.exception("Website sync failed")
 

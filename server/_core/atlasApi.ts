@@ -712,6 +712,58 @@ export function registerAtlasApi(app: Express) {
     return res.json({ guild, entitlement, entitlementError });
   });
 
+  // Upload one item per request so clients can sequence, stop and retry independently.
+  app.post("/api/atlas/dashboard/guilds/:guildId/expressions", async (req, res) => {
+    noStore(res);
+    if (!sameOrigin(req)) return res.status(403).json({ error: "رفض الطلب غير صادر من نفس الموقع.", code: "same_origin_required" });
+    const identity = await dashboardGuildAuth(req, res);
+    if (!identity) return;
+    const guildId = req.params.guildId;
+    const guild = identity.guilds.find((item) => item.id === guildId);
+    if (!guild) return res.status(404).json({ error: "السيرفر غير موجود ضمن حسابك.", code: "guild_not_found" });
+    if (!guild.can_manage) return res.status(403).json({ error: "تتطلب العملية صلاحية إدارة السيرفر.", code: "guild_manage_required" });
+    if (!await requireAtlasBotInGuild(guildId, res)) return;
+    const body = req.body || {};
+    const kind = body.kind;
+    const name = typeof body.name === "string" ? body.name : "";
+    const mime = typeof body.mime === "string" ? body.mime : "";
+    const data = typeof body.data === "string" ? body.data : "";
+    const maxBytes = kind === "emoji" ? 256 * 1024 : kind === "sticker" ? 512 * 1024 : 0;
+    const maxEncodedLength = Math.ceil(maxBytes / 3) * 4;
+    if (!maxBytes || !data || data.length > maxEncodedLength || data.length % 4 !== 0 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(data)) return res.status(400).json({ error: "الاسم أو نوع الملف أو حجمه غير صالح.", code: "invalid_expression" });
+    const bytes = Buffer.from(data, "base64");
+    const mimeOk = kind === "emoji" ? ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"].includes(mime) : ["image/png", "image/apng", "image/gif", "application/json"].includes(mime);
+    if (!maxBytes || !/^[\w-]{2,32}$/.test(name) || (kind === "sticker" && name.length > 30) || !mimeOk || !data || !bytes.length || bytes.length > maxBytes || bytes.toString("base64") !== data) return res.status(400).json({ error: "الاسم أو نوع الملف أو حجمه غير صالح.", code: "invalid_expression" });
+    if (kind === "sticker" && (typeof body.description !== "string" || body.description.trim().length < 2 || body.description.length > 100 || typeof body.tags !== "string" || !body.tags.trim() || body.tags.length > 200)) return res.status(400).json({ error: "بيانات الملصق (الوصف والوسوم) مطلوبة وغير صالحة.", code: "invalid_sticker_metadata" });
+    const botToken = process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN;
+    if (!botToken) return res.status(503).json({ error: "خدمة رفع التعبيرات غير مهيأة.", code: "bot_presence_unconfigured" });
+    try {
+      const headers = { Authorization: `Bot ${botToken}` };
+      const guildResponse = await discordFetch(`https://discord.com/api/v10/guilds/${encodeURIComponent(guildId)}?with_counts=true`, { headers });
+      if (!guildResponse.ok) return res.status(guildResponse.status === 429 ? 503 : 502).json({ error: guildResponse.status === 429 ? "قيّد Discord الطلب مؤقتاً؛ أعد المحاولة لاحقاً." : "تعذر التحقق من إعدادات السيرفر.", code: guildResponse.status === 429 ? "discord_rate_limited" : "guild_unavailable" });
+      const guildInfo = await guildResponse.json();
+      if (guildInfo?.id !== guildId || !Number.isInteger(guildInfo?.premium_tier) || guildInfo.premium_tier < 0 || guildInfo.premium_tier > 3) return res.status(503).json({ error: "تعذر التحقق من مستوى السيرفر؛ لم تتم محاولة الرفع.", code: "guild_tier_unavailable" });
+      const tier = guildInfo.premium_tier as number;
+      const collection = kind === "emoji" ? "emojis" : "stickers";
+      const list = await discordFetch(`https://discord.com/api/v10/guilds/${encodeURIComponent(guildId)}/${collection}`, { headers });
+      if (!list.ok) return res.status(list.status === 429 ? 503 : 502).json({ error: list.status === 429 ? "قيّد Discord الطلب مؤقتاً؛ أعد المحاولة لاحقاً." : "تعذر قراءة عدد التعبيرات الحالي.", code: list.status === 429 ? "discord_rate_limited" : "expression_count_unavailable" });
+      const currentItems = await list.json();
+      if (!Array.isArray(currentItems)) return res.status(503).json({ error: "تعذر التحقق من العدد؛ لم تتم محاولة الرفع.", code: "expression_count_unavailable" });
+      const limit = kind === "emoji" ? [50, 100, 150, 250][tier] : [5, 15, 30, 60][tier];
+      if (currentItems.length >= limit) return res.status(409).json({ error: `اكتملت السعة الحالية (${limit}).`, code: "expression_limit", count: currentItems.length, limit, tier });
+      let discordResponse: globalThis.Response;
+      if (kind === "emoji") discordResponse = await discordFetch(`https://discord.com/api/v10/guilds/${encodeURIComponent(guildId)}/emojis`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ name, image: `data:${mime};base64,${bytes.toString("base64")}` }) });
+      else {
+        const form = new FormData(); form.set("name", name); form.set("description", body.description.trim()); form.set("tags", body.tags.trim());
+        const extension = mime === "image/apng" ? "png" : mime === "image/gif" ? "gif" : mime === "application/json" ? "json" : "png";
+        form.set("file", new Blob([bytes], { type: mime }), `${name}.${extension}`);
+        discordResponse = await discordFetch(`https://discord.com/api/v10/guilds/${encodeURIComponent(guildId)}/stickers`, { method: "POST", headers, body: form });
+      }
+      if (!discordResponse.ok) return res.status(discordResponse.status === 429 ? 429 : discordResponse.status === 403 ? 403 : 502).json({ error: discordResponse.status === 429 ? "قيّد Discord الرفع؛ أوقفنا المحاولة لتجنب التكرار." : discordResponse.status === 403 ? "رفض Discord الرفع بسبب صلاحية أو إعدادات السيرفر." : "تعذر رفع العنصر إلى Discord.", code: discordResponse.status === 429 ? "discord_rate_limited" : discordResponse.status === 403 ? "discord_permission_denied" : "discord_upload_failed" });
+      return res.status(201).json({ ok: true, id: (await discordResponse.json().catch(() => ({})))?.id || null, name, kind, count: currentItems.length + 1, limit, tier });
+    } catch { return res.status(503).json({ error: "تعذر الاتصال بـ Discord؛ لم نكرر الرفع تلقائياً.", code: "discord_unavailable" }); }
+  });
+
   app.get("/api/atlas/health", (_req, res) => res.json({ ok: true }));
   app.get("/api/atlas/public-config", (_req, res) => cfg(res));
   app.get("/api/atlas/public/plans", async (_req, res) => {
@@ -756,7 +808,8 @@ export function registerAtlasApi(app: Express) {
     if (normalized.length < 16 || normalized.length > 64) return res.status(400).json({ error: "Invalid redemption code", code: "invalid_code" });
     try {
       const codeHash = createHash("sha256").update(normalized).digest("hex");
-      const codeRows = await db(`atlas_subscription_codes?code_hash=eq.${codeHash}&select=plan_key`);
+      const codeRows = await db(`atlas_subscription_codes?code_hash=eq.${codeHash}&select=plan_key,is_active,deleted_at`);
+      if (codeRows?.[0]?.deleted_at || codeRows?.[0]?.is_active === false) return res.status(410).json({ error: "Code is expired or unavailable", code: "code_unavailable" });
       if (codeRows?.[0]?.plan_key) {
         const plans = await db(`atlas_subscription_plans?plan_key=eq.${encodeURIComponent(codeRows[0].plan_key)}&select=scope`);
         if (plans?.[0]?.scope !== "user") return res.status(422).json({ error: "Only account-scoped plans may be redeemed", code: "plan_scope_not_redeemable" });
@@ -898,11 +951,11 @@ export function registerAtlasApi(app: Express) {
     } catch { return res.status(503).json({ error: "Unable to update plan" }); }
   });
 
-  const safeCodes = "id,code_hint,plan_key,duration_days,valid_from,valid_until,max_uses,redeemed_count,is_active,created_by,created_at";
+  const safeCodes = "id,code_hint,plan_key,duration_days,valid_from,valid_until,max_uses,redeemed_count,is_active,deleted_at,created_by,created_at";
   const codeListFields = `${safeCodes},code_ciphertext`;
   app.get("/api/atlas/admin/subscription-codes", auth, allow("subscriptions:write"), async (_req, res) => {
     try {
-      const rows = await db(`atlas_subscription_codes?select=${codeListFields}&order=created_at.desc`);
+      const rows = await db(`atlas_subscription_codes?deleted_at=is.null&select=${codeListFields}&order=created_at.desc&limit=500`);
       return res.json((rows || []).map((row: any) => {
         const { code_ciphertext, ...safeRow } = row;
         return { ...safeRow, can_copy_code: typeof code_ciphertext === "string" && code_ciphertext.length > 0 };
@@ -915,8 +968,9 @@ export function registerAtlasApi(app: Express) {
     const admin = (req as Request & { admin?: Admin }).admin!;
     res.set("Cache-Control", "no-store");
     try {
-      const rows = await db(`atlas_subscription_codes?id=eq.${encodeURIComponent(req.params.id)}&select=id,code_ciphertext`);
+      const rows = await db(`atlas_subscription_codes?id=eq.${encodeURIComponent(req.params.id)}&select=id,code_ciphertext,deleted_at`);
       if (!rows?.length) return res.status(404).json({ error: "رمز الاشتراك غير موجود." });
+      if (rows[0].deleted_at) return res.status(410).json({ error: "تمت أرشفة هذا الرمز ولا يمكن استعادته." });
       if (typeof rows[0].code_ciphertext !== "string" || !rows[0].code_ciphertext) {
         return res.status(410).json({ error: "هذا الرمز أُنشئ قبل تفعيل الاسترجاع الآمن ولا يمكن استعادته. أنشئ رمزاً بديلاً." });
       }
@@ -924,6 +978,30 @@ export function registerAtlasApi(app: Express) {
       await audit(admin, "subscription_code.revealed", "subscription_code", rows[0].id);
       return res.json({ code });
     } catch { return res.status(503).json({ error: "تعذر استرجاع الرمز بأمان." }); }
+  });
+
+  app.patch("/api/atlas/admin/subscription-codes/:id", auth, allow("subscriptions:write"), async (req, res) => {
+    const admin = (req as Request & { admin?: Admin }).admin!;
+    const id = String(req.params.id || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) || typeof req.body?.is_active !== "boolean") return res.status(400).json({ error: "بيانات الرمز غير صالحة." });
+    try {
+      const rows = await db(`atlas_subscription_codes?id=eq.${encodeURIComponent(id)}&deleted_at=is.null`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ is_active: req.body.is_active }) });
+      if (!rows?.length) return res.status(404).json({ error: "رمز الاشتراك غير موجود أو مؤرشف." });
+      await audit(admin, req.body.is_active ? "subscription_code.resumed" : "subscription_code.paused", "subscription_code", id);
+      return res.json({ ok: true, is_active: req.body.is_active });
+    } catch { return res.status(503).json({ error: "تعذر تحديث حالة الرمز." }); }
+  });
+
+  app.delete("/api/atlas/admin/subscription-codes/:id", auth, allow("subscriptions:write"), async (req, res) => {
+    const admin = (req as Request & { admin?: Admin }).admin!;
+    const id = String(req.params.id || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return res.status(400).json({ error: "معرّف الرمز غير صالح." });
+    try {
+      const rows = await db(`atlas_subscription_codes?id=eq.${encodeURIComponent(id)}&deleted_at=is.null`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ is_active: false, deleted_at: new Date().toISOString() }) });
+      if (!rows?.length) return res.status(404).json({ error: "رمز الاشتراك غير موجود أو مؤرشف." });
+      await audit(admin, "subscription_code.archived", "subscription_code", id);
+      return res.json({ ok: true, archived: true });
+    } catch { return res.status(503).json({ error: "تعذر أرشفة الرمز." }); }
   });
 
   app.post("/api/atlas/admin/subscription-codes", auth, allow("subscriptions:write"), async (req, res) => {

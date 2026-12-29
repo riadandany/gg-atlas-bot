@@ -60,22 +60,27 @@ class VoiceSpeaker(commands.GroupCog, group_name="voice", group_description="ا�
         """Groq أولاً، وإذا المفتاح ناقص أو فشل نستخدم الصوت المجاني."""
         key = os.getenv("GROQ_API_KEY", "").strip()
         if not key:
+            log.info("TTS generation started: provider=edge-tts")
             return [await self._free_tts(text)]
         voice = await self.bot.db.get(guild_id, "tts_voice") or "fahad"
         audio = []
-        for part in chunks(text):
+        parts = chunks(text)
+        log.info("TTS generation started: provider=groq parts=%s", len(parts))
+        for index, part in enumerate(parts, start=1):
             try:
                 async with self._session.post(
                     TTS_URL, headers={"Authorization": f"Bearer {key}"},
                     json={"model": TTS_MODEL, "voice": voice, "input": part, "response_format": "wav"},
                 ) as response:
                     if response.status != 200:
-                        log.error("Groq TTS HTTP %s: %s", response.status, (await response.text())[:300])
+                        log.error("Groq TTS download failed: provider=groq part=%s/%s status=%s", index, len(parts), response.status)
                         log.warning("Groq TTS failed; using the free voice instead.")
                         return [await self._free_tts(text)]
-                    audio.append(await response.read())
+                    data = await response.read()
+                    audio.append(data)
+                    log.info("TTS download complete: provider=groq part=%s/%s bytes=%s", index, len(parts), len(data))
             except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
-                log.warning("Groq TTS connection failed (%s); using the free voice instead.", exc)
+                log.warning("Groq TTS request/download failed: provider=groq part=%s/%s error=%s; using edge-tts", index, len(parts), type(exc).__name__)
                 return [await self._free_tts(text)]
         if not audio:
             return [await self._free_tts(text)]
@@ -103,7 +108,9 @@ class VoiceSpeaker(commands.GroupCog, group_name="voice", group_description="ا�
             log.warning("edge-tts failed with voice %s", voice, exc_info=True)
             raise SpeakError("تعذر توليد الصوت. تأكد من اتصال الاستضافة أو حدّث edge-tts.") from exc
         if not audio:
+            log.error("TTS generation failed: provider=edge-tts returned no audio")
             raise SpeakError("خدمة الصوت المجاني ما رجّعت صوت.")
+        log.info("TTS generation/download complete: provider=edge-tts bytes=%s", len(audio))
         return audio
 
     def _ffmpeg(self) -> str | None:
@@ -138,8 +145,11 @@ class VoiceSpeaker(commands.GroupCog, group_name="voice", group_description="ا�
                 waited += 0.5
             if not guild.voice_client or not guild.voice_client.is_connected():
                 try:
+                    log.info("Discord voice connect started: guild=%s channel=%s", guild.id, channel.id)
                     await channel.connect(timeout=25, self_deaf=True)
+                    log.info("Discord voice connect complete: guild=%s channel=%s", guild.id, channel.id)
                 except (discord.DiscordException, asyncio.TimeoutError, RuntimeError) as exc:
+                    log.warning("Discord voice connect failed: guild=%s channel=%s error=%s", guild.id, channel.id, type(exc).__name__)
                     raise SpeakError("ما قدرت أدخل الروم الصوتي.") from exc
             elif guild.voice_client.channel.id != channel.id:
                 raise SpeakError("البوت موجود في روم صوتي ثاني.")
@@ -155,6 +165,7 @@ class VoiceSpeaker(commands.GroupCog, group_name="voice", group_description="ا�
             suffix = audio_suffix(audio)
         except ValueError as exc:
             raise SpeakError("صيغة الصوت المولّد غير مدعومة؛ أعد المحاولة أو تحقق من خدمة الصوت.") from exc
+        log.info("FFmpeg playback preparation: guild=%s format=%s bytes=%s", guild.id, suffix[1:], len(audio))
         fd, path = tempfile.mkstemp(suffix=suffix)
         try:
             with os.fdopen(fd, "wb") as handle:
@@ -166,11 +177,14 @@ class VoiceSpeaker(commands.GroupCog, group_name="voice", group_description="ا�
                 loop.call_soon_threadsafe(complete_audio_future, done, error)
 
             try:
+                log.info("FFmpeg playback started: guild=%s format=%s", guild.id, suffix[1:])
                 voice.play(discord.FFmpegPCMAudio(
                     path, executable=self._ffmpeg() or "ffmpeg", options="-vn"), after=_after)
             except discord.ClientException as exc:
+                log.warning("Discord voice play rejected: guild=%s error=%s", guild.id, type(exc).__name__)
                 raise SpeakError("البوت مشغول بصوت ثاني. جرّب بعد لحظة.") from exc
             except RuntimeError as exc:
+                log.exception("FFmpeg/voice source initialization failed: guild=%s", guild.id)
                 raise SpeakError("ميزة الصوت غير مثبتة على السيرفر (FFmpeg أو PyNaCl).") from exc
             try:
                 await asyncio.wait_for(done, timeout=PLAY_TIMEOUT)
@@ -179,8 +193,9 @@ class VoiceSpeaker(commands.GroupCog, group_name="voice", group_description="ا�
                     voice.stop()
                 raise SpeakError("انتهت مهلة تشغيل الصوت؛ تحقق من FFmpeg واتصال الروم الصوتي.") from exc
             except Exception as exc:
-                log.warning("Speech playback failed", exc_info=True)
+                log.warning("FFmpeg/voice playback callback failed: guild=%s error=%s", guild.id, type(exc).__name__, exc_info=True)
                 raise SpeakError(f"فشل تشغيل الصوت عبر FFmpeg ({type(exc).__name__}). تحقق من تثبيت FFmpeg ثم أعد المحاولة.") from exc
+            log.info("FFmpeg playback complete: guild=%s", guild.id)
         finally:
             try:
                 os.unlink(path)

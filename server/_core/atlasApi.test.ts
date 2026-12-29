@@ -43,7 +43,7 @@ beforeEach(async () => {
   vi.stubEnv("ADMIN_BOOTSTRAP_USERNAME", "owner");
   vi.stubEnv("ADMIN_BOOTSTRAP_PASSWORD", "test-bootstrap-password");
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: "1mb" }));
   registerAtlasApi(app);
   listener = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => listener.once("listening", resolve));
@@ -372,6 +372,109 @@ describe("ATLAS dashboard guild access", () => {
   });
 });
 
+describe("guild expression upload route (Discord mocked)", () => {
+  beforeEach(() => { vi.stubEnv("SUPABASE_ANON_KEY", "test-anon-key"); vi.stubEnv("DISCORD_BOT_TOKEN", "test-bot-token"); });
+  const payload = { kind: "emoji", name: "test_icon", mime: "image/png", data: Buffer.from("fake-image-bytes").toString("base64") };
+  it("requires the authenticated dashboard session", async () => {
+    vi.stubGlobal("fetch", dashboardFetch());
+    const result = await requestJson("/api/atlas/dashboard/guilds/owned/expressions", "POST", payload);
+    expect(result.status).toBe(401);
+  });
+  it("rejects a guild where the signed-in user lacks manage permission", async () => {
+    vi.stubGlobal("fetch", dashboardFetch());
+    const result = await requestJson("/api/atlas/dashboard/guilds/member/expressions", "POST", payload, dashboardHeaders);
+    expect(result.status).toBe(403);
+    expect(result.body.code).toBe("guild_manage_required");
+  });
+  it("rejects malformed or oversized data before calling Discord", async () => {
+    const upstream = dashboardFetch();
+    vi.stubGlobal("fetch", upstream);
+    const bad = await requestJson("/api/atlas/dashboard/guilds/owned/expressions", "POST", { ...payload, data: "not base64!" }, dashboardHeaders);
+    expect(bad.status).toBe(400);
+    expect(bad.body.code).toBe("invalid_expression");
+    expect(upstream.mock.calls.some(([url]) => String(url).includes("/emojis"))).toBe(false);
+  });
+  it("rejects a base64 payload above the byte ceiling before any Discord guild request", async () => {
+    const upstream = dashboardFetch();
+    vi.stubGlobal("fetch", upstream);
+    const oversized = { ...payload, data: "A".repeat(Math.ceil((256 * 1024 + 1) / 3) * 4) };
+    const result = await requestJson("/api/atlas/dashboard/guilds/owned/expressions", "POST", oversized, dashboardHeaders);
+    expect(result.status).toBe(400);
+    expect(result.body.code).toBe("invalid_expression");
+    expect(upstream.mock.calls.some(([url]) => String(url).includes("?with_counts=true"))).toBe(false);
+  });
+  it("checks live tier and slots, then sends Discord's documented emoji JSON", async () => {
+    const baseFetch = dashboardFetch();
+    let captured: { body?: string; headers?: Headers } = {};
+    const upstream = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/guilds/owned?with_counts=true")) return new Response(JSON.stringify({ id: "owned", premium_tier: 0 }), { status: 200 });
+      if (url.endsWith("/guilds/owned/emojis") && init?.method === "POST") { captured = { body: String(init.body), headers: new Headers(init.headers) }; return new Response(JSON.stringify({ id: "emoji-id" }), { status: 201 }); }
+      if (url.endsWith("/guilds/owned/emojis")) return new Response("[]", { status: 200 });
+      return baseFetch(input, init);
+    });
+    vi.stubGlobal("fetch", upstream);
+    const result = await requestJson("/api/atlas/dashboard/guilds/owned/expressions", "POST", payload, dashboardHeaders);
+    expect(result.status).toBe(201);
+    expect(result.body).toMatchObject({ ok: true, kind: "emoji", tier: 0, limit: 50 });
+    const outgoing = JSON.parse(captured.body || "{}");
+    expect(outgoing).toMatchObject({ name: "test_icon", image: "data:image/png;base64,ZmFrZS1pbWFnZS1ieXRlcw==" });
+    expect(captured.headers?.get("authorization")).toBe("Bot test-bot-token");
+    expect(JSON.stringify(result.body)).not.toContain("test-bot-token");
+  });
+  it("checks sticker capacity and sends the documented multipart fields", async () => {
+    const baseFetch = dashboardFetch();
+    let captured: { body?: BodyInit | null; headers?: Headers } = {};
+    const upstream = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/guilds/owned?with_counts=true")) return new Response(JSON.stringify({ id: "owned", premium_tier: 0 }), { status: 200 });
+      if (url.endsWith("/guilds/owned/stickers") && init?.method === "POST") { captured = { body: init.body, headers: new Headers(init.headers) }; return new Response(JSON.stringify({ id: "sticker-id" }), { status: 201 }); }
+      if (url.endsWith("/guilds/owned/stickers")) return new Response("[]", { status: 200 });
+      return baseFetch(input, init);
+    });
+    vi.stubGlobal("fetch", upstream);
+    const sticker = { kind: "sticker", name: "test_sticker", mime: "image/png", data: payload.data, description: "A test sticker", tags: "test" };
+    const result = await requestJson("/api/atlas/dashboard/guilds/owned/expressions", "POST", sticker, dashboardHeaders);
+    expect(result.status).toBe(201);
+    expect(result.body).toMatchObject({ ok: true, kind: "sticker", limit: 5 });
+    expect(captured.body).toBeInstanceOf(FormData);
+    const form = captured.body as FormData;
+    expect(form.get("name")).toBe("test_sticker");
+    expect(form.get("description")).toBe("A test sticker");
+    expect(form.get("tags")).toBe("test");
+    expect(form.get("file")).toBeInstanceOf(Blob);
+    expect(captured.headers?.has("content-type")).toBe(false);
+  });
+  it("does not upload when the live expression slot limit is full", async () => {
+    const baseFetch = dashboardFetch();
+    let uploadAttempted = false;
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/guilds/owned?with_counts=true")) return new Response(JSON.stringify({ id: "owned", premium_tier: 0 }), { status: 200 });
+      if (url.endsWith("/guilds/owned/emojis") && init?.method === "POST") { uploadAttempted = true; return new Response("{}", { status: 201 }); }
+      if (url.endsWith("/guilds/owned/emojis")) return new Response(JSON.stringify(Array.from({ length: 50 }, (_, id) => ({ id: String(id) }))), { status: 200 });
+      return baseFetch(input, init);
+    }));
+    const result = await requestJson("/api/atlas/dashboard/guilds/owned/expressions", "POST", payload, dashboardHeaders);
+    expect(result.status).toBe(409);
+    expect(result.body).toMatchObject({ code: "expression_limit", count: 50, limit: 50 });
+    expect(uploadAttempted).toBe(false);
+  });
+  it.each([{ discordStatus: 403, expectedStatus: 403, code: "discord_permission_denied" }, { discordStatus: 429, expectedStatus: 429, code: "discord_rate_limited" }])("returns a safe status when Discord refuses expression upload ($discordStatus)", async ({ discordStatus, expectedStatus, code }) => {
+    const baseFetch = dashboardFetch();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/guilds/owned?with_counts=true")) return new Response(JSON.stringify({ id: "owned", premium_tier: 0 }), { status: 200 });
+      if (url.endsWith("/guilds/owned/emojis") && init?.method === "POST") return new Response("{}", { status: discordStatus });
+      if (url.endsWith("/guilds/owned/emojis")) return new Response("[]", { status: 200 });
+      return baseFetch(input, init);
+    }));
+    const result = await requestJson("/api/atlas/dashboard/guilds/owned/expressions", "POST", payload, dashboardHeaders);
+    expect(result.status).toBe(expectedStatus);
+    expect(result.body.code).toBe(code);
+  });
+});
+
 
 describe("ATLAS subscription routes", () => {
   beforeEach(() => { vi.stubEnv("SUPABASE_ANON_KEY", "test-anon-key"); vi.stubEnv("DISCORD_BOT_TOKEN", "test-bot-token"); });
@@ -401,15 +504,16 @@ describe("ATLAS subscription routes", () => {
       if (url.includes("/rest/v1/atlas_subscription_plans")) return new Response(JSON.stringify([{ plan_key: "free", name: "Free", price_cents: 0, currency: "USD", billing_interval: "month", is_active: true }, { plan_key: "pro", name: "Pro", price_cents: 500, currency: "USD", billing_interval: "month", is_active: true }, { plan_key: "pro_max", name: "Pro Max", price_cents: 1000, currency: "USD", billing_interval: "month", is_active: true }]), { status: 200 });
       if (url.includes("/rest/v1/atlas_subscription_codes") && init?.method === "POST") {
         insertedCode = JSON.parse(String(init.body));
-        const safeRow = { id: "code-row", code_hint: insertedCode.code_hint, plan_key: insertedCode.plan_key, duration_days: insertedCode.duration_days, valid_from: insertedCode.valid_from, valid_until: insertedCode.valid_until, max_uses: insertedCode.max_uses, redeemed_count: 0, is_active: true, created_by: "owner-id", created_at: new Date().toISOString() };
+        const safeRow = { id: "11111111-1111-4111-8111-111111111111", code_hint: insertedCode.code_hint, plan_key: insertedCode.plan_key, duration_days: insertedCode.duration_days, valid_from: insertedCode.valid_from, valid_until: insertedCode.valid_until, max_uses: insertedCode.max_uses, redeemed_count: 0, is_active: true, created_by: "owner-id", created_at: new Date().toISOString() };
         return new Response(JSON.stringify([safeRow]), { status: 201 });
       }
-      if (url.includes("/rest/v1/atlas_subscription_codes?id=eq.code-row")) return new Response(JSON.stringify([{ id: "code-row", code_ciphertext: insertedCode.code_ciphertext }]), { status: 200 });
-      if (url.includes("/rest/v1/atlas_subscription_codes?id=eq.legacy-row")) return new Response(JSON.stringify([{ id: "legacy-row", code_ciphertext: null }]), { status: 200 });
-      if (url.includes("/rest/v1/atlas_subscription_codes?select=") && (init?.method || "GET") === "GET") return new Response(JSON.stringify([
-        { id: "code-row", code_hint: insertedCode.code_hint, plan_key: "pro", duration_days: 30, valid_from: "2026-12-25T00:00:00Z", valid_until: "2027-01-25T00:00:00Z", max_uses: 2, redeemed_count: 0, is_active: true, created_at: "2026-12-25T00:00:00Z", code_ciphertext: insertedCode.code_ciphertext },
-        { id: "legacy-row", code_hint: "ABCD", plan_key: "pro", duration_days: 30, valid_from: "2026-12-25T00:00:00Z", valid_until: "2027-01-25T00:00:00Z", max_uses: 1, redeemed_count: 0, is_active: true, created_at: "2026-12-25T00:00:00Z", code_ciphertext: null },
+      if (url.includes("/rest/v1/atlas_subscription_codes?id=eq.11111111-1111-4111-8111-111111111111") && init?.method !== "PATCH") return new Response(JSON.stringify([{ id: "11111111-1111-4111-8111-111111111111", code_ciphertext: insertedCode.code_ciphertext, deleted_at: null }]), { status: 200 });
+      if (url.includes("/rest/v1/atlas_subscription_codes?id=eq.22222222-2222-4222-8222-222222222222") && init?.method !== "PATCH") return new Response(JSON.stringify([{ id: "22222222-2222-4222-8222-222222222222", code_ciphertext: null, deleted_at: null }]), { status: 200 });
+      if (url.includes("/rest/v1/atlas_subscription_codes?deleted_at=is.null&select=") && (init?.method || "GET") === "GET") return new Response(JSON.stringify([
+        { id: "11111111-1111-4111-8111-111111111111", code_hint: insertedCode.code_hint, plan_key: "pro", duration_days: 30, valid_from: "2026-12-25T00:00:00Z", valid_until: "2027-01-25T00:00:00Z", max_uses: 2, redeemed_count: 0, is_active: true, created_at: "2026-12-25T00:00:00Z", code_ciphertext: insertedCode.code_ciphertext },
+        { id: "22222222-2222-4222-8222-222222222222", code_hint: "ABCD", plan_key: "pro", duration_days: 30, valid_from: "2026-12-25T00:00:00Z", valid_until: "2027-01-25T00:00:00Z", max_uses: 1, redeemed_count: 0, is_active: true, created_at: "2026-12-25T00:00:00Z", code_ciphertext: null },
       ]), { status: 200 });
+      if (url.includes("/rest/v1/atlas_subscription_codes?id=eq.11111111-1111-4111-8111-111111111111&deleted_at=is.null") && init?.method === "PATCH") return new Response(JSON.stringify([{ id: "11111111-1111-4111-8111-111111111111", ...JSON.parse(String(init.body)) }]), { status: 200 });
       throw new Error(`Unexpected mocked request: ${url}`);
     });
     vi.stubGlobal("fetch", upstream);
@@ -437,14 +541,25 @@ describe("ATLAS subscription routes", () => {
     expect(JSON.stringify(insertedCode)).not.toContain(result.body.code);
     const listed = await requestJson("/api/atlas/admin/subscription-codes", "GET", undefined, { cookie });
     expect(listed.status).toBe(200);
-    expect(listed.body[0]).toMatchObject({ id: "code-row", can_copy_code: true });
-    expect(listed.body[1]).toMatchObject({ id: "legacy-row", can_copy_code: false });
+    expect(listed.body[0]).toMatchObject({ id: "11111111-1111-4111-8111-111111111111", can_copy_code: true });
+    expect(listed.body[1]).toMatchObject({ id: "22222222-2222-4222-8222-222222222222", can_copy_code: false });
     expect(JSON.stringify(listed.body)).not.toContain(insertedCode.code_ciphertext);
-    const copied = await requestJson("/api/atlas/admin/subscription-codes/code-row/reveal", "POST", undefined, { cookie });
+    const copied = await requestJson("/api/atlas/admin/subscription-codes/11111111-1111-4111-8111-111111111111/reveal", "POST", undefined, { cookie });
     expect(copied.status).toBe(200);
     expect(copied.body).toEqual({ code: result.body.code });
-    const legacy = await requestJson("/api/atlas/admin/subscription-codes/legacy-row/reveal", "POST", undefined, { cookie });
+    const legacy = await requestJson("/api/atlas/admin/subscription-codes/22222222-2222-4222-8222-222222222222/reveal", "POST", undefined, { cookie });
     expect(legacy.status).toBe(410);
+    const paused = await requestJson("/api/atlas/admin/subscription-codes/11111111-1111-4111-8111-111111111111", "PATCH", { is_active: false }, { cookie });
+    expect(paused.status).toBe(200);
+    expect(paused.body).toMatchObject({ ok: true, is_active: false });
+    const resumed = await requestJson("/api/atlas/admin/subscription-codes/11111111-1111-4111-8111-111111111111", "PATCH", { is_active: true }, { cookie });
+    expect(resumed.status).toBe(200);
+    const archived = await requestJson("/api/atlas/admin/subscription-codes/11111111-1111-4111-8111-111111111111", "DELETE", undefined, { cookie });
+    expect(archived.status).toBe(200);
+    const mutations = upstream.mock.calls.filter(([url]) => String(url).includes("atlas_subscription_codes?id=eq.11111111-1111-4111-8111-111111111111&deleted_at=is.null"));
+    expect(mutations.map(([, init]) => [init?.method, JSON.parse(String(init?.body))])).toEqual([["PATCH", { is_active: false }], ["PATCH", { is_active: true }], ["PATCH", { is_active: false, deleted_at: expect.any(String) }]]);
+    expect(mutations.every(([, init]) => init?.method !== "DELETE")).toBe(true);
+    expect(upstream.mock.calls.some(([url, init]) => String(url).includes("audit_logs") && JSON.stringify(init?.body).includes("subscription_code.archived"))).toBe(true);
     expect(upstream).toHaveBeenCalled();
   });
 

@@ -56,6 +56,16 @@ async def send_setup_message(bot: commands.Bot, guild: discord.Guild, recipient:
         except (discord.Forbidden, discord.HTTPException):
             log.info("Could not DM the bot adder in guild %s; trying a server channel", guild.id)
 
+    # In a public fallback, be explicit: joining does not create/configure service
+    # channels. An administrator must choose a setup button to do that.
+    fallback = embed.copy()
+    fallback.description = (
+        f"وصل بوت ATLAS إلى سيرفر {guild.name} والخدمات جاهزة للإعداد.\n\n"
+        "لم تُنشأ قنوات الخدمات تلقائياً. لبدء الإعداد، اضغط زر الخدمة المطلوبة "
+        "أو «جهّز الكل»؛ يلزم أن يكون لديك Administrator، وأن يملك البوت إدارة القنوات.\n\n"
+        f"{embed.description or ''}"
+    )[:4096]
+
     channels = []
     if guild.system_channel is not None:
         channels.append(guild.system_channel)
@@ -65,7 +75,7 @@ async def send_setup_message(bot: commands.Bot, guild: discord.Guild, recipient:
         if not perms or not (perms.view_channel and perms.send_messages):
             continue
         try:
-            await channel.send(embed=embed, view=view)
+            await channel.send(embed=fallback, view=view)
             return "channel"
         except (discord.Forbidden, discord.HTTPException):
             continue
@@ -125,13 +135,10 @@ class Onboarding(commands.Cog):
                 if entry.target and entry.target.id == self.bot.user.id:
                     adder = entry.user
                     break
-        except discord.HTTPException:
-            pass
-        if adder is None:
-            try:
-                adder = await self.bot.fetch_user(guild.owner_id)
-            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                adder = None
+        except discord.Forbidden:
+            log.warning("Cannot inspect bot-add audit log for guild %s (View Audit Log permission unavailable)", guild.id)
+        except discord.HTTPException as exc:
+            log.warning("Audit-log lookup failed for guild %s (%s)", guild.id, type(exc).__name__)
         delivery = await send_setup_message(self.bot, guild, adder)
         if delivery == "unavailable":
             log.warning("Could not send a setup message by DM or in a server channel for guild %s", guild.id)
