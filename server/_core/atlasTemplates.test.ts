@@ -95,6 +95,7 @@ it("requires a signed-in user and validates managed template metadata", async ()
 });
 
 it("stores a validated HTTPS banner and category when a member adds a template", async () => {
+  vi.stubEnv("SUPABASE_URL", "https://kemytozgjptqzdetveun.supabase.co");
   const db = vi.fn(async (path: string) => path.startsWith("site_settings?") ? [{ value: "ألعاب\nمجتمع" }] : []);
   const discord = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ name: "Discord title", description: "Discord description" }));
   vi.stubGlobal("fetch", discord);
@@ -102,12 +103,12 @@ it("stores a validated HTTPS banner and category when a member adds a template",
   try {
     const response = await realFetch(`${url}/api/atlas/dashboard/templates/manage`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ link: "https://discord.new/abc123", title: "My template", description: "A description", tags: ["games"], category: "ألعاب", banner_url: "https://cdn.example.org/banner.png" }),
+      body: JSON.stringify({ link: "https://discord.new/abc123", title: "My template", description: "A description", tags: ["games"], category: "ألعاب", banner_url: "https://kemytozgjptqzdetveun.supabase.co/storage/v1/object/public/atlas-media/banner.webp", preview_image_url: "https://kemytozgjptqzdetveun.supabase.co/storage/v1/object/public/atlas-media/preview.webp" }),
     });
     expect(response.status).toBe(200);
     const insert = db.mock.calls.find(([path, init]) => path === "atlas_server_templates" && init?.method === "POST");
-    expect(JSON.parse(String(insert?.[1]?.body))).toMatchObject({ title: "My template", category: "ألعاب", banner_url: "https://cdn.example.org/banner.png", tags: ["games"], submitted_by: "member-1" });
-  } finally { await stop(server); vi.unstubAllGlobals(); }
+    expect(JSON.parse(String(insert?.[1]?.body))).toMatchObject({ title: "My template", category: "ألعاب", banner_url: "https://kemytozgjptqzdetveun.supabase.co/storage/v1/object/public/atlas-media/banner.webp", preview_image_url: "https://kemytozgjptqzdetveun.supabase.co/storage/v1/object/public/atlas-media/preview.webp", tags: ["games"], submitted_by: "member-1" });
+  } finally { await stop(server); vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
 });
 
 it("rejects categories not configured by the administrator", async () => {

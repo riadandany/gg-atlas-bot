@@ -1,13 +1,14 @@
-import { Crown, LayoutDashboard, PanelsTopLeft, ShoppingBag } from "lucide-react";
+import { CircleHelp, Crown, LayoutDashboard, PanelsTopLeft, ShoppingBag } from "lucide-react";
 import { Link } from "wouter";
 
-export type AtlasNavKey = "servers" | "templates" | "subscriptions" | "store";
+export type AtlasNavKey = "servers" | "templates" | "subscriptions" | "store" | "help";
 
 const items = [
   { id: "servers" as const, href: "/dashboard", label: "سيرفراتي", Icon: LayoutDashboard },
   { id: "templates" as const, href: "/templates", label: "القوالب", Icon: PanelsTopLeft },
   { id: "subscriptions" as const, href: "/subscriptions", label: "الاشتراكات", Icon: Crown },
   { id: "store" as const, href: "/store", label: "المتجر", Icon: ShoppingBag },
+  { id: "help" as const, href: "/help", label: "المساعدة", Icon: CircleHelp },
 ];
 
 export default function AtlasBottomNav({ active }: { active: AtlasNavKey }) {

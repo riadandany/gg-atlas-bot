@@ -11,6 +11,7 @@ const TABLE = "atlas_server_templates";
 const LIKES = "atlas_template_likes";
 const RATINGS = "atlas_template_ratings";
 const COMMENTS = "atlas_template_comments";
+const FOLLOWS = "atlas_template_follows";
 const CODE = /^(?:https:\/\/)?(?:discord\.new\/|discord(?:app)?\.com\/template\/)([A-Za-z0-9]{2,32})\/?$/;
 const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
 
@@ -40,20 +41,28 @@ export function registerAtlasTemplates(app: Express, { db, auth, allow, sameOrig
     if ((await db(`${TABLE}?code=eq.${code}&select=id`))?.length) return res.status(409).json({ error: "هذا القالب مضاف من قبل." });
     if (status === "pending" && (await db(`${TABLE}?submitted_by=eq.${encodeURIComponent(owner)}&status=eq.pending&select=id`))?.length >= 3)
       return res.status(429).json({ error: "لديك 3 قوالب بانتظار المراجعة." });
-    await db(TABLE, { method: "POST", body: JSON.stringify({ code, title: String(info.name).slice(0, 100), description: String(info.description || "").slice(0, 200), status, submitted_by: owner, tags: [], category: "عام", banner_url: null, is_visible: true }) });
+    await db(TABLE, { method: "POST", body: JSON.stringify({ code, title: String(info.name).slice(0, 100), description: String(info.description || "").slice(0, 200), status, submitted_by: owner, tags: [], category: "عام", banner_url: null, preview_image_url: null, is_visible: true }) });
     return res.json({ status });
   }
 
-  const list = (filter: string) => db(`${TABLE}?${filter}select=id,code,title,description,status,tags,category,banner_url,is_visible,submitted_by,created_at&order=created_at.desc&limit=100`);
+  const list = (filter: string) => db(`${TABLE}?${filter}select=id,code,title,description,status,tags,category,banner_url,preview_image_url,is_visible,submitted_by,created_at&order=created_at.desc&limit=100`);
   const managedFields = (body: any) => {
     const title = typeof body?.title === "string" ? body.title.trim() : "";
     const description = typeof body?.description === "string" ? body.description.trim() : "";
     const tags = body?.tags;
     const category = typeof body?.category === "string" ? body.category.trim() : "عام";
     const bannerUrl = typeof body?.banner_url === "string" ? body.banner_url.trim() : "";
-    const validBanner = !bannerUrl || (() => { try { const url = new URL(bannerUrl); return url.protocol === "https:" && /^https:\/\//.test(bannerUrl) && url.hostname.length > 0; } catch { return false; } })();
-    if (!title || title.length > 100 || description.length > 1000 || !Array.isArray(tags) || tags.length > 10 || tags.some((tag: unknown) => typeof tag !== "string" || tag.trim().length < 1 || tag.trim().length > 32) || !category || category.length > 50 || !validBanner || bannerUrl.length > 1000) return null;
-    return { title, description, category, banner_url: bannerUrl || null, tags: [...new Set(tags.map((tag: string) => tag.trim().replace(/^#/, "")))] };
+    const previewUrl = typeof body?.preview_image_url === "string" ? body.preview_image_url.trim() : "";
+    const uploadedImage = (value: string) => {
+      if (!value) return true;
+      try {
+        const url = new URL(value);
+        const base = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
+        return url.protocol === "https:" && url.pathname.startsWith("/storage/v1/object/public/atlas-media/") && Boolean(base) && url.host === new URL(base).host;
+      } catch { return false; }
+    };
+    if (!title || title.length > 100 || description.length > 1000 || !Array.isArray(tags) || tags.length > 10 || tags.some((tag: unknown) => typeof tag !== "string" || tag.trim().length < 1 || tag.trim().length > 32) || !category || category.length > 50 || !uploadedImage(bannerUrl) || !uploadedImage(previewUrl) || bannerUrl.length > 1000 || previewUrl.length > 1000) return null;
+    return { title, description, category, banner_url: bannerUrl || null, preview_image_url: previewUrl || null, tags: [...new Set(tags.map((tag: string) => tag.trim().replace(/^#/, "")))] };
   };
   const withAuthors = async (templates: any[]) => {
     const userIds = [...new Set(templates.map((template) => template.submitted_by).filter((id): id is string => typeof id === "string" && id !== "admin"))];
@@ -115,7 +124,7 @@ export function registerAtlasTemplates(app: Express, { db, auth, allow, sameOrig
     res.json({ ok: true });
   }));
   app.get("/api/atlas/public/templates", guard(async (_req, res) => {
-    const templates = await db(`${TABLE}?status=eq.approved&is_visible=eq.true&select=id,code,title,description,status,tags,category,banner_url,is_visible,submitted_by,created_at&order=created_at.desc&limit=100`);
+    const templates = await db(`${TABLE}?status=eq.approved&is_visible=eq.true&select=id,code,title,description,status,tags,category,banner_url,preview_image_url,is_visible,submitted_by,created_at&order=created_at.desc&limit=100`);
     res.json({ templates: await withAuthors(Array.isArray(templates) ? templates : []) });
   }));
   app.get("/api/atlas/public/templates/:code", guard(async (req, res) => {
@@ -173,6 +182,37 @@ export function registerAtlasTemplates(app: Express, { db, auth, allow, sameOrig
   app.post("/api/atlas/public/templates/:id/rating", mutate(RATINGS, "rating"));
   app.post("/api/atlas/public/templates/:id/comments", mutate(COMMENTS, "comment"));
 
+  app.get("/api/atlas/dashboard/template-profile", guard(async (req, res) => {
+    const me = await user(req, res); if (!me) return;
+    const templates = await db(`${TABLE}?submitted_by=eq.${encodeURIComponent(me.userId)}&select=id,code,title,description,status,tags,category,banner_url,preview_image_url,is_visible,submitted_by,created_at&order=created_at.desc&limit=100`);
+    const ids = (Array.isArray(templates) ? templates : []).map((item: any) => item.id).filter((id: string) => isUuid(id));
+    const comments = ids.length ? await db(`${COMMENTS}?template_id=in.(${ids.join(",")})&select=id,template_id,body,created_at&order=created_at.desc&limit=100`) : [];
+    const [followers, following] = await Promise.all([
+      db(`${FOLLOWS}?followed_id=eq.${encodeURIComponent(me.userId)}&select=follower_id,created_at&order=created_at.desc&limit=100`),
+      db(`${FOLLOWS}?follower_id=eq.${encodeURIComponent(me.userId)}&select=followed_id,created_at&order=created_at.desc&limit=100`),
+    ]);
+    const followerIds = (Array.isArray(followers) ? followers : []).map((row: any) => row.follower_id).filter((value: unknown): value is string => typeof value === "string");
+    const profiles = followerIds.length ? await db(`atlas_discord_users?user_id=in.(${followerIds.map(encodeURIComponent).join(",")})&select=user_id,username,display_name,avatar_url`) : [];
+    const profileMap = new Map<string, any>((Array.isArray(profiles) ? profiles : []).map((profile: any) => [String(profile.user_id), profile]));
+    const namedFollowers = (Array.isArray(followers) ? followers : []).map((row: any) => { const profile = profileMap.get(String(row.follower_id)); return { follower_id: row.follower_id, display_name: profile?.display_name || profile?.username || "عضو", avatar_url: profile?.avatar_url || null }; });
+    res.json({ templates: templates || [], comments: comments || [], followers: namedFollowers, following: following || [] });
+  }));
+  app.get("/api/atlas/public/template-users/:id", guard(async (req, res) => {
+    const id = String(req.params.id); if (!id || id.length > 100) return res.status(400).json({ error: "معرّف المستخدم غير صالح." });
+    const [followers, me] = await Promise.all([db(`${FOLLOWS}?followed_id=eq.${encodeURIComponent(id)}&select=follower_id&limit=1000`), user(req, res).catch(() => null)]);
+    const following = me ? await db(`${FOLLOWS}?follower_id=eq.${encodeURIComponent(me.userId)}&followed_id=eq.${encodeURIComponent(id)}&select=follower_id`) : [];
+    res.json({ followerCount: Array.isArray(followers) ? followers.length : 0, following: Boolean(following?.length) });
+  }));
+  app.post("/api/atlas/public/template-users/:id/follow", guard(async (req, res) => {
+    if (!sameOrigin(req)) return res.status(403).json({ error: "طلب مرفوض." });
+    const target = String(req.params.id), me = await signedUser(req, res); if (!me) return;
+    if (!target || target === me.userId || target.length > 100) return res.status(400).json({ error: "لا يمكن متابعة هذا الحساب." });
+    const exists = await db(`${FOLLOWS}?follower_id=eq.${encodeURIComponent(me.userId)}&followed_id=eq.${encodeURIComponent(target)}&select=follower_id`);
+    if (exists?.length) await db(`${FOLLOWS}?follower_id=eq.${encodeURIComponent(me.userId)}&followed_id=eq.${encodeURIComponent(target)}`, { method: "DELETE" });
+    else await db(FOLLOWS, { method: "POST", body: JSON.stringify({ follower_id: me.userId, followed_id: target }) });
+    res.json({ following: !exists?.length });
+  }));
+
   app.post("/api/atlas/dashboard/templates", guard(async (req, res) => { if (!sameOrigin(req)) return res.status(403).json({ error: "طلب مرفوض." }); const me = await user(req, res); if (me) await add(req, res, me.userId, "pending"); }));
   app.get("/api/atlas/admin/templates", auth, allow("settings:write"), guard(async (_req, res) => res.json({ templates: await withAuthors(await list("")) })));
   app.post("/api/atlas/admin/templates", auth, allow("settings:write"), guard(async (req, res) => { if (!sameOrigin(req)) return res.status(403).json({ error: "طلب مرفوض." }); await add(req, res, "admin", "approved"); }));
@@ -180,5 +220,18 @@ export function registerAtlasTemplates(app: Express, { db, auth, allow, sameOrig
     const id = String(req.params.id), action = req.params.action;
     if (!sameOrigin(req) || !isUuid(id) || !["approve", "delete"].includes(String(action))) return res.status(400).json({ error: "طلب غير صالح." });
     await db(`${TABLE}?id=eq.${id}`, action === "delete" ? { method: "DELETE" } : { method: "PATCH", body: JSON.stringify({ status: "approved" }) }); res.json({ ok: true });
+  }));
+  app.patch("/api/atlas/admin/templates/:id", auth, allow("settings:write"), guard(async (req, res) => {
+    const id = String(req.params.id); if (!sameOrigin(req) || !isUuid(id)) return res.status(400).json({ error: "طلب غير صالح." });
+    const fields = managedFields(req.body);
+    if (!fields || typeof req.body?.is_visible !== "boolean") return res.status(400).json({ error: "بيانات القالب غير صالحة." });
+    await db(`${TABLE}?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ ...fields, is_visible: req.body.is_visible }) });
+    res.json({ ok: true });
+  }));
+  app.delete("/api/atlas/admin/templates/:id/comments/:commentId", auth, allow("settings:write"), guard(async (req, res) => {
+    const id = String(req.params.id), commentId = String(req.params.commentId);
+    if (!sameOrigin(req) || !isUuid(id) || !isUuid(commentId)) return res.status(400).json({ error: "طلب غير صالح." });
+    await db(`${COMMENTS}?id=eq.${commentId}&template_id=eq.${id}`, { method: "DELETE" });
+    res.json({ ok: true });
   }));
 }

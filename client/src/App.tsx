@@ -12,6 +12,7 @@ import "@/styles/atlasLayoutPolish.css";
 const Home = lazy(() => import("@/pages/Home"));
 const Subscriptions = lazy(() => import("@/pages/Subscriptions"));
 const Templates = lazy(() => import("@/pages/Templates"));
+const Help = lazy(() => import("@/pages/Help"));
 const Status = lazy(() => import("@/pages/Status"));
 const Gallery = lazy(() => import("@/pages/Gallery"));
 const Team = lazy(() => import("@/pages/Team"));
@@ -32,6 +33,7 @@ function SiteNavigation() {
   const active: AtlasNavKey = location.startsWith("/dashboard") ? "servers"
     : location.startsWith("/templates") ? "templates"
     : location.startsWith("/subscriptions") ? "subscriptions"
+    : location.startsWith("/help") ? "help"
     : "store";
   return <AtlasBottomNav active={active}/>;
 }
@@ -44,6 +46,7 @@ export default function App() {
       <Route path="/subscriptions" component={Subscriptions} />
       <Route path="/store" component={Store} />
       <Route path="/templates" component={Templates} />
+      <Route path="/help" component={Help} />
       <Route path="/status" component={Status} />
       <Route path="/gallery" component={Gallery} />
       <Route path="/team" component={Team} />

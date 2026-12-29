@@ -2,6 +2,7 @@
 import logging
 
 import discord
+from discord import app_commands
 from discord.ext import commands
 
 from template_rules import parse_code, safe_bits
@@ -15,12 +16,20 @@ class Confirm(discord.ui.View):
         self.owner_id, self.ok = owner_id, False
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        return interaction.user.id == self.owner_id
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("هذا التأكيد لصاحب الطلب فقط.", ephemeral=True)
+            return False
+        return True
 
     @discord.ui.button(label="تأكيد التطبيق", style=discord.ButtonStyle.success)
     async def yes(self, interaction: discord.Interaction, _) -> None:
         self.ok = True
         await interaction.response.edit_message(content="⏳ جارٍ التطبيق...", view=None)
+        self.stop()
+
+    @discord.ui.button(label="إلغاء", style=discord.ButtonStyle.secondary)
+    async def no(self, interaction: discord.Interaction, _) -> None:
+        await interaction.response.edit_message(content="أُلغي تطبيق القالب.", view=None)
         self.stop()
 
 
@@ -55,6 +64,46 @@ class Templates(commands.Cog):
             await ctx.reply("تعذر جلب القالب أو تطبيقه. تأكد من الرابط وصلاحيات البوت.")
         finally:
             self.busy.discard(ctx.guild.id)
+
+    @app_commands.command(name="apply-template", description="معاينة رمز قالب Discord وتأكيد تطبيقه")
+    @app_commands.guild_only()
+    @app_commands.describe(code="رمز القالب مثل j5hkSAbmYbSr أو رابط discord.new")
+    async def apply_template(self, interaction: discord.Interaction, code: app_commands.Range[str, 2, 100]) -> None:
+        parsed = parse_code(code)
+        if not parsed:
+            return await interaction.response.send_message("الرمز غير صالح. أدخل رمزاً مثل `j5hkSAbmYbSr` أو رابط discord.new.", ephemeral=True)
+        guild = interaction.guild
+        if guild is None:
+            return await interaction.response.send_message("هذا الأمر يعمل داخل السيرفر فقط.", ephemeral=True)
+        if guild.owner_id != interaction.user.id:
+            return await interaction.response.send_message("تطبيق القالب متاح لمالك السيرفر فقط.", ephemeral=True)
+        if guild.id in self.busy:
+            return await interaction.response.send_message("يوجد تطبيق قالب قيد التنفيذ حالياً.", ephemeral=True)
+        self.busy.add(guild.id)
+        try:
+            data = (await self.bot.http.get_template(parsed))["serialized_source_guild"]
+            roles = [r for r in data.get("roles", []) if r.get("name") != "@everyone"]
+            channels = data.get("channels", [])
+            view = Confirm(interaction.user.id)
+            await interaction.response.send_message(
+                f"القالب `{parsed}` يحتوي **{len(roles)}** رتبة و**{len(channels)}** قناة. "
+                "لن يُحذف أي شيء موجود. هل تريد تفعيل هذا القالب؟", view=view, ephemeral=True)
+            message = await interaction.original_response()
+            timed_out = await view.wait()
+            if not view.ok:
+                if timed_out:
+                    await message.edit(content="انتهت مهلة التأكيد؛ لم يتم تطبيق القالب.", view=None)
+                return
+            done, failed = await self.build(guild, data)
+            await message.edit(content=f"✅ اكتمل تطبيق القالب: أُنشئ {done} عنصرًا، وتعذر {failed}. لم يُحذف محتوى موجود.", view=None)
+        except (discord.HTTPException, KeyError, TypeError):
+            log.exception("Slash template failed in guild %s", guild.id)
+            if interaction.response.is_done():
+                await interaction.followup.send("تعذر جلب القالب أو تطبيقه. تحقق من الرمز وصلاحيات البوت.", ephemeral=True)
+            else:
+                await interaction.response.send_message("تعذر جلب القالب أو تطبيقه. تحقق من الرمز وصلاحيات البوت.", ephemeral=True)
+        finally:
+            self.busy.discard(guild.id)
 
     async def build(self, guild: discord.Guild, data: dict) -> tuple[int, int]:
         allowed = guild.me.guild_permissions.value

@@ -59,7 +59,7 @@ class VoiceSpeaker(commands.GroupCog, group_name="voice", group_description="ا�
     async def synthesize(self, guild_id: int, text: str) -> list[bytes]:
         """Groq أولاً، وإذا المفتاح ناقص أو فشل نستخدم الصوت المجاني."""
         key = os.getenv("GROQ_API_KEY", "").strip()
-        if not key:
+        if not key or not self._session or self._session.closed:
             log.info("TTS generation started: provider=edge-tts")
             return [await self._free_tts(text)]
         voice = await self.bot.db.get(guild_id, "tts_voice") or "fahad"
@@ -79,8 +79,8 @@ class VoiceSpeaker(commands.GroupCog, group_name="voice", group_description="ا�
                     data = await response.read()
                     audio.append(data)
                     log.info("TTS download complete: provider=groq part=%s/%s bytes=%s", index, len(parts), len(data))
-            except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
-                log.warning("Groq TTS request/download failed: provider=groq part=%s/%s error=%s; using edge-tts", index, len(parts), type(exc).__name__)
+            except Exception as exc:
+                log.warning("Groq TTS request/download failed: provider=groq part=%s/%s error=%s; using edge-tts", index, len(parts), type(exc).__name__, exc_info=True)
                 return [await self._free_tts(text)]
         if not audio:
             return [await self._free_tts(text)]
@@ -165,6 +165,9 @@ class VoiceSpeaker(commands.GroupCog, group_name="voice", group_description="ا�
             suffix = audio_suffix(audio)
         except ValueError as exc:
             raise SpeakError("صيغة الصوت المولّد غير مدعومة؛ أعد المحاولة أو تحقق من خدمة الصوت.") from exc
+        ffmpeg = self._ffmpeg()
+        if not ffmpeg or not shutil.which(ffmpeg):
+            raise SpeakError("الصوت وُلّد لكن FFmpeg غير مثبت أو غير ظاهر في PATH على استضافة البوت.")
         log.info("FFmpeg playback preparation: guild=%s format=%s bytes=%s", guild.id, suffix[1:], len(audio))
         fd, path = tempfile.mkstemp(suffix=suffix)
         try:
@@ -179,7 +182,7 @@ class VoiceSpeaker(commands.GroupCog, group_name="voice", group_description="ا�
             try:
                 log.info("FFmpeg playback started: guild=%s format=%s", guild.id, suffix[1:])
                 voice.play(discord.FFmpegPCMAudio(
-                    path, executable=self._ffmpeg() or "ffmpeg", options="-vn"), after=_after)
+                    path, executable=ffmpeg, options="-vn"), after=_after)
             except discord.ClientException as exc:
                 log.warning("Discord voice play rejected: guild=%s error=%s", guild.id, type(exc).__name__)
                 raise SpeakError("البوت مشغول بصوت ثاني. جرّب بعد لحظة.") from exc
