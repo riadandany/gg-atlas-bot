@@ -1058,12 +1058,14 @@ export function registerAtlasApi(app: Express) {
       "announcement_enabled",
       "announcement_text",
       "announcement_url",
+      "template_categories",
     ]);
     if (!Array.isArray(entries) || entries.length > 60) return res.status(400).json({ error: "بيانات الإعدادات غير صحيحة" });
     try {
       for (const row of entries) {
         if (typeof row?.key !== "string" || !publicKeys.has(row.key)) continue;
         if (JSON.stringify(row.value ?? null).length > (row.key === "plan_access" ? 8000 : 3000)) return res.status(400).json({ error: "إحدى قيم الإعدادات طويلة جداً." });
+        if (row.key === "template_categories" && (typeof row.value !== "string" || row.value.length > 1500 || row.value.split(/[\n,،]/).map((value: string) => value.trim()).filter(Boolean).length > 30 || row.value.split(/[\n,،]/).some((value: string) => value.trim().length > 40))) return res.status(400).json({ error: "أدخل حتى 30 فئة، على ألا يتجاوز اسم الفئة 40 حرفاً." });
         if (row.key === "announcement_enabled" && row.value !== "true" && row.value !== "false") return res.status(400).json({ error: "قيمة تفعيل الإعلان غير صالحة." });
         if (row.key === "announcement_text" && (typeof row.value !== "string" || row.value.length > 280)) return res.status(400).json({ error: "نص الإعلان يجب ألا يتجاوز 280 حرفاً." });
         if (row.key === "announcement_url" && (typeof row.value !== "string" || (row.value.trim() && (() => { try { const url = new URL(row.value.trim()); return !["http:", "https:"].includes(url.protocol) || !url.hostname; } catch { return true; } })()))) return res.status(400).json({ error: "رابط الإعلان يجب أن يكون HTTP أو HTTPS صالحاً." });

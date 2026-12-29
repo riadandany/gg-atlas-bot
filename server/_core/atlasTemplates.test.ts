@@ -93,3 +93,67 @@ it("requires a signed-in user and validates managed template metadata", async ()
     const invalid = await realFetch(`${signed.url}/api/atlas/dashboard/templates/manage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, title: "" }) }); expect(invalid.status).toBe(400);
   } finally { await Promise.all([stop(anonymous.server), stop(signed.server)]); }
 });
+
+it("stores a validated HTTPS banner and category when a member adds a template", async () => {
+  const db = vi.fn(async (path: string) => path.startsWith("site_settings?") ? [{ value: "ألعاب\nمجتمع" }] : []);
+  const discord = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ name: "Discord title", description: "Discord description" }));
+  vi.stubGlobal("fetch", discord);
+  const { server, url } = start(db, { user: async () => ({ userId: "member-1" }) });
+  try {
+    const response = await realFetch(`${url}/api/atlas/dashboard/templates/manage`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ link: "https://discord.new/abc123", title: "My template", description: "A description", tags: ["games"], category: "ألعاب", banner_url: "https://cdn.example.org/banner.png" }),
+    });
+    expect(response.status).toBe(200);
+    const insert = db.mock.calls.find(([path, init]) => path === "atlas_server_templates" && init?.method === "POST");
+    expect(JSON.parse(String(insert?.[1]?.body))).toMatchObject({ title: "My template", category: "ألعاب", banner_url: "https://cdn.example.org/banner.png", tags: ["games"], submitted_by: "member-1" });
+  } finally { await stop(server); vi.unstubAllGlobals(); }
+});
+
+it("rejects categories not configured by the administrator", async () => {
+  const db = vi.fn(async (path: string) => path.startsWith("site_settings?") ? [{ value: "ألعاب\nمجتمع" }] : []);
+  const discord = vi.fn<typeof fetch>();
+  vi.stubGlobal("fetch", discord);
+  const { server, url } = start(db, { user: async () => ({ userId: "member-1" }) });
+  try {
+    const response = await realFetch(`${url}/api/atlas/dashboard/templates/manage`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ link: "https://discord.new/abc123", title: "My template", description: "", tags: [], category: "تصنيف عشوائي", banner_url: "" }),
+    });
+    expect(response.status).toBe(400);
+    expect(discord).not.toHaveBeenCalled();
+    expect(db.mock.calls.some(([path, init]) => path === "atlas_server_templates" && init?.method === "POST")).toBe(false);
+  } finally { await stop(server); vi.unstubAllGlobals(); }
+});
+
+it("rejects non-HTTPS template banners before contacting Discord", async () => {
+  const db = vi.fn(async () => []);
+  const discord = vi.fn<typeof fetch>();
+  vi.stubGlobal("fetch", discord);
+  const { server, url } = start(db, { user: async () => ({ userId: "member-1" }) });
+  try {
+    const response = await realFetch(`${url}/api/atlas/dashboard/templates/manage`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ link: "https://discord.new/abc123", title: "My template", description: "", tags: [], category: "ألعاب", banner_url: "http://example.org/banner.png" }),
+    });
+    expect(response.status).toBe(400);
+    expect(discord).not.toHaveBeenCalled();
+    expect(db).not.toHaveBeenCalled();
+  } finally { await stop(server); vi.unstubAllGlobals(); }
+});
+
+it("returns template category, banner, date, and author profile in the public library", async () => {
+  const createdAt = "2026-12-01T12:00:00.000Z";
+  const template = { id: "template-1", code: "abc123", title: "My template", description: "Details", status: "approved", tags: ["games"], category: "ألعاب", banner_url: "https://cdn.example.org/banner.png", is_visible: true, submitted_by: "member-1", created_at: createdAt };
+  const db = vi.fn(async (path: string) => {
+    if (path.startsWith("atlas_server_templates?status=eq.approved")) return [template];
+    if (path.startsWith("atlas_discord_users?")) return [{ user_id: "member-1", username: "hamza", display_name: "Hamza", avatar_url: "https://cdn.example.org/avatar.png" }];
+    return [];
+  });
+  const { server, url } = start(db);
+  try {
+    const response = await realFetch(`${url}/api/atlas/public/templates`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ templates: [{ ...template, author: { username: "hamza", display_name: "Hamza", avatar_url: "https://cdn.example.org/avatar.png" } }] });
+  } finally { await stop(server); }
+});
