@@ -16,16 +16,15 @@ export default function AdminTemplates({ api }: { api: Api }) {
     title: edit.title, description: edit.description, category: edit.category || "عام", tags: (edit.tags || []).map(t => t.trim()).filter(Boolean),
     banner_url: edit.banner_url || "", preview_image_url: edit.preview_image_url || "", is_visible: edit.is_visible !== false,
   }), "تم حفظ التعديل ✓");
-  const statuses = Array.from(new Set(rows.map(r => r.status))).sort();
-  const hiddenCount = rows.filter(r => r.is_visible === false).length;
-  const shown = rows.filter(r => (filter === "all" ? true : filter === "hidden" ? r.is_visible === false : r.status === filter)
+  const shown = rows.filter(r => (filter === "all" || (filter === "pending" ? r.status === "pending" : r.is_visible === false))
     && `${r.title} ${r.code} ${r.author?.display_name || ""}`.toLowerCase().includes(query.trim().toLowerCase()));
+
   const pending = rows.filter(r => r.status === "pending");
 
   return <div className="admin-card admin-form">
     <header className="admin-subhead"><div><h2>القوالب ({rows.length})</h2><p>مراجعة وتعديل وإخفاء وحذف كل القوالب.</p></div></header>
     <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="ابحث بالاسم أو الرمز أو الناشر" />
-    <select value={filter} onChange={e => setFilter(e.target.value)}><option value="all">الكل ({rows.length})</option>{statuses.map(status => <option key={status} value={status}>{status === "pending" ? "بانتظار المراجعة" : status === "approved" ? "معتمدة" : status === "rejected" ? "مرفوضة" : status} ({rows.filter(r => r.status === status).length})</option>)}<option value="hidden">المخفية ({hiddenCount})</option></select>
+    <select value={filter} onChange={e => setFilter(e.target.value)}><option value="all">الكل ({rows.length})</option><option value="pending">بانتظار المراجعة ({pending.length})</option><option value="hidden">المخفية ({rows.filter(r => r.is_visible === false).length})</option></select>
     {pending.length > 0 && <button type="button" onClick={() => { if (window.confirm(`قبول ${pending.length} قالب دون مراجعة فردية؟`)) void run(Promise.all(pending.map(r => api(`templates/${r.id}/approve`, "POST", {}))), "تم القبول ✓"); }}>قبول كل المعلّق</button>}
     {note && <p role="status">{note}</p>}
     {shown.map(r => <div className="admin-feature" key={r.id}>

@@ -4,6 +4,7 @@ import { registerBotAdmin, registerBotSync } from "./atlasBotSync.js";
 import { registerAtlasMedia } from "./atlasMedia.js";
 import { registerAtlasTemplates } from "./atlasTemplates.js";
 import { registerAtlasStore } from "./atlasStore.js";
+import { registerServerManage } from "./atlasServerManage.js";
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response, NextFunction } from "express";
 import { parse as parseCookie } from "cookie";
@@ -570,6 +571,7 @@ export function registerAtlasApi(app: Express) {
   registerThemes(app, { db, auth, allow, sameOrigin });
   registerBotSync(app, { db, guildAuth: dashboardGuildAuth, botInGuild: requireAtlasBotInGuild, sameOrigin });
   registerAtlasStore(app, { db, auth, allow, sameOrigin, dashboardUserAuth: (req, res) => dashboardUserAuth(req, res, true) });
+  registerServerManage(app, { db, auth, sameOrigin });
   app.post("/api/atlas/webhooks/discord-post", async (req, res) => {
     const secret = process.env.ATLAS_DISCORD_WEBHOOK_SECRET || "";
     const stamp = req.get("x-atlas-timestamp") || "";

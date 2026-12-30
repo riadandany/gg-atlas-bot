@@ -130,7 +130,7 @@ export function createAtlasStore(deps: StoreDeps) {
     purchase: async (req: Request, res: Response) => {
       const identity = await user(req, res); if (!identity) return;
       const input = validatePurchase(req.body); if (!input) return fail(res, 400, "invalid_input", "بيانات الشراء غير صالحة.");
-      try { return res.json(await serviceRoleRpc(db, "atlas_store_purchase", { p_discord_id: identity.discordId, p_product_id: input.product_id, p_idempotency_key: input.idempotency_key })); }
+      try { return res.json(await serviceRoleRpc(db, "atlas_store_purchase", { p_discord_id: identity.discordId, p_product_id: input.product_id, p_idempotency_key: input.idempotency_key, p_user_id: identity.userId })); }
       catch (e) { const err = safeRpcError(e, "purchase_failed"); return fail(res, rpcStatus(e), err.code, err.error === "purchase_failed" ? "تعذر إتمام الشراء." : err.error); }
     },
     equip: async (req: Request, res: Response) => {
@@ -201,11 +201,19 @@ export function createAtlasStore(deps: StoreDeps) {
     adminProductCreate: async (req: Request, res: Response) => {
       if (!adminAllowed(req, res)) return;
       const b = req.body;
-      const valid = object(b) && typeof b.slug === "string" && SLUG.test(b.slug) && typeof b.name === "string" && b.name.trim().length > 0 && b.name.length <= 120 && Number.isSafeInteger(b.price_credits) && Number(b.price_credits) >= 0 && (b.category_id === null || b.category_id === undefined || typeof b.category_id === "string" && UUID.test(b.category_id)) && (b.slot === undefined || b.slot === null || typeof b.slot === "string" && /^[a-z][a-z0-9_-]{0,39}$/.test(b.slot)) && (b.kind === undefined || b.kind === "cosmetic") && (b.metadata === undefined || object(b.metadata) && JSON.stringify(b.metadata).length <= 5000);
+      const kind = b?.kind === "subscription" ? "subscription" : "cosmetic";
+      const valid = object(b) && typeof b.slug === "string" && SLUG.test(b.slug) && typeof b.name === "string" && b.name.trim().length > 0 && b.name.length <= 120 && Number.isSafeInteger(b.price_credits) && Number(b.price_credits) >= 0 && (b.category_id === null || b.category_id === undefined || typeof b.category_id === "string" && UUID.test(b.category_id)) && (b.slot === undefined || b.slot === null || typeof b.slot === "string" && /^[a-z][a-z0-9_-]{0,39}$/.test(b.slot));
       if (!valid) return fail(res, 400, "invalid_input", "بيانات المنتج غير صالحة.");
+      let metadata: Record<string, unknown> = object(b.metadata) && JSON.stringify(b.metadata).length <= 5000 ? b.metadata : {};
       const slot = typeof b.slot === "string" ? b.slot : "profile";
+      if (kind === "subscription") {
+        const planKey = b.plan_key, duration = Number(b.duration_days);
+        if (typeof planKey !== "string" || !/^[a-z][a-z0-9_]{0,63}$/.test(planKey) || !Number.isInteger(duration) || duration < 1 || duration > 3650) return fail(res, 400, "invalid_input", "بيانات الاشتراك غير صالحة.");
+        try { const plans = await db(`atlas_subscription_plans?plan_key=eq.${encodeURIComponent(planKey)}&scope=eq.user&is_active=eq.true&select=plan_key&limit=1`); if (!plans?.length) return fail(res, 400, "invalid_input", "الخطة غير موجودة أو غير نشطة لحساب المستخدم."); } catch { return fail(res, 503, "store_unavailable", "تعذر التحقق من الخطة."); }
+        metadata = { ...metadata, plan_key: planKey, duration_days: duration };
+      }
       try {
-        const row = { slug: b.slug, name: b.name.trim(), description: typeof b.description === "string" ? b.description.slice(0, 2000) : "", kind: "cosmetic", category_id: b.category_id || null, slot, price_credits: b.price_credits, metadata: object(b.metadata) ? b.metadata : {}, is_visible: b.is_visible !== false, is_active: b.is_active !== false, sort_order: Number.isInteger(b.sort_order) ? b.sort_order : 0 };
+        const row = { slug: b.slug, name: b.name.trim(), description: typeof b.description === "string" ? b.description.slice(0, 2000) : "", kind, category_id: b.category_id || null, slot: kind === "subscription" ? "subscription" : slot, price_credits: b.price_credits, metadata, is_visible: b.is_visible !== false, is_active: b.is_active !== false, sort_order: Number.isInteger(b.sort_order) ? b.sort_order : 0 };
         const r = await db("atlas_store_products", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(row) });
         await adminAudit(db, req, "product.create", "product", r?.[0]?.id || "unknown"); return res.status(201).json(r?.[0]);
       } catch { return fail(res, 503, "store_unavailable", "تعذر حفظ المنتج."); }
@@ -227,7 +235,24 @@ export function createAtlasStore(deps: StoreDeps) {
       if (b.sort_order !== undefined) { if (!Number.isInteger(b.sort_order)) return fail(res, 400, "invalid_input", "ترتيب المنتج غير صالح."); patch.sort_order = b.sort_order; }
       if (!Object.keys(patch).length) return fail(res, 400, "invalid_input", "لم تُرسل تغييرات.");
       patch.updated_at = new Date().toISOString();
-      try { const r = await db(`atlas_store_products?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch) }); if (!r?.[0]) return fail(res, 404, "not_found", "المنتج غير موجود."); await adminAudit(db, req, "product.update", "product", id); return res.json(r[0]); }
+      try {
+        const current = (await db(`atlas_store_products?id=eq.${encodeURIComponent(id)}&select=id,kind,metadata&limit=1`))?.[0];
+        if (!current) return fail(res, 404, "not_found", "المنتج غير موجود.");
+        if (b.kind !== undefined && b.kind !== current.kind) return fail(res, 400, "invalid_input", "لا يمكن تغيير نوع المنتج بعد إنشائه.");
+        if (current.kind === "subscription") {
+          const metadata = b.metadata === undefined ? current.metadata : b.metadata;
+          const planKey = metadata?.plan_key, duration = Number(metadata?.duration_days);
+          if (!object(metadata) || typeof planKey !== "string" || !/^[a-z][a-z0-9_]{0,63}$/.test(planKey) || !Number.isInteger(duration) || duration < 1 || duration > 3650) return fail(res, 400, "invalid_input", "بيانات اشتراك المنتج غير صالحة.");
+          if (b.slot !== undefined && b.slot !== "subscription") return fail(res, 400, "invalid_input", "خانة منتج الاشتراك غير قابلة للتغيير.");
+          const plans = await db(`atlas_subscription_plans?plan_key=eq.${encodeURIComponent(planKey)}&scope=eq.user&is_active=eq.true&select=plan_key&limit=1`);
+          if (!plans?.length) return fail(res, 400, "invalid_input", "الخطة غير موجودة أو غير نشطة لحساب المستخدم.");
+          patch.metadata = { ...metadata, plan_key: planKey, duration_days: duration };
+          patch.slot = "subscription";
+        }
+        const r = await db(`atlas_store_products?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch) });
+        if (!r?.[0]) return fail(res, 404, "not_found", "المنتج غير موجود.");
+        await adminAudit(db, req, "product.update", "product", id); return res.json(r[0]);
+      }
       catch { return fail(res, 503, "store_unavailable", "تعذر تحديث المنتج."); }
     },
     adminProductDelete: async (req: Request, res: Response) => {

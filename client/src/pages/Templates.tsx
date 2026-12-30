@@ -48,7 +48,6 @@ export default function Templates() {
   const [items, setItems] = useState<Template[]>([]);
   const [social, setSocial] = useState<Record<string, Social>>({});
   const [categories, setCategories] = useState<string[]>([]);
-  const [admin, setAdmin] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
   const [userId, setUserId] = useState("");
   const [search, setSearch] = useState("");
@@ -75,15 +74,6 @@ export default function Templates() {
     const nextCategories = categoriesFrom(config?.value);
     setCategories(nextCategories);
     if (activeCategory !== "الكل" && !nextCategories.includes(activeCategory)) setActiveCategory("الكل");
-    try {
-      const result = await call("admin/templates");
-      setItems(Array.isArray(result?.templates) ? result.templates : []);
-      setAdmin(true);
-      setLoggedIn(Boolean(currentUserId));
-      return;
-    } catch {
-      setAdmin(false);
-    }
     try {
         const mine = await call("dashboard/templates");
         const publicResult = await call("public/templates").catch(() => ({ templates: [] }));
@@ -245,7 +235,7 @@ export default function Templates() {
               <section className="tpl-spec-section"><h3>الأقسام والقنوات</h3>{channelsByCategory.length ? <div className="tpl-channel-groups">{channelsByCategory.map(([group, channels]) => <div className="tpl-channel-group" key={group}><h4>{group}</h4><ul>{channels.map(channel => <li key={channel.id}><span aria-hidden="true">{channelKind(channel.type) === "صوتية" ? "◖" : "#"}</span><b>{channel.name}</b><small>{channelKind(channel.type)}</small></li>)}</ul></div>)}</div> : <p className="tpl-muted">ما في قنوات ظاهرة ضمن بيانات القالب.</p>}</section>
               <section className="tpl-spec-section"><h3>الرتب</h3>{details.roles.length ? <div className="tpl-role-list">{details.roles.map((role, index) => <span key={`${role}-${index}`}>♟ {role}</span>)}</div> : <p className="tpl-muted">ما في رتب إضافية ضمن بيانات القالب.</p>}</section></>}
             {!!selectedSocial && <div className="tpl-modal-social"><span>★ {selectedSocial.averageRating == null ? "لا يوجد تقييم" : `${selectedSocial.averageRating.toFixed(1)} من 5`} ({selectedSocial.ratingCount})</span><button type="button" aria-pressed={!!selectedSocial.liked} onClick={() => socialAction(selected.id, "like", {})}>♥ {selectedSocial.liked ? "أعجبك" : "أعجبني"}</button><label>قيّم القالب<select value={selectedSocial.myRating || ""} onChange={event => socialAction(selected.id, "rating", { rating: Number(event.target.value) })}><option value="" disabled>من 1 إلى 5</option>{[5, 4, 3, 2, 1].map(rating => <option key={rating} value={rating}>{rating} من 5</option>)}</select></label></div>}
-            {!!selectedSocial?.comments.length && <section className="tpl-spec-section"><h3>تعليقات المجتمع</h3><ul className="tpl-comments">{selectedSocial.comments.map(comment => <li key={comment.id}><p>{comment.body}</p><time dateTime={comment.created_at}>{dateLabel(comment.created_at)}</time>{admin && <button type="button" className="tpl-delete" onClick={() => run(async () => { if (window.confirm("حذف هذا التعليق؟")) { await call(`admin/templates/${selected.id}/comments/${comment.id}`, undefined, undefined, "DELETE"); await refreshSocial(selected.id); } })}>حذف التعليق</button>}</li>)}</ul></section>}
+            {!!selectedSocial?.comments.length && <section className="tpl-spec-section"><h3>تعليقات المجتمع</h3><ul className="tpl-comments">{selectedSocial.comments.map(comment => <li key={comment.id}><p>{comment.body}</p><time dateTime={comment.created_at}>{dateLabel(comment.created_at)}</time></li>)}</ul></section>}
             <form className="tpl-comment-form" onSubmit={event => { event.preventDefault(); const body = drafts[selected.id] || ""; if (body.trim()) run(async () => { if (await authenticatedPost(`public/templates/${selected.id}/comments`, { body })) { setDrafts(current => ({ ...current, [selected.id]: "" })); await refreshSocial(selected.id); } }); }}><label htmlFor={`comment-${selected.id}`}>أضف تعليقاً (حتى 500 حرف)</label><textarea id={`comment-${selected.id}`} maxLength={500} rows={2} value={drafts[selected.id] || ""} onChange={event => setDrafts(current => ({ ...current, [selected.id]: event.target.value }))} /><button type="submit" className="tpl-secondary" disabled={!(drafts[selected.id] || "").trim()}>إرسال التعليق</button></form>
             {!detailsLoading && !details && <p className="tpl-preview-notice" role="alert">تعذر تحميل تفاصيل القالب؛ أعد فتح المعاينة لاحقاً قبل النسخ.</p>}
             {details && <div className="tpl-modal-actions"><button type="button" onClick={() => void copy(selected.code)}>نسخ الأمر الكامل</button><a className="tpl-external" href={`https://discord.new/${encodeURIComponent(selected.code)}`} target="_blank" rel="noreferrer">فتح المعاينة في Discord ↗</a></div>}

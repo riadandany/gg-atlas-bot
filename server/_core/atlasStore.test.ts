@@ -41,13 +41,13 @@ describe("Atlas store RPC mapping",()=>{
    expect(init?.method).toBe("POST");
    return {balance:25,owned:true};
   });
-  const route=createAtlasStore(deps(db)).purchase;
-  const res=response();
-  await route(request({product_id:"c5e5ec85-4444-4f81-a943-e143a252bc21",idempotency_key:"order-123456"}),res);
-  expect(db).toHaveBeenCalledWith("rpc/atlas_store_purchase",expect.objectContaining({method:"POST",body:JSON.stringify({p_discord_id:identity.discordId,p_product_id:"c5e5ec85-4444-4f81-a943-e143a252bc21",p_idempotency_key:"order-123456"})}));
-  expect(res.body).toEqual({balance:25,owned:true});
- });
- it("returns a validation error without reaching RPC",async()=>{
+	 const route=createAtlasStore(deps(db)).purchase;
+	 const res=response();
+	 await route(request({product_id:"c5e5ec85-4444-4f81-a943-e143a252bc21",idempotency_key:"order-123456"}),res);
+	 expect(db).toHaveBeenCalledWith("rpc/atlas_store_purchase",expect.objectContaining({method:"POST",body:JSON.stringify({p_discord_id:identity.discordId,p_product_id:"c5e5ec85-4444-4f81-a943-e143a252bc21",p_idempotency_key:"order-123456",p_user_id:identity.userId})}));
+	 expect(res.body).toEqual({balance:25,owned:true});
+	});
+	 it("returns a validation error without reaching RPC",async()=>{
   const db=vi.fn(); const res=response();
   await createAtlasStore(deps(db)).purchase(request({product_id:"bad",idempotency_key:"short"}),res);
   expect(res.statusCode).toBe(400); expect(res.body.code).toBe("invalid_input"); expect(db).not.toHaveBeenCalled();
