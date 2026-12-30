@@ -13,16 +13,19 @@ function Channels({ value, resources, onChange }: { value: string; resources: Re
 }
 
 export function GiveawayForm({ resources, ready, send }: Props) {
-  const [form, setForm] = useState({ channel: "", prize: "", amount: 1, unit: 60, winners: 1 });
+  const [form, setForm] = useState({ channel: "", prize: "", description: "", image: "", amount: 1, unit: 60, winners: 1 });
   const minutes = form.amount * form.unit;
-  const valid = form.channel && form.prize.trim().length >= 2 && minutes >= 1 && minutes <= 10080 && form.winners >= 1 && form.winners <= 20;
+  const image = form.image.trim();
+  const valid = form.channel && form.prize.trim().length >= 2 && form.description.length <= 1000 && (!image || (image.length <= 500 && image.startsWith("https://"))) && minutes >= 1 && minutes <= 10080 && form.winners >= 1 && form.winners <= 20;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (await send({ giveaway_start: { channel: form.channel, prize: form.prize.trim(), minutes, winners: form.winners } })) setForm((f) => ({ ...f, prize: "" }));
+    if (await send({ giveaway_start: { action_id: crypto.randomUUID(), channel: form.channel, prize: form.prize.trim(), description: form.description.trim(), image, minutes, winners: form.winners } })) setForm((f) => ({ ...f, prize: "", description: "", image: "" }));
   };
   return <form className="ax-card" onSubmit={(e) => void submit(e)}>
     <h3>سحب جديد</h3>
     <label className="ax-field"><span>الجائزة</span><input required maxLength={150} placeholder="Nitro" value={form.prize} onChange={(e) => setForm({ ...form, prize: e.target.value })} /></label>
+    <label className="ax-field"><span>وصف الجائزة (اختياري)</span><textarea maxLength={1000} rows={3} placeholder="أضف تفاصيل الجائزة أو شروطها" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
+    <label className="ax-field"><span>رابط صورة الجائزة (اختياري)</span><input dir="ltr" type="url" maxLength={500} placeholder="https://" value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} /></label>
     <Channels value={form.channel} resources={resources} onChange={(channel) => setForm({ ...form, channel })} />
     <div className="ax-pair">
       <label className="ax-field"><span>المدة</span><input type="number" min={1} value={form.amount || ""} onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })} /></label>

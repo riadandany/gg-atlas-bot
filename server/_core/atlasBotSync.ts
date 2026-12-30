@@ -1,5 +1,5 @@
 import { discordFetch } from "./discordCache.js";
-import { timingSafeEqual, createHash } from "node:crypto";
+import { timingSafeEqual, createHash, randomUUID } from "node:crypto";
 import type { Express, Request, Response } from "express";
 import { BOT_SETTINGS, type Field } from "../../shared/botSettings.js";
 
@@ -78,6 +78,9 @@ export function cleanSettings(input: unknown, channels: Ids, roles: Ids, extra: 
       : key === "welcome_card" ? Boolean(v) && ["x", "y", "size"].every((k) => whole(v[k], 0, 100)) && typeof v.text === "boolean"
       : key === "ticket_controls" ? Boolean(v) && (v.allow_user_close === undefined || typeof v.allow_user_close === "boolean") && ["claim", "close"].every((k) => { const b = v[k]; return short(b?.label, 40) && b.label.trim() && short(b.emoji, 64) && COLORS.includes(b.color); })
       : key === "giveaway_start" ? Boolean(v) && channels.has(v.channel) && short(v.prize, 150) && v.prize.trim().length >= 2 && whole(v.minutes, 1, 10080) && whole(v.winners, 1, 20)
+        && (v.action_id === undefined || (short(v.action_id, 64) && /^[a-zA-Z0-9_-]{16,64}$/.test(v.action_id)))
+        && (v.description === undefined || short(v.description, 1000))
+        && (v.image === undefined || v.image === "" || (short(v.image, 500) && v.image.startsWith("https://")))
       : key === "send_message" ? Boolean(v) && channels.has(v.channel) && short(v.title, 256) && short(v.text, 2000) && Boolean(v.title.trim() || v.text.trim()) && /^#[0-9a-fA-F]{6}$/.test(v.color) && (v.image === "" || (short(v.image, 500) && v.image.startsWith("https://")))
       : false;
     if (!ok) return null;
@@ -256,9 +259,14 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
       if (("giveaway_start" in wanted || "send_message" in wanted) && (Date.now() - Date.parse(row.seen_at) > 90_000 || (row.current?.schema || 0) < 2)) return fail(res, 409, "البوت غير متصل أو يحتاج تحديثاً، لم يُرسل شيء");
       const clean = cleanSettings(wanted, typed(0, 5), ids(row.roles), { voice: typed(2), categories: typed(4) });
       if (!clean) return fail(res, 400, "قيمة غير صالحة");
-      const pending: Record<string, unknown> = { ...(waiting ? row.pending : {}), ...clean };
+      const queued = { ...clean };
+      if ("giveaway_start" in queued) {
+        const giveaway = queued.giveaway_start as Record<string, unknown>;
+        queued.giveaway_start = { ...giveaway, action_id: typeof giveaway.action_id === "string" ? giveaway.action_id : randomUUID() };
+      }
+      const pending: Record<string, unknown> = { ...(waiting ? row.pending : {}), ...queued };
       // Two sends before the bot's next sync must both happen.
-      if (clean.ticket_publish) pending.ticket_publish = [...((waiting && row.pending?.ticket_publish) || []), ...(clean.ticket_publish as unknown[])].slice(-10);
+      if (queued.ticket_publish) pending.ticket_publish = [...((waiting && row.pending?.ticket_publish) || []), ...(queued.ticket_publish as unknown[])].slice(-10);
       await db(`${table}?guild_id=eq.${guild.id}`, { method: "PATCH", body: JSON.stringify({ pending, version: row.version + 1 }) });
       return res.json({ ok: true });
     } catch { return fail(res, 503, "تعذر الحفظ"); }

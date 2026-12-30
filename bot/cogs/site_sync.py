@@ -425,13 +425,28 @@ class SiteSync(commands.Cog):
             await self.load_style(guild.id)
 
     async def start_giveaway(self, guild: discord.Guild, data: dict) -> None:
+        action_id = str(data.get("action_id") or "")[:64]
+        receipt_key = "site_giveaway_action_ids"
+        saved_receipts = await self.bot.db.get(guild.id, receipt_key)
+        receipts = saved_receipts if isinstance(saved_receipts, list) else []
+        if action_id and action_id in receipts:
+            log.info("Skipped already-posted site giveaway %s in guild %s", action_id, guild.id)
+            return
         channel = guild.get_channel(int(data["channel"]))
         if not isinstance(channel, discord.TextChannel):
             return
         prize = str(data["prize"])[:150]
+        description = str(data.get("description") or "").strip()[:1000]
+        image = str(data.get("image") or "").strip()
         winners = min(20, max(1, int(data["winners"])))
         ends = time.time() + min(10080, max(1, int(data["minutes"]))) * 60
-        embed = make_embed("🎉 سحب جديد!", f"**الجائزة:** {prize}\nاضغط زر المشاركة للدخول.", WARNING)
+        details = [f"**الجائزة:** {prize}"]
+        if description:
+            details.append(description)
+        details.append("اضغط زر المشاركة للدخول.")
+        embed = make_embed("🎉 سحب جديد!", "\n\n".join(details), WARNING)
+        if image.startswith("https://"):
+            embed.set_image(url=image)
         embed.add_field(name="ينتهي", value=discord.utils.format_dt(datetime.fromtimestamp(ends, tz=timezone.utc), "R"))
         message = await channel.send(embed=embed, view=GiveawayView(self.bot))
         try:
@@ -442,6 +457,9 @@ class SiteSync(commands.Cog):
         except Exception:
             await message.delete()
             raise
+        if action_id:
+            recent = [str(item) for item in receipts if isinstance(item, str) and item != action_id]
+            await self.bot.db.set(guild.id, receipt_key, (recent + [action_id])[-500:])
 
     async def send_message(self, guild: discord.Guild, data: dict) -> None:
         channel = guild.get_channel(int(data["channel"]))
