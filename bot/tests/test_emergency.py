@@ -164,6 +164,28 @@ def test_apply_failure_keeps_snapshot_and_never_reports_full_success(monkeypatch
     asyncio.run(run())
 
 
+def test_full_restore_snapshot_is_saved_before_first_discord_write(monkeypatch):
+    async def run():
+        cog, db = setup_cog(monkeypatch)
+        role = Role(2)
+        room = Channel(10, {role: Overwrite(send_messages=True)})
+        guild = Guild([room])
+        guild.roles[2] = role
+        original = room.set_permissions
+
+        async def verify_snapshot_first(target, overwrite=None, reason=None, **kwargs):
+            snapshot = await db.get(guild.id, "emergency_snapshot")
+            assert snapshot["channels"]["10:role:2"]["previous"]["send_messages"] is True
+            assert "anti_raid" in snapshot["security"] and "anti_nuke" in snapshot["security"]
+            await original(target, overwrite=overwrite, reason=reason, **kwargs)
+
+        room.set_permissions = verify_snapshot_first
+        result = await cog.activate(guild, [room], None, "test")
+        assert "بالكامل" in result
+
+    asyncio.run(run())
+
+
 def test_restore_failure_retains_snapshot_and_can_be_retried(monkeypatch):
     async def run():
         cog, db = setup_cog(monkeypatch)

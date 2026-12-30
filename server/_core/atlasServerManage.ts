@@ -60,6 +60,38 @@ export function registerServerManage(app: Express, { db, auth, sameOrigin }: Dep
     return res.json({ categories, uncategorized, roles: sortedRoles });
   });
 
+  // دعوة لا تنتهي ولا تضع حداً لعدد الاستخدامات؛ Discord قد يعيد استخدام دعوة مشابهة.
+  app.post("/api/atlas/admin/manage/guilds/:id/invite", auth, managePageOnly, async (req, res) => {
+    if (!sameOrigin(req)) return fail(res, 403, "طلب غير مسموح.");
+    const id = req.params.id;
+    if (!ID.test(id)) return fail(res, 400, "معرّف غير صالح.");
+    if (!token()) return fail(res, 503, "البوت غير معدّ (لا يوجد توكن). ");
+
+    const channels = await bot(`guilds/${id}/channels`);
+    if (!channels.ok) return fail(res, channels.status === 404 ? 404 : 502, discordError(channels.data, "السيرفر غير متاح للبوت."));
+    if (!Array.isArray(channels.data)) return fail(res, 502, "تعذر جلب قنوات السيرفر من Discord.");
+    const textChannels = channels.data.filter((c: any) => [0, 5].includes(c.type));
+    const otherInviteChannels = channels.data.filter((c: any) => [2, 13].includes(c.type));
+    const candidates = [...textChannels, ...otherInviteChannels];
+    if (!candidates.length) return fail(res, 409, "لا توجد قناة صالحة لإنشاء رابط دعوة.");
+
+    for (const channel of candidates) {
+      const invite = await bot(`channels/${channel.id}/invites`, {
+        method: "POST",
+        body: JSON.stringify({ max_age: 0, max_uses: 0, temporary: false, unique: false }),
+      });
+      if (invite.ok && typeof invite.data?.code === "string" && /^[A-Za-z0-9-]{2,64}$/.test(invite.data.code)) {
+        const url = `https://discord.gg/${invite.data.code}`;
+        log(req, "manage.guild.invite.create", id, { channel: channel.id, max_age: 0, max_uses: 0 });
+        return res.status(201).json({ url, max_age: 0, max_uses: 0 });
+      }
+      if (invite.status !== 403 && invite.data?.code !== 50013) {
+        return fail(res, invite.status === 429 ? 429 : 502, discordError(invite.data, "تعذر إنشاء رابط الدعوة من Discord."));
+      }
+    }
+    return fail(res, 403, "لا يملك البوت صلاحية إنشاء دعوة فورية في أي قناة؛ امنحه CREATE_INSTANT_INVITE في قناة مناسبة.");
+  });
+
   app.post("/api/atlas/admin/manage/guilds/:id/channels", auth, managePageOnly, async (req, res) => {
     if (!sameOrigin(req)) return fail(res, 403, "طلب غير مسموح.");
     const id = req.params.id; if (!ID.test(id)) return fail(res, 400, "معرّف غير صالح.");

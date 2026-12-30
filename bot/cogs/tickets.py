@@ -721,8 +721,13 @@ class TicketControlView(discord.ui.View):
         if not row or row["status"] != "open":
             return await self._reply(interaction, "هذه التذكرة مغلقة بالفعل.")
         is_owner = int(row["user_id"]) == interaction.user.id
-        if not is_owner and not await self._is_staff(interaction):
+        is_staff = await self._is_staff(interaction)
+        if not is_owner and not is_staff:
             return await self._reply(interaction, "فقط صاحب التذكرة أو فريق الدعم يستطيع إغلاقها.")
+        if is_owner and not is_staff:
+            controls = await self.bot.db.get(interaction.guild.id, "ticket_controls") or {}
+            if controls.get("allow_user_close", True) is False:
+                return await self._reply(interaction, "منعت إدارة السيرفر صاحب التذكرة من إغلاقها؛ تواصل مع فريق الدعم.")
 
         await interaction.response.defer(ephemeral=True, thinking=True)
         channel = interaction.channel

@@ -33,5 +33,10 @@
 .tk-fake-select{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:8px;border:1px solid #1e1f22;background:#1e1f22;color:#b5bac1}
 .tk-savebar{position:sticky;bottom:12px;z-index:30;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--ax-gold);border-radius:16px;background:var(--ax-card);box-shadow:0 10px 30px rgba(0,0,0,.25)}.tk-savebar span{flex:1;font-size:13px}
 .ax-modal .tk-modal{display:flex;flex-direction:column;gap:12px;text-align:start}.tk-modal header{display:flex;justify-content:space-between;align-items:center}.tk-modal p{margin:0}
+.tk-member-close{display:flex!important;align-items:flex-start!important;gap:11px!important;min-width:0;padding:13px;border:1px solid var(--ax-line);border-radius:13px;background:var(--ax-card-2);cursor:pointer}
+.tk-member-close>input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--ax-gold)}
+.tk-member-close>span{display:grid;gap:4px;min-width:0}
+.tk-member-close b{font-size:14px;line-height:1.6}
+.tk-member-close small{color:var(--ax-dim);font-size:12px;line-height:1.65}
 @media(max-width:860px){.tk-savebar{bottom:calc(78px + env(safe-area-inset-bottom,0px))}}
 @media(max-width:420px){.tk-choice{grid-template-columns:1fr}}

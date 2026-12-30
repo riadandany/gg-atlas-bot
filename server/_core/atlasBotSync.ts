@@ -76,7 +76,7 @@ export function cleanSettings(input: unknown, channels: Ids, roles: Ids, extra: 
       : key === "disabled_commands" ? Array.isArray(v) && v.length <= 300 && v.every((n) => short(n, 100))
       : key === "welcome_bg" ? v === "" || (short(v, 300_000) && v.startsWith("data:image/jpeg;base64,"))
       : key === "welcome_card" ? Boolean(v) && ["x", "y", "size"].every((k) => whole(v[k], 0, 100)) && typeof v.text === "boolean"
-      : key === "ticket_controls" ? Boolean(v) && ["claim", "close"].every((k) => { const b = v[k]; return short(b?.label, 40) && b.label.trim() && short(b.emoji, 64) && COLORS.includes(b.color); })
+      : key === "ticket_controls" ? Boolean(v) && (v.allow_user_close === undefined || typeof v.allow_user_close === "boolean") && ["claim", "close"].every((k) => { const b = v[k]; return short(b?.label, 40) && b.label.trim() && short(b.emoji, 64) && COLORS.includes(b.color); })
       : key === "giveaway_start" ? Boolean(v) && channels.has(v.channel) && short(v.prize, 150) && v.prize.trim().length >= 2 && whole(v.minutes, 1, 10080) && whole(v.winners, 1, 20)
       : key === "send_message" ? Boolean(v) && channels.has(v.channel) && short(v.title, 256) && short(v.text, 2000) && Boolean(v.title.trim() || v.text.trim()) && /^#[0-9a-fA-F]{6}$/.test(v.color) && (v.image === "" || (short(v.image, 500) && v.image.startsWith("https://")))
       : false;

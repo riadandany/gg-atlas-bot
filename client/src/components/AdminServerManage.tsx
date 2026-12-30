@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, ExternalLink, LogOut, RefreshCw, Send, Trash2 } from "lucide-react";
+import { AlertTriangle, Copy, ExternalLink, LogOut, RefreshCw, Send, Trash2 } from "lucide-react";
 
 type Guild = { id: string; name: string; icon: string | null; member_count: number | null };
 type Chan = { id: string; name: string; type: "text" | "voice" };
@@ -10,6 +10,8 @@ export default function AdminServerManage({ api, notify }: { api: Api; notify: (
   const [guilds, setGuilds] = useState<Guild[]>([]);
   const [query, setQuery] = useState("");
   const [inviteUrl, setInviteUrl] = useState("");
+  const [serverInvite, setServerInvite] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
   const [open, setOpen] = useState<Guild | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [note, setNote] = useState("جارٍ تحميل سيرفرات البوت…");
@@ -23,7 +25,7 @@ export default function AdminServerManage({ api, notify }: { api: Api; notify: (
 
   const loadGuilds = () => api("manage/guilds").then((r) => { const rows = Array.isArray(r) ? r as Guild[] : []; setGuilds(rows); setNote(rows.length ? "" : "لا يوجد البوت في أي سيرفر حالياً."); }).catch((e) => setNote(e instanceof Error ? e.message : "تعذر تحميل السيرفرات."));
   useEffect(() => { void loadGuilds(); }, []);
-  const openGuild = (g: Guild) => { setOpen(g); setDetail(null); setNote("جارٍ تحميل تفاصيل السيرفر…"); api(`manage/guilds/${g.id}`).then((d) => { setDetail(d as Detail); setNote(""); }).catch((e) => setNote(e instanceof Error ? e.message : "تعذر تحميل تفاصيل السيرفر.")); };
+  const openGuild = (g: Guild) => { setOpen(g); setDetail(null); setServerInvite(""); setNote("جارٍ تحميل تفاصيل السيرفر…"); api(`manage/guilds/${g.id}`).then((d) => { setDetail(d as Detail); setNote(""); }).catch((e) => setNote(e instanceof Error ? e.message : "تعذر تحميل تفاصيل السيرفر.")); };
   const reopen = () => open && openGuild(open);
   const allChannels = detail ? [...detail.categories.flatMap((c) => c.channels), ...detail.uncategorized] : [];
 
@@ -55,9 +57,27 @@ export default function AdminServerManage({ api, notify }: { api: Api; notify: (
     }
   };
 
-  if (open) return <div className="admin-card admin-form">
+  const createServerInvite = async () => {
+    if (!open || inviteBusy) return;
+    setInviteBusy(true); setNote("");
+    try {
+      const result = await api(`manage/guilds/${open.id}/invite`, "POST") as { url?: unknown };
+      if (typeof result?.url !== "string" || !/^https:\/\/discord\.gg\/[A-Za-z0-9-]+$/.test(result.url)) throw new Error("لم يُرجع Discord رابط دعوة صالحاً.");
+      setServerInvite(result.url);
+      notify("تم إنشاء رابط دخول دائم وغير محدود للسيرفر");
+    } catch (e) { setNote(e instanceof Error ? e.message : "تعذر إنشاء رابط الدعوة."); }
+    finally { setInviteBusy(false); }
+  };
+
+  const copyServerInvite = () => {
+    if (!serverInvite) return;
+    void navigator.clipboard.writeText(serverInvite).then(() => notify("تم نسخ رابط الدعوة")).catch(() => setNote("تعذر النسخ تلقائياً؛ اضغط مطولاً على الرابط لنسخه."));
+  };
+
+  if (open) return <div className="admin-card admin-form admin-server-manage">
     <header className="admin-subhead"><div><h2>{open.name}</h2><p>رومات ورتب هذا السيرفر فقط، عبر صلاحيات البوت فيه.</p></div>
-      <button type="button" onClick={() => { setOpen(null); setDetail(null); }}>رجوع للقائمة</button></header>
+      <div className="admin-server-head-actions"><a className="admin-server-open-link" href={serverInvite || `https://discord.com/channels/${open.id}`} target="_blank" rel="noreferrer"><ExternalLink size={14} /> دخول إلى سيرفر Discord</a><button type="button" disabled={inviteBusy} onClick={() => void createServerInvite()}>{inviteBusy ? "جارٍ إنشاء الرابط…" : serverInvite ? "تحديث رابط الدعوة" : "إنشاء رابط دعوة"}</button><button type="button" onClick={() => { setOpen(null); setDetail(null); setServerInvite(""); }}>رجوع للقائمة</button></div></header>
+    {serverInvite && <div className="admin-server-invite-link"><b>رابط دخول دائم (بلا انتهاء أو حدّ استخدام)</b><a href={serverInvite} dir="ltr" target="_blank" rel="noreferrer">{serverInvite}</a><button type="button" onClick={copyServerInvite}><Copy size={14} /> نسخ الرابط</button><small>يمكن لمسؤولي السيرفر إلغاء الرابط يدوياً من Discord.</small></div>}
     {note && <p role="status">{note}</p>}
     {detail && <>
       <div className="admin-feature"><b>إنشاء روم / قسم</b>
@@ -91,7 +111,7 @@ export default function AdminServerManage({ api, notify }: { api: Api; notify: (
   return <div className="admin-card admin-form">
     <header className="admin-subhead"><div><h2>تخصيص السيرفرات ({guilds.length})</h2><p>كل سيرفر دخل فيه بوت ATLAS فعلياً. ظهور هذه الصفحة يتطلب منحة تخصيص السيرفرات.</p></div>
       <button type="button" onClick={() => void loadGuilds()}><RefreshCw size={14} /> تحديث</button></header>
-    <div className="admin-feature"><b>إضافة البوت إلى سيرفر</b>
+    <div className="admin-feature admin-bot-invite"><b>إضافة البوت إلى سيرفر</b>
       <p>الصق رابط التثبيت الرسمي للبوت من Discord، ثم اختر السيرفر وراجع الصلاحيات ووافق من شاشة Discord. لا يمكن للموقع إضافة البوت أو منح الصلاحيات دون موافقة مالك السيرفر أو مسؤول مخوّل.</p>
       <input type="url" dir="ltr" autoComplete="url" value={inviteUrl} onChange={(e) => setInviteUrl(e.target.value)} placeholder="https://discord.com/oauth2/authorize?..." aria-label="رابط تثبيت البوت من Discord" />
       <button type="button" disabled={!inviteUrl.trim()} onClick={openBotInvite}><ExternalLink size={14} /> متابعة التثبيت في Discord</button>

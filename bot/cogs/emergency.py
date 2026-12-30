@@ -101,11 +101,7 @@ class Emergency(commands.Cog):
             if any(not self._can_manage_channel(guild, ch) for ch in channels):
                 return "أُلغي التفعيل قبل التغيير: Manage Channels غير متاح في قناة واحدة أو أكثر."
             snapshot = {"channels": {}, "security": {}}
-            await self.bot.db.set(guild.id, "emergency_snapshot", snapshot)
-            # Mark active before the first Discord write so a crash cannot leave
-            # a partially locked guild looking inactive with no restore action.
-            await self.bot.db.set(guild.id, "emergency_active", True)
-            failures = 0
+            plan = []
             for ch in channels:
                 for target in self._targets(ch, guild):
                     overwrite = ch.overwrites_for(target)
@@ -118,19 +114,24 @@ class Emergency(commands.Cog):
                     if not assigned:
                         continue
                     typ = _target_type(target, guild.default_role)
-                    record = {"channel_id": ch.id, "target_type": typ, "target_id": int(target.id), "previous": previous, "set": assigned}
-                    snapshot["channels"][f"{ch.id}:{typ}:{target.id}"] = record
-                    # Persist intention before the request: HTTP timeouts can occur after application.
-                    await self.bot.db.set(guild.id, "emergency_snapshot", snapshot)
-                    try:
-                        await ch.set_permissions(target, overwrite=overwrite, reason=f"طوارئ: {reason}"[:512])
-                    except (discord.HTTPException, AttributeError):
-                        failures += 1
-                    await asyncio.sleep(0.05)
+                    snapshot["channels"][f"{ch.id}:{typ}:{target.id}"] = {
+                        "channel_id": ch.id, "target_type": typ, "target_id": int(target.id),
+                        "previous": previous, "set": assigned,
+                    }
+                    plan.append((ch, target, overwrite))
             for key in ("anti_raid", "anti_nuke"):
-                previous = await self.bot.db.get(guild.id, key)
-                snapshot["security"][key] = {"previous": previous, "set": True}
-                await self.bot.db.set(guild.id, "emergency_snapshot", snapshot)
+                snapshot["security"][key] = {"previous": await self.bot.db.get(guild.id, key), "set": True}
+            # Persist every pre-change value once before the first Discord write.
+            # Even a timeout/crash mid-lockdown can then be safely restored.
+            await self.bot.db.set(guild.id, "emergency_snapshot", snapshot)
+            await self.bot.db.set(guild.id, "emergency_active", True)
+            failures = 0
+            for ch, target, overwrite in plan:
+                try:
+                    await ch.set_permissions(target, overwrite=overwrite, reason=f"طوارئ: {reason}"[:512])
+                except (discord.HTTPException, AttributeError):
+                    failures += 1
+            for key in ("anti_raid", "anti_nuke"):
                 await self.bot.db.set(guild.id, key, True)
             await self.bot.db.set(guild.id, "emergency_active", True)
         if failures == 0:

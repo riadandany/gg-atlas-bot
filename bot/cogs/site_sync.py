@@ -87,9 +87,13 @@ class SiteSync(commands.Cog):
             current[key] = str(data[key]) if data.get(key) else None
         current["welcome_card"] = data.get("welcome_card") or {"x": 19, "y": 50, "size": 48, "text": True}
         current["welcome_bg_set"] = (BACKGROUNDS / f"{guild.id}.jpg").is_file()
-        current["ticket_controls"] = data.get("ticket_controls") or {
+        controls = data.get("ticket_controls") or {}
+        current["ticket_controls"] = {
             "claim": {"label": "استلام التذكرة", "emoji": "🧑‍💻", "color": "secondary"},
-            "close": {"label": "إغلاق التذكرة", "emoji": "🔒", "color": "danger"}}
+            "close": {"label": "إغلاق التذكرة", "emoji": "🔒", "color": "danger"},
+            **(controls if isinstance(controls, dict) else {}),
+        }
+        current["ticket_controls"].setdefault("allow_user_close", True)
         current["disabled_commands"] = data.get("disabled_commands") or []
         stored = data.get("ticket_panels")
         current["ticket_panels"] = stored if isinstance(stored, list) else panels.from_legacy(
@@ -140,7 +144,13 @@ class SiteSync(commands.Cog):
         if "ticket_support_roles" in settings:
             await db.set(guild.id, "ticket_support_roles", [int(r) for r in panels.clean_roles(guild, settings["ticket_support_roles"])])
         if "ticket_controls" in settings:
-            await db.set(guild.id, "ticket_controls", settings["ticket_controls"])
+            controls = await db.get(guild.id, "ticket_controls") or {
+                "claim": {"label": "استلام التذكرة", "emoji": "🧑‍💻", "color": "secondary"},
+                "close": {"label": "إغلاق التذكرة", "emoji": "🔒", "color": "danger"},
+            }
+            controls.update(settings["ticket_controls"])
+            controls.setdefault("allow_user_close", True)
+            await db.set(guild.id, "ticket_controls", controls)
         if "panel" in settings:
             await db.set(guild.id, "panel", {**(await db.get(guild.id, "panel") or {}), **settings["panel"]})
         if settings.get("ticket_types"):
@@ -444,7 +454,7 @@ class SiteSync(commands.Cog):
             embed.set_image(url=data["image"])
         await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
 
-    @tasks.loop(seconds=20)
+    @tasks.loop(seconds=5)
     async def sync(self) -> None:
         guilds = list(self.bot.guilds)
         try:

@@ -16,6 +16,11 @@ describe("dashboard settings", () => {
     expect(ok({ autoreplies: [{ trigger: "مرحبا", reply: "أهلاً", exact: false }], raid_mode: "notify", allowed_domains: ["example.com"] })).toBe(true);
     expect(ok({ assistant_request: "فعل التذاكر والسجلات", assistant_reply: "", do_tickets: true, azkar_enabled: true, azkar_channel: "111111111111111111", azkar_minutes: "30" })).toBe(true);
     expect(ok({ giveaway_start: { channel: "111111111111111111", prize: "Nitro", minutes: 60, winners: 1 } })).toBe(true);
+    const controls = { claim: { label: "استلام", emoji: "🧑‍💻", color: "secondary" }, close: { label: "إغلاق", emoji: "🔒", color: "danger" } };
+    expect(ok({ ticket_controls: controls })).toBe(true); // older dashboard payload
+    expect(ok({ ticket_controls: { ...controls, allow_user_close: true } })).toBe(true);
+    expect(ok({ ticket_controls: { ...controls, allow_user_close: false } })).toBe(true);
+    expect(ok({ ticket_controls: { ...controls, allow_user_close: "false" } })).toBe(false);
   });
   it("rejects values outside the list or range", () => {
     for (const bad of [{ spam_threshold: 99 }, { log_channel: "999" }, { raid_mode: "ban" }, { emergency_active: true }, { tempvoice_hub_id: "111111111111111111" },

@@ -134,3 +134,51 @@ html[data-atlas-theme="dark"] .admin-server-channel-group{border-color:#40351f;b
 html[data-atlas-theme="dark"] .admin-server-channel-group h3{color:#e2d8c5}
 html[data-atlas-theme="dark"] .admin-server-channel{border-color:#4b3c22;background:#11100e;color:#f4eddf}
 html[data-atlas-theme="dark"] .admin-server-channel>button{background:#39231f!important;color:#ffb7a7!important}
+
+/* Keep the bot-install sentence readable on narrow phones; do not split every word into glyphs. */
+.admin-feature.admin-bot-invite{grid-template-columns:minmax(0,1fr);align-items:start;gap:10px}
+.admin-feature.admin-bot-invite>b,.admin-feature.admin-bot-invite>p,.admin-feature.admin-bot-invite>input,.admin-feature.admin-bot-invite>button{grid-column:1/-1;grid-row:auto;min-width:0;max-width:100%;white-space:normal;overflow-wrap:normal;word-break:normal;writing-mode:horizontal-tb}
+.admin-feature.admin-bot-invite>b{line-height:1.6}
+.admin-feature.admin-bot-invite>p{line-height:1.75}
+.admin-feature.admin-bot-invite>button{justify-self:start;display:inline-flex;align-items:center;gap:7px;text-align:center}
+.admin-server-head-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;min-width:0}
+.admin-content{box-sizing:border-box}
+.admin-server-head-actions>button,.admin-server-invite-link>button{min-height:42px;padding:8px 13px;border:1px solid #e3d5b2;border-radius:10px;background:#faf6eb;color:#76591e;font:600 12px var(--font-text);cursor:pointer;white-space:normal;overflow-wrap:normal;word-break:normal}
+.admin-server-head-actions>button:disabled{opacity:.55;cursor:wait}
+.admin-server-invite-link{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;min-width:0;padding:13px;border:1px solid #ddc88f;border-radius:12px;background:#fbf6e9}
+.admin-server-invite-link>b,.admin-server-invite-link>small{grid-column:1/-1}
+.admin-server-invite-link>a{min-width:0;overflow-wrap:anywhere;word-break:normal;text-align:left}
+.admin-server-invite-link>button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.admin-server-invite-link>small{color:#726b5d;line-height:1.6}
+html[data-atlas-theme="dark"] .admin-server-head-actions>button,html[data-atlas-theme="dark"] .admin-server-invite-link>button{border-color:#4b3c22;background:#242018;color:#e2bd70}
+html[data-atlas-theme="dark"] .admin-server-invite-link{border-color:#4b3c22;background:#242018}
+html[data-atlas-theme="dark"] .admin-server-invite-link>small{color:#c3b9a5}
+@media(max-width:560px){
+  .admin-feature.admin-bot-invite{grid-template-columns:minmax(0,1fr)}
+  .admin-feature.admin-bot-invite>*{grid-column:1/-1;grid-row:auto}
+  .admin-feature.admin-bot-invite>button{justify-self:stretch;width:100%;min-height:44px}
+  .admin-server-head-actions{width:100%;justify-content:stretch}
+  .admin-server-head-actions>button{flex:1 1 140px}
+  .admin-server-invite-link{grid-template-columns:minmax(0,1fr)}
+  .admin-server-invite-link>*{grid-column:1/-1}
+  .admin-server-invite-link>a{font-size:14px}
+  .admin-server-invite-link>button{justify-self:start}
+}
+
+
+/* Server details: keep headings, controls, and Arabic copy in readable horizontal tracks. */
+.admin-server-manage,.admin-server-manage *{writing-mode:horizontal-tb}
+.admin-server-manage .admin-feature{grid-template-columns:minmax(0,1fr) auto;align-items:center;min-width:0;gap:12px 16px}
+.admin-server-manage .admin-feature>:is(b,p,small,textarea,select){grid-column:1/-1;min-width:0;max-width:100%;white-space:normal;word-break:normal;overflow-wrap:anywhere;line-height:1.75}
+.admin-server-manage .admin-feature>div{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.admin-server-manage .admin-feature>input,.admin-server-manage .admin-feature>select,.admin-server-manage .admin-feature>textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+.admin-server-manage .admin-subhead{min-width:0;flex-wrap:wrap}
+.admin-server-manage .admin-subhead>div{min-width:0;max-width:100%}
+.admin-server-head-actions{align-items:stretch}
+.admin-server-manage .admin-feature.admin-bot-invite{grid-template-columns:minmax(0,1fr)}
+.admin-server-head-actions> :is(button,a){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0;max-width:100%;text-align:center;text-decoration:none;line-height:1.5}
+.admin-server-head-actions>.admin-server-open-link{min-height:42px;padding:8px 13px;border:1px solid #e3d5b2;border-radius:10px;background:#bd913b;color:#19160e;font:600 12px var(--font-text)}
+.admin-server-manage .admin-feature.admin-server-channels{grid-template-columns:minmax(0,1fr)}
+@media(max-width:760px){.admin-server-head-actions{justify-content:flex-start}}
+@media(max-width:560px){.admin-server-manage .admin-feature{grid-template-columns:minmax(0,1fr)}.admin-server-manage .admin-feature>*{grid-column:1/-1;grid-row:auto}.admin-server-manage .admin-feature>button,.admin-server-head-actions> :is(button,a){width:100%;min-height:44px}.admin-server-head-actions{display:grid;grid-template-columns:minmax(0,1fr);width:100%}.admin-server-invite-link{grid-template-columns:minmax(0,1fr)}}
+html[data-atlas-theme="dark"] .admin-server-head-actions>.admin-server-open-link{border-color:#4b3c22;background:#dfbd70;color:#19160e}

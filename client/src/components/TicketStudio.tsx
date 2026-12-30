@@ -10,9 +10,9 @@ import "@/styles/guildTools.css";
 import "@/styles/tickets.css";
 
 type Control = { label: string; emoji: string; color: string };
-type General = { ticket_support_roles: string[]; ticket_category: string | null; ticket_closed_category: string | null; ticket_log_channel: string | null; ticket_controls: { claim: Control; close: Control } };
+type General = { ticket_support_roles: string[]; ticket_category: string | null; ticket_closed_category: string | null; ticket_log_channel: string | null; ticket_controls: { claim: Control; close: Control; allow_user_close: boolean } };
 type BotData = { linked: boolean; settings?: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
-const GENERAL: General = { ticket_support_roles: [], ticket_category: null, ticket_closed_category: null, ticket_log_channel: null, ticket_controls: { claim: { label: "استلام التذكرة", emoji: "🧑‍💻", color: "secondary" }, close: { label: "إغلاق التذكرة", emoji: "🔒", color: "danger" } } };
+const GENERAL: General = { ticket_support_roles: [], ticket_category: null, ticket_closed_category: null, ticket_log_channel: null, ticket_controls: { claim: { label: "استلام التذكرة", emoji: "🧑‍💻", color: "secondary" }, close: { label: "إغلاق التذكرة", emoji: "🔒", color: "danger" }, allow_user_close: true } };
 
 export default function TicketStudio({ guildId, session }: { guildId: string; session: DiscordSession }) {
   const base = `/api/atlas/dashboard/guilds/${guildId}`;
@@ -39,7 +39,9 @@ export default function TicketStudio({ guildId, session }: { guildId: string; se
       if (!Array.isArray(settings.ticket_panels)) return setStatus("old");
       setPanels(settings.ticket_panels as Panel[]);
       setCounts(settings.ticket_counts || {});
-      setGeneral(Object.fromEntries(Object.entries(GENERAL).map(([k, v]) => [k, settings[k] ?? v])) as General);
+      const loaded = Object.fromEntries(Object.entries(GENERAL).map(([k, v]) => [k, settings[k] ?? v])) as General;
+      loaded.ticket_controls = { ...GENERAL.ticket_controls, ...(settings.ticket_controls || {}) };
+      setGeneral(loaded);
       setStatus("ready");
     }).catch(fail);
   }, [base, session, fail]);
@@ -80,7 +82,7 @@ export default function TicketStudio({ guildId, session }: { guildId: string; se
   };
   const changeGeneral = (patch: Partial<General>) => { setGeneral((g) => ({ ...g, ...patch })); setGeneralDirty(true); };
   const saveGeneral = async () => {
-    if (Object.values(general.ticket_controls).some((c) => !c.label.trim())) return setMessage({ text: "اكتب اسم كل زر تحكم.", bad: true });
+    if ((["claim", "close"] as const).some((key) => !general.ticket_controls[key].label.trim())) return setMessage({ text: "اكتب اسم كل زر تحكم.", bad: true });
     if (await post(general, "تم الحفظ، وسيطبقه البوت خلال ثوانٍ ✅")) setGeneralDirty(false);
   };
   const back = () => { if (editing?.dirty) return setLeaving(true); setEditing(null); };
@@ -160,6 +162,7 @@ export default function TicketStudio({ guildId, session }: { guildId: string; se
       <One label="تصنيف التذاكر المغلقة" kind="category" hint="عند إغلاق التذكرة تنتقل قناتها إلى هذا التصنيف." value={general.ticket_closed_category} resources={resources} onChange={(ticket_closed_category) => changeGeneral({ ticket_closed_category })} />
       <One label="قناة سجل التذاكر" kind="text" value={general.ticket_log_channel} resources={resources} onChange={(ticket_log_channel) => changeGeneral({ ticket_log_channel })} />
       {control("claim")}{control("close")}
+      <label className="tk-member-close"><input type="checkbox" checked={general.ticket_controls.allow_user_close} onChange={(e) => changeGeneral({ ticket_controls: { ...general.ticket_controls, allow_user_close: e.target.checked } })} /><span><b>السماح لصاحب التذكرة بإغلاقها</b><small>أزل التحديد لمنع صاحب التذكرة من الإغلاق؛ يظل فريق الدعم قادراً على إغلاقها.</small></span></label>
       <button type="button" className="ax-primary" disabled={!ready || !generalDirty} onClick={() => void saveGeneral()}>حفظ الإعدادات العامة</button>
     </section>
     {sending && sendModal()}
