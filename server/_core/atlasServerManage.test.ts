@@ -70,3 +70,32 @@ describe("server management permanent Discord invite", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("per-guild bot identity", () => {
+  it("updates only provided guild member fields and rejects cross-origin writes", async () => {
+    vi.stubEnv("ATLAS_DISCORD_BOT_TOKEN", "test-token");
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      expect(String(input)).toBe("https://discord.com/api/v10/guilds/12345678901234567/members/@me");
+      expect(init?.method).toBe("PATCH");
+      expect(JSON.parse(String(init?.body))).toEqual({ nick: "Atlas Test" });
+      return new Response("{}", { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { app, routes } = fakeApp();
+    registerServerManage(app as any, { db: vi.fn(async () => []), auth: (_req: any, _res: any, next: () => void) => next(), sameOrigin: () => true });
+    const route = routes.find((item) => item.method === "POST" && item.path.endsWith("/:id/identity"))!;
+    const req = { params: { id: "12345678901234567" }, body: { nick: "Atlas Test", avatar: "", banner: "", bio: "" }, headers: {}, admin: { id: "owner", role: "owner" } };
+    const res = response();
+    await runHandlers(route.handlers, req, res);
+    expect(res.value.statusCode).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const deniedApp = fakeApp();
+    registerServerManage(deniedApp.app as any, { db: vi.fn(async () => []), auth: (_req: any, _res: any, next: () => void) => next(), sameOrigin: () => false });
+    const deniedRoute = deniedApp.routes.find((item) => item.method === "POST" && item.path.endsWith("/:id/identity"))!;
+    const denied = response();
+    await runHandlers(deniedRoute.handlers, req, denied);
+    expect(denied.value.statusCode).toBe(403);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

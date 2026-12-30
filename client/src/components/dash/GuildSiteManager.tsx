@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ExternalLink, Eye, LoaderCircle, Save, ShieldCheck } from "lucide-react";
 import { atlasDashboardMutation, atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
 import GuildSiteView from "@/components/GuildSiteView";
+import ImageUpload from "@/components/ImageUpload";
 import { DEFAULT_GUILD_SITE_CONFIG, normalizeGuildSiteSlug, validateGuildSiteConfig, type GuildSiteConfig } from "../../../../shared/guildSite";
 import "@/styles/guildSite.css";
 import "@/styles/guildSiteManager.css";
@@ -68,6 +69,8 @@ export default function GuildSiteManager({ guildId, name, members, session }: { 
           <label>رابط الصفحة <span dir="ltr">/s/</span><input dir="ltr" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={32} value={draft.slug} onChange={(event) => set("slug", event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="my-community" aria-label="المعرّف المخصص لصفحة المجتمع"/><small>{publicUrl || "اكتب رابطًا لاتينيًا قصيرًا؛ يجب أن يكون فريدًا وغير محجوز."}</small></label>
           <label>اسم المجتمع<input maxLength={80} value={draft.title} onChange={(event) => set("title", event.target.value)} placeholder={name}/></label>
           <label>وصف الصفحة <small>{draft.description.length}/1000</small><textarea maxLength={1000} rows={4} value={draft.description} onChange={(event) => set("description", event.target.value)} placeholder="اكتب نبذة واضحة عن المجتمع…"/></label>
+          <ImageUpload label="صورة المجتمع" value={draft.imageUrl} onChange={(url) => set("imageUrl", url)} auth={{ account: true }} />
+          <ImageUpload label="بانر المجتمع" value={draft.bannerUrl} onChange={(url) => set("bannerUrl", url)} auth={{ account: true }} />
           <label>رابط دعوة Discord<input type="url" dir="ltr" maxLength={200} value={draft.inviteUrl} onChange={(event) => set("inviteUrl", event.target.value.trim())} placeholder="https://discord.gg/..."/><small>يُقبل رابط Discord الآمن فقط؛ لا نجلب الرابط من الخادم.</small></label>
         </article>
 
@@ -82,7 +85,8 @@ export default function GuildSiteManager({ guildId, name, members, session }: { 
         </article>
 
         <article className="gsm-card">
-          <h3>ألوان الصفحة</h3>
+          <h3>المظهر والألوان</h3>
+          <label>نمط الصفحة<select value={draft.theme} onChange={(event) => set("theme", event.target.value as "light" | "dark")}><option value="light">نهاري</option><option value="dark">ليلي</option></select></label>
           <div className="gsm-colors"><label>الكحلي الأساسي<input type="color" value={draft.primaryColor} onChange={(event) => set("primaryColor", event.target.value)}/><code dir="ltr">{draft.primaryColor}</code></label><label>الذهبي الثانوي<input type="color" value={draft.accentColor} onChange={(event) => set("accentColor", event.target.value)}/><code dir="ltr">{draft.accentColor}</code></label></div>
         </article>
 

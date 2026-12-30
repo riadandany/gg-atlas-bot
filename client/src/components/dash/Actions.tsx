@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import MessageEditor from "@/components/MessageEditor";
 import Select from "@/components/Select";
+import ImageUpload from "@/components/ImageUpload";
 import type { Resources } from "@/components/DiscordSelect";
 
 type Send = (settings: object) => Promise<boolean>;
@@ -25,7 +26,7 @@ export function GiveawayForm({ resources, ready, send }: Props) {
     <h3>سحب جديد</h3>
     <label className="ax-field"><span>الجائزة</span><input required maxLength={150} placeholder="Nitro" value={form.prize} onChange={(e) => setForm({ ...form, prize: e.target.value })} /></label>
     <label className="ax-field"><span>وصف الجائزة (اختياري)</span><textarea maxLength={1000} rows={3} placeholder="أضف تفاصيل الجائزة أو شروطها" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-    <label className="ax-field"><span>رابط صورة الجائزة (اختياري)</span><input dir="ltr" type="url" maxLength={500} placeholder="https://" value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} /></label>
+    <ImageUpload label="صورة الجائزة (اختياري)" value={form.image} onChange={(image) => setForm((f) => ({ ...f, image }))} auth={{ account: true }} />
     <Channels value={form.channel} resources={resources} onChange={(channel) => setForm({ ...form, channel })} />
     <div className="ax-pair">
       <label className="ax-field"><span>المدة</span><input type="number" min={1} value={form.amount || ""} onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })} /></label>
@@ -52,7 +53,7 @@ export function MessageForm({ resources, ready, send, server }: Props & { server
     <MessageEditor label="النص" server={server} emojis={resources?.emojis} value={form.text} onChange={(text) => setForm((f) => ({ ...f, text }))} />
     <div className="ax-pair">
       <label className="ax-field"><span>اللون</span><input type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} /></label>
-      <label className="ax-field"><span>رابط صورة (اختياري)</span><input dir="ltr" placeholder="https://" maxLength={500} value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} /></label>
+      <ImageUpload label="صورة الرسالة (اختياري)" value={form.image} onChange={(image) => setForm((f) => ({ ...f, image }))} auth={{ account: true }} />
     </div>
     <div className="atlas-discord-preview" style={{ borderInlineStart: `4px solid ${form.color}` }}><b dir="auto">{form.title || "عنوان الرسالة"}</b><p dir="auto">{form.text}</p>{image.startsWith("https://") && <img src={image} alt="" style={{ maxWidth: "100%" }} />}</div>
     <button type="submit" className="ax-primary" disabled={!ready || !valid}>إرسال إلى Discord</button>

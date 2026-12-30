@@ -3,7 +3,7 @@ import { ArrowUpRight, BookOpen, Crown, Users } from "lucide-react";
 import type { GuildSiteConfig } from "../../../shared/guildSite";
 
 export type GuildSiteViewConfig = Pick<GuildSiteConfig,
-  "slug" | "title" | "description" | "inviteUrl" | "primaryColor" | "accentColor" | "showRules" | "showStaff"
+  "slug" | "title" | "description" | "inviteUrl" | "primaryColor" | "accentColor" | "showRules" | "showStaff" | "imageUrl" | "bannerUrl" | "theme"
 > & Partial<Pick<GuildSiteConfig, "rules" | "staff" | "showMembers" | "showOnline">>;
 
 export default function GuildSiteView({
@@ -24,7 +24,7 @@ export default function GuildSiteView({
   const rules = page.showRules && Array.isArray(page.rules) ? page.rules : [];
   const staff = page.showStaff && Array.isArray(page.staff) ? page.staff : [];
 
-  return <main className={`atlas-guild-site${preview ? " is-preview" : ""}`} style={style} dir="rtl">
+  return <main className={`atlas-guild-site${preview ? " is-preview" : ""} theme-${page.theme || "light"}` } style={style} dir="rtl">
     {preview && <div className="guild-site-preview-label"><span/> معاينة خاصة · تغييراتك غير محفوظة أو منشورة</div>}
     <header className="guild-site-topbar">
       <a className="guild-site-brand" href={preview ? undefined : "/"} aria-label="ATLAS">
@@ -34,8 +34,9 @@ export default function GuildSiteView({
     </header>
 
     <section className="guild-site-hero">
-      <div className="guild-site-glow" aria-hidden="true"/>
+      <div className="guild-site-glow" aria-hidden="true"/>{page.bannerUrl && <img className="guild-site-banner" src={page.bannerUrl} alt="" loading="lazy"/>}
       <div className="guild-site-hero-copy">
+        {page.imageUrl && <img className="guild-site-community-image" src={page.imageUrl} alt="صورة المجتمع" loading="lazy"/>}
         <p className="guild-site-eyebrow"><span/> مساحة المجتمع</p>
         <h1>{page.title || "اسم السيرفر"}</h1>
         <p className="guild-site-description">{page.description || "أضف وصفًا يعرّف الزوار بهذا المجتمع وما يميّزه."}</p>

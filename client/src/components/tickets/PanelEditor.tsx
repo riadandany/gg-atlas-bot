@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronUp, Eye, Image as ImageIcon, Link2, Minus, Pencil, Plus, Type } from "lucide-react";
 import MessageEditor from "@/components/MessageEditor";
 import type { Resources } from "@/components/DiscordSelect";
+import ImageUpload from "@/components/ImageUpload";
 import { COLORS, newOption, type Block, type Panel, type TicketOption } from "./model";
 import { Emoji, EmojiButton, Field, Links, One, Order, Roles, Swatches, move } from "./parts";
 
@@ -18,7 +19,7 @@ function Blocks({ panel, resources, edit }: { panel: Panel; resources: Resources
     {blocks.map((block, i) => <div className="tk-box" key={i}>
       <header><b>{BLOCK_NAMES[block.type]}</b><Order index={i} count={blocks.length} onMove={(to) => edit({ blocks: move(blocks, i, to) })} onRemove={() => edit({ blocks: blocks.filter((_, n) => n !== i) })} /></header>
       {block.type === "text" && <MessageEditor label="النص" max={2000} emojis={resources?.emojis} value={block.text} onChange={(text) => set(i, { type: "text", text })} />}
-      {block.type === "image" && <input dir="ltr" aria-label="رابط الصورة" placeholder="https://" maxLength={500} value={block.url} onChange={(e) => set(i, { type: "image", url: e.target.value })} />}
+      {block.type === "image" && <ImageUpload label="صورة اللوحة" value={block.url} onChange={(url) => set(i, { type: "image", url })} auth={{ account: true }} />}
       {block.type === "links" && <Links links={block.links} emojis={resources?.emojis} onChange={(links) => set(i, { type: "links", links })} />}
     </div>)}
     <div className="tk-tools">
@@ -32,7 +33,7 @@ function Blocks({ panel, resources, edit }: { panel: Panel; resources: Resources
 
 function EmbedFields({ panel, resources, edit }: { panel: Panel; resources: Resources | null; edit: Edit }) {
   const text = (key: "title" | "author" | "footer" | "image" | "thumbnail", label: string, max: number, url = false) =>
-    <Field label={label}><input aria-label={label} dir={url ? "ltr" : "auto"} placeholder={url ? "https://" : ""} maxLength={max} value={panel[key]} onChange={(e) => edit({ [key]: e.target.value })} /></Field>;
+    url ? <ImageUpload label={label} value={panel[key]} onChange={(value) => edit({ [key]: value })} auth={{ account: true }} /> : <Field label={label}><input aria-label={label} dir="auto" maxLength={max} value={panel[key]} onChange={(e) => edit({ [key]: e.target.value })} /></Field>;
   return <div className="tk-stack">
     <MessageEditor label="رسالة نصية فوق الإمبد (اختياري)" max={2000} emojis={resources?.emojis} value={panel.content} onChange={(content) => edit({ content })} />
     {text("title", "العنوان", 256)}

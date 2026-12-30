@@ -1,6 +1,6 @@
 import express from "express";
 import { expect, it, vi } from "vitest";
-import { DEFAULT_GUILD_SITE_CONFIG, normalizeGuildSiteSlug, publicGuildSiteFields, validateGuildSiteConfig, type GuildSiteConfig } from "../shared/guildSite.js";
+import { DEFAULT_GUILD_SITE_CONFIG, normalizeGuildSiteConfig, normalizeGuildSiteSlug, publicGuildSiteFields, validateGuildSiteConfig, type GuildSiteConfig } from "../shared/guildSite.js";
 import { registerAtlasGuildSites } from "./_core/atlasGuildSites.js";
 
 const guildId = "123456789012345678";
@@ -49,6 +49,12 @@ it("normalizes and reserves slugs and validates bounded public configuration", (
   expect(validateGuildSiteConfig({ ...baseConfig, inviteUrl: "https://evil.example/discord.gg/abc" })).toBe(false);
   expect(validateGuildSiteConfig({ ...baseConfig, primaryColor: "navy" })).toBe(false);
   expect(validateGuildSiteConfig({ ...baseConfig, description: "x".repeat(1001) })).toBe(false);
+  const legacy = { ...baseConfig } as Partial<GuildSiteConfig>;
+  delete legacy.imageUrl; delete legacy.bannerUrl; delete legacy.theme;
+  expect(normalizeGuildSiteConfig(legacy)).toMatchObject({ imageUrl: "", bannerUrl: "", theme: "light" });
+  expect(validateGuildSiteConfig({ ...baseConfig, imageUrl: "https://evil.example/not-uploaded.png" })).toBe(false);
+  expect(validateGuildSiteConfig({ ...baseConfig, imageUrl: "https://storage.example/storage/v1/object/public/atlas-media/guild/hero.webp" })).toBe(true);
+  expect(validateGuildSiteConfig({ ...baseConfig, theme: "system" })).toBe(false);
   expect(publicGuildSiteFields({ ...baseConfig, showRules: false, showStaff: false })).not.toHaveProperty("rules");
 });
 

@@ -14,9 +14,10 @@ async function compress(file: File): Promise<Blob> {
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   const toBlob = (type: string) => new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.84));
-  let blob = await toBlob("image/webp");
-  // Older Safari silently returns PNG instead of WebP.
-  if (!blob || blob.type !== "image/webp") blob = await toBlob("image/png");
+  const preferredType = file.type === "image/jpeg" || file.type === "image/png" ? file.type : "image/webp";
+  let blob = await toBlob(preferredType);
+  // Older Safari may return PNG when WebP was requested.
+  if (!blob || (preferredType === "image/webp" && blob.type !== "image/webp")) blob = await toBlob("image/png");
   if (!blob) throw new Error("تعذر ضغط الصورة.");
   return file.size <= blob.size && scale === 1 && ["image/jpeg", "image/png", "image/webp"].includes(file.type) ? file : blob;
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Select from "@/components/Select";
 import { bannerImage, square } from "@/lib/image";
 import MessageEditor from "@/components/MessageEditor";
+import ImageUpload from "@/components/ImageUpload";
 import "@/styles/guildTools.css";
 
 type Api = (path: string, method?: string, body?: unknown) => Promise<any>;
@@ -47,7 +48,7 @@ export default function AdminBotProfile({ api }: { api: Api }) {
       <h2>رسالة من يضيف البوت</h2>
       <label>العنوان<input maxLength={200} value={config.join_title} onChange={(e) => set("join_title", e.target.value)} /></label>
       <MessageEditor label="نص الرسالة" variables={[["{server}", "اسم السيرفر", ""], ["{count}", "عدد الأعضاء", ""]]} value={config.join_text} onChange={(v) => set("join_text", v)} />
-      <label>رابط صورة الرسالة (اختياري)<input dir="ltr" placeholder="https://" value={config.join_image} onChange={(e) => set("join_image", e.target.value)} /></label>
+      <ImageUpload label="صورة رسالة الترحيب (اختياري)" value={config.join_image} onChange={(url) => set("join_image", url)} auth={{ admin: true }} />
       <div className="atlas-discord-preview"><b dir="auto">{config.join_title.replace("{server}", "سيرفرك")}</b><p dir="auto">{config.join_text.replace("{server}", "سيرفرك").replace("{count}", "128")}</p><p>• 👋 الترحيب<br />• 📖 السجلات<br />• 🏅 المستويات<br />• 💡 الاقتراحات</p>{config.join_image && <img src={config.join_image} alt="" style={{ maxWidth: "100%", borderRadius: 10 }} />}</div>
       <div className="atlas-tool-actions"><button type="button" onClick={() => void save({ config })}>حفظ الحالة والرسالة</button></div>
     </section>

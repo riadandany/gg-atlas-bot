@@ -60,6 +60,53 @@ export function registerServerManage(app: Express, { db, auth, sameOrigin }: Dep
     return res.json({ categories, uncategorized, roles: sortedRoles });
   });
 
+  // Per-guild bot member identity. Only images in this project's public atlas-media bucket are accepted.
+  app.post("/api/atlas/admin/manage/guilds/:id/identity", auth, managePageOnly, async (req, res) => {
+    if (!sameOrigin(req)) return fail(res, 403, "طلب غير مسموح.");
+    const id = req.params.id;
+    if (!ID.test(id)) return fail(res, 400, "معرّف غير صالح.");
+    if (!token()) return fail(res, 503, "البوت غير معدّ.");
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const nick = typeof body.nick === "string" ? body.nick.trim() : "";
+    const bio = typeof body.bio === "string" ? body.bio.trim() : "";
+    if (nick.length > 32 || bio.length > 190) return fail(res, 400, "اللقب أو النبذة أطول من المسموح.");
+    const payload: Record<string, unknown> = {};
+    if (nick) payload.nick = nick;
+    if (bio) payload.bio = bio;
+    const storageBase = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
+    const storageOrigin = (() => { try { return new URL(storageBase).origin; } catch { return ""; } })();
+    const imageData = async (value: unknown, maxBytes: number): Promise<string | null> => {
+      if (typeof value !== "string" || value.length > 700) return null;
+      let url: URL;
+      try { url = new URL(value); } catch { return null; }
+      if (!storageOrigin || url.origin !== storageOrigin || !/^\/storage\/v1\/object\/public\/atlas-media\/[A-Za-z0-9/_-]+\.(?:png|jpe?g|gif)$/i.test(url.pathname)) return null;
+      const response = await fetch(url.toString(), { redirect: "error", signal: AbortSignal.timeout(8000) });
+      if (!response.ok) return null;
+      const type = (response.headers.get("content-type") || "").split(";")[0].toLowerCase();
+      if (!["image/png", "image/jpeg", "image/gif"].includes(type)) return null;
+      const buffer = Buffer.from(await response.arrayBuffer());
+      if (!buffer.length || buffer.length > maxBytes) return null;
+      const signatureOk = type === "image/png" ? buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+        : type === "image/jpeg" ? buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+        : buffer.length >= 6 && ["GIF87a", "GIF89a"].includes(buffer.subarray(0, 6).toString("ascii"));
+      if (!signatureOk) return null;
+      return `data:${type};base64,${buffer.toString("base64")}`;
+    };
+    for (const [field, max] of [["avatar", 256_000], ["banner", 380_000]] as const) {
+      const value = body[field];
+      if (typeof value === "string" && value) {
+        const data = await imageData(value, max);
+        if (!data) return fail(res, 400, `صورة ${field === "avatar" ? "الملف الشخصي" : "البانر"} غير صالحة؛ ارفع PNG/JPEG/GIF من التخزين المعتمد وبحجم أصغر.`);
+        payload[field] = data;
+      }
+    }
+    if (!Object.keys(payload).length) return fail(res, 400, "أدخل تعديلًا واحدًا على الأقل قبل الحفظ.");
+    const result = await bot(`guilds/${id}/members/@me`, { method: "PATCH", body: JSON.stringify(payload) });
+    if (!result.ok) return fail(res, result.status === 429 ? 429 : 502, result.status === 403 ? "البوت لا يملك صلاحية تعديل عضويته أو اللقب في هذا السيرفر." : discordError(result.data, "رفض Discord تعديل هوية البوت."));
+    log(req, "manage.guild.identity.update", id, { fields: Object.keys(payload).filter((field) => field !== "avatar" && field !== "banner").concat([...(payload.avatar ? ["avatar"] : []), ...(payload.banner ? ["banner"] : [])]) });
+    return res.json({ ok: true });
+  });
+
   // دعوة لا تنتهي ولا تضع حداً لعدد الاستخدامات؛ Discord قد يعيد استخدام دعوة مشابهة.
   app.post("/api/atlas/admin/manage/guilds/:id/invite", auth, managePageOnly, async (req, res) => {
     if (!sameOrigin(req)) return fail(res, 403, "طلب غير مسموح.");

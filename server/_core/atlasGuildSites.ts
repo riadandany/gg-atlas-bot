@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import {
   DEFAULT_GUILD_SITE_CONFIG,
   normalizeGuildSiteSlug,
+  normalizeGuildSiteConfig,
   publicGuildSiteFields,
   validateGuildSiteConfig,
   type GuildSiteConfig,
@@ -27,7 +28,7 @@ const storageFailure = (res: Response, error: unknown) => {
 
 function cleanStoredConfig(raw: unknown): GuildSiteConfig | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  return validateGuildSiteConfig(raw) ? raw : null;
+  return normalizeGuildSiteConfig(raw);
 }
 
 export function registerAtlasGuildSites(app: Express, { db, guildAuth, botInGuild, sameOrigin, guildStats }: Deps) {
