@@ -82,6 +82,62 @@ describe("ATLAS admin login diagnostics", () => {
     expect(response.body).toMatchObject({ code: "database_schema_missing" });
     expect(response.body.error).toContain("supabase_schema.sql");
   });
+
+  it("restricts page grants to their route and reserves account permission changes for the owner", async () => {
+    const admins: any[] = [];
+    const upstream = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      const method = init?.method || "GET";
+      if (url.pathname.endsWith("/admin_users")) {
+        if (method === "POST") {
+          const body = JSON.parse(String(init?.body));
+          const row = { id: body.role === "owner" ? "owner-id" : "staff-id", ...body, is_active: true, last_login_at: null };
+          admins.push(row);
+          return new Response(JSON.stringify([row]), { status: 201 });
+        }
+        const id = url.searchParams.get("id")?.replace(/^eq\./, "");
+        if (method === "PATCH") {
+          const row = admins.find((item) => item.id === id);
+          if (row) Object.assign(row, JSON.parse(String(init?.body || "{}")));
+          return new Response(JSON.stringify(row ? [row] : []), { status: 200 });
+        }
+        const rows = url.searchParams.has("id") ? admins.filter((item) => item.id === id) : admins;
+        return new Response(JSON.stringify(rows), { status: 200 });
+      }
+      if (url.pathname.endsWith("/audit_logs")) return new Response(null, { status: 201 });
+      if (url.pathname.endsWith("/atlas_subscription_plans")) return new Response("[]", { status: 200 });
+      if (url.pathname.endsWith("/site_settings")) return new Response("[]", { status: 200 });
+      throw new Error(`Unexpected upstream request: ${url}`);
+    });
+    vi.stubGlobal("fetch", upstream);
+
+    const ownerLogin = await requestJson("/api/atlas/admin/login", "POST", { username: "owner", password: "test-bootstrap-password" });
+    expect(ownerLogin.status).toBe(200);
+    const ownerCookie = ownerLogin.cookie!.split(";")[0];
+    const ownerPasswordUpdate = await requestJson("/api/atlas/admin/password", "POST", { password: "owner-permanent-password-123" }, { cookie: ownerCookie });
+    expect(ownerPasswordUpdate.status).toBe(200);
+    const created = await requestJson("/api/atlas/admin/admins", "POST", {
+      username: "limited-admin", password: "temporary-password-123", role: "admin", permissions: ["page:enabled", "page:subscriptions"],
+    }, { cookie: ownerCookie });
+    expect(created.status).toBe(201);
+
+    const staffLogin = await requestJson("/api/atlas/admin/login", "POST", { username: "limited-admin", password: "temporary-password-123" });
+    expect(staffLogin.status).toBe(200);
+    const staffCookie = staffLogin.cookie!.split(";")[0];
+    await requestJson("/api/atlas/admin/password", "POST", { password: "permanent-password-123" }, { cookie: staffCookie });
+
+    expect((await requestJson("/api/atlas/admin/plans", "GET", undefined, { cookie: staffCookie })).status).toBe(200);
+    expect((await requestJson("/api/atlas/admin/settings", "GET", undefined, { cookie: staffCookie })).status).toBe(403);
+    expect((await requestJson("/api/atlas/admin/admins", "POST", { username: "intruder", password: "another-temporary-password", permissions: ["page:enabled"] }, { cookie: staffCookie })).status).toBe(403);
+    expect((await requestJson("/api/atlas/admin/admins/staff-id", "PATCH", { permissions: ["page:enabled"] }, { cookie: staffCookie })).status).toBe(403);
+
+    const deniedOwnerEdit = await requestJson("/api/atlas/admin/admins/owner-id", "PATCH", { permissions: ["page:enabled"] }, { cookie: ownerCookie });
+    expect(deniedOwnerEdit.status).toBe(403);
+    const changed = await requestJson("/api/atlas/admin/admins/staff-id", "PATCH", { permissions: ["page:enabled", "page:settings"] }, { cookie: ownerCookie });
+    expect(changed.status).toBe(200);
+    expect((await requestJson("/api/atlas/admin/plans", "GET", undefined, { cookie: staffCookie })).status).toBe(403);
+    expect((await requestJson("/api/atlas/admin/settings", "GET", undefined, { cookie: staffCookie })).status).toBe(200);
+  });
 });
 
 type DashboardReply = { status: number; body: any; cacheControl?: string };

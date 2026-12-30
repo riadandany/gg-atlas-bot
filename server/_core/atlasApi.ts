@@ -5,22 +5,14 @@ import { registerAtlasMedia } from "./atlasMedia.js";
 import { registerAtlasTemplates } from "./atlasTemplates.js";
 import { registerAtlasStore } from "./atlasStore.js";
 import { registerServerManage } from "./atlasServerManage.js";
+import { ADMIN_PERMISSION_VALUES, PAGE_GRANT_MARKER, PAGE_PERMISSION_VALUES, pageForAdminRequest } from "./atlasAdminPermissions.js";
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response, NextFunction } from "express";
 import { parse as parseCookie } from "cookie";
 
 const COOKIE = "atlas_admin";
 const MAX_AGE = 60 * 60 * 3;
-const permissions = [
-  "settings:read",
-  "settings:write",
-  "features:write",
-  "subscriptions:write",
-  "admins:read",
-  "admins:write",
-  "audit:read",
-  "store:write",
-] as const;
+const permissions = ADMIN_PERMISSION_VALUES;
 type Permission = (typeof permissions)[number];
 type Admin = {
   id: string;
@@ -211,9 +203,19 @@ async function auth(req: Request, res: Response, next: NextFunction) {
 function allow(permission: Permission) {
   return (req: Request, res: Response, next: NextFunction) => {
     const admin = (req as Request & { admin?: Admin }).admin;
-    const granted = admin?.role === "owner" || admin?.role === "admin" || (admin?.permissions || []).includes(permission);
+    const grants = admin?.permissions || [];
+    const pageMode = grants.includes(PAGE_GRANT_MARKER);
+    const page = pageForAdminRequest(req.path);
+    const granted = admin?.role === "owner" || (pageMode
+      ? Boolean(page && grants.includes(`page:${page}` as Permission))
+      : grants.includes(permission));
     return granted ? next() : res.status(403).json({ error: "لا تملك الصلاحية لهذه العملية" });
   };
+}
+
+function ownerOnly(req: Request, res: Response, next: NextFunction) {
+  const admin = (req as Request & { admin?: Admin }).admin;
+  return admin?.role === "owner" ? next() : res.status(403).json({ error: "إدارة الحسابات ومنح الصلاحيات متاحة لمالك الموقع فقط." });
 }
 
 async function audit(admin: Admin, action: string, targetType: string, targetId: string) {
@@ -1034,15 +1036,46 @@ export function registerAtlasApi(app: Express) {
 
   app.get("/api/atlas/admin/settings", auth, allow("settings:read"), async (_req, res) => {
     try {
-      return res.json(await db("site_settings?select=key,value,is_public&order=key"));
+      const admin = (_req as Request & { admin?: Admin }).admin!;
+      const rows = await db("site_settings?select=key,value,is_public&order=key");
+      return res.json(admin.role === "owner" || (admin.permissions || []).includes("page:access") ? rows : rows.filter((row: any) => row.key !== "plan_access"));
     } catch {
       return res.status(503).json({ error: "تعذر تحميل الإعدادات" });
+    }
+  });
+
+  app.get("/api/atlas/admin/settings/plan-access", auth, allow("settings:read"), async (_req, res) => {
+    try {
+      const row = (await db("site_settings?key=eq.plan_access&select=value&limit=1"))?.[0];
+      return res.json({ value: row?.value ?? "" });
+    } catch {
+      return res.status(503).json({ error: "تعذر تحميل إعدادات صلاحية الخطط" });
+    }
+  });
+
+  app.put("/api/atlas/admin/settings/plan-access", auth, allow("settings:write"), async (req, res) => {
+    const admin = (req as Request & { admin?: Admin }).admin!;
+    const value = req.body?.value;
+    if (typeof value !== "string" || value.length > 8000) return res.status(400).json({ error: "بيانات صلاحية الخطط غير صحيحة." });
+    try {
+      await db("site_settings?on_conflict=key", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ key: "plan_access", value, is_public: true }),
+      });
+      await audit(admin, "plan_access.updated", "site", "plan_access");
+      return res.json({ ok: true });
+    } catch {
+      return res.status(503).json({ error: "تعذر حفظ إعدادات صلاحية الخطط" });
     }
   });
 
   app.put("/api/atlas/admin/settings", auth, allow("settings:write"), async (req, res) => {
     const admin = (req as Request & { admin?: Admin }).admin!;
     const entries = req.body?.settings;
+    if (Array.isArray(entries) && entries.some((row: any) => row?.key === "plan_access") && admin.role !== "owner" && !(admin.permissions || []).includes("page:access")) {
+      return res.status(403).json({ error: "إعداد صلاحية الخطط يتطلب منح صفحة إعدادات الاشتراكات." });
+    }
     const publicKeys = new Set([
       "brand_name",
       "brand_description",
@@ -1056,7 +1089,6 @@ export function registerAtlasApi(app: Express) {
       "maintenance_start_at",
       "maintenance_end_at",
       "maintenance_announcement",
-      "plan_access",
       "announcement_enabled",
       "announcement_text",
       "announcement_url",
@@ -1154,17 +1186,15 @@ export function registerAtlasApi(app: Express) {
     }
   });
 
-  app.post("/api/atlas/admin/admins", auth, allow("admins:write"), async (req, res) => {
+  app.post("/api/atlas/admin/admins", auth, ownerOnly, async (req, res) => {
     const admin = (req as Request & { admin?: Admin }).admin!;
     const { username, password, role = "editor", permissions: requested = [] } = req.body || {};
     if (typeof username !== "string" || username.length < 3 || username.length > 100 || typeof password !== "string" || password.length < 12 || password.length > 128) {
       return res.status(400).json({ error: "اسم المستخدم مطلوب وكلمة المرور يجب أن تكون من 12 حرفاً على الأقل." });
     }
     if (!["admin", "editor", "analyst"].includes(role)) return res.status(400).json({ error: "الدور المحدد غير صالح." });
-    if (!["owner", "admin"].includes(admin.role) && Array.isArray(requested) && requested.some((item: Permission) => !(admin.permissions || []).includes(item))) return res.status(403).json({ error: "لا يمكنك منح صلاحية لا تملكها." });
-    if (role === "admin" && admin.role !== "owner") return res.status(403).json({ error: "يمكن للمالك فقط منح دور المسؤول كامل الصلاحيات." });
-    if (!Array.isArray(requested) || requested.some((item: unknown) => !permissions.includes(item as Permission))) {
-      return res.status(400).json({ error: "قائمة الصلاحيات غير صالحة." });
+    if (!Array.isArray(requested) || !requested.includes(PAGE_GRANT_MARKER) || requested.some((item: unknown) => !PAGE_PERMISSION_VALUES.includes(item as (typeof PAGE_PERMISSION_VALUES)[number]))) {
+      return res.status(400).json({ error: "حدد وضع صلاحيات الصفحات وقائمة صفحات صالحة." });
     }
     try {
       const passwordHash = await hashPassword(password);
@@ -1180,20 +1210,17 @@ export function registerAtlasApi(app: Express) {
     }
   });
 
-  app.patch("/api/atlas/admin/admins/:id", auth, allow("admins:write"), async (req, res) => {
+  app.patch("/api/atlas/admin/admins/:id", auth, ownerOnly, async (req, res) => {
     const admin = (req as Request & { admin?: Admin }).admin!;
     if (req.params.id === admin.id && req.body?.is_active === false) return res.status(400).json({ error: "لا يمكن تعطيل حسابك الحالي." });
-    if (req.params.id === admin.id && admin.role !== "owner" && ("role" in (req.body || {}) || "permissions" in (req.body || {}))) return res.status(403).json({ error: "لا يمكنك تعديل دورك أو صلاحياتك." });
-    if (!["owner", "admin"].includes(admin.role) && Array.isArray(req.body?.permissions) && req.body.permissions.some((item: Permission) => !(admin.permissions || []).includes(item))) return res.status(403).json({ error: "لا يمكنك منح صلاحية لا تملكها." });
     const allowed: Record<string, unknown> = {};
     if ("role" in (req.body || {})) {
       if (!["admin", "editor", "analyst"].includes(req.body.role)) return res.status(400).json({ error: "الدور المحدد غير صالح." });
-      if (req.body.role === "admin" && admin.role !== "owner") return res.status(403).json({ error: "يمكن للمالك فقط منح دور المسؤول كامل الصلاحيات." });
       allowed.role = req.body.role;
     }
     if ("permissions" in (req.body || {})) {
-      if (!Array.isArray(req.body.permissions) || req.body.permissions.some((item: unknown) => !permissions.includes(item as Permission))) {
-        return res.status(400).json({ error: "قائمة الصلاحيات غير صالحة." });
+      if (!Array.isArray(req.body.permissions) || !req.body.permissions.includes(PAGE_GRANT_MARKER) || req.body.permissions.some((item: unknown) => !PAGE_PERMISSION_VALUES.includes(item as (typeof PAGE_PERMISSION_VALUES)[number]))) {
+        return res.status(400).json({ error: "حدد وضع صلاحيات الصفحات وقائمة صفحات صالحة." });
       }
       allowed.permissions = req.body.permissions;
     }
@@ -1212,7 +1239,7 @@ export function registerAtlasApi(app: Express) {
         headers: { Prefer: "return=representation" },
         body: JSON.stringify(allowed),
       });
-      await audit(admin, "admin.updated", "admin", req.params.id);
+      await audit(admin, "permissions" in (req.body || {}) ? "admin.page_permissions.updated" : "admin.updated", "admin", req.params.id);
       return res.json(updated?.[0]);
     } catch {
       return res.status(503).json({ error: "تعذر تعديل الحساب" });

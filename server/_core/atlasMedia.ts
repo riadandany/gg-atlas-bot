@@ -90,7 +90,7 @@ export function registerAtlasMedia(app: Express, { db, auth, allow, sameOrigin, 
     }
   }
 
-  app.post("/api/atlas/admin/uploads", auth, (req, res) => void sign(req, res, `a:${(req as any).admin.id}`, ["image", "audio"]));
+  app.post("/api/atlas/admin/uploads", auth, allow("admins:write"), (req, res) => void sign(req, res, `a:${(req as any).admin.id}`, ["image", "audio"]));
 
   app.post("/api/atlas/dashboard/uploads", async (req, res) => {
     if (!sameOrigin(req)) return res.status(403).json({ error: "تم رفض الطلب لعدم تطابق مصدره." });
