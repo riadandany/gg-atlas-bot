@@ -193,6 +193,39 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
     } catch { return fail(res, 503, "تعذر الوصول إلى Discord"); }
   });
 
+  app.get("/api/atlas/dashboard/guilds/:guildId/emergency", async (req, res) => {
+    try {
+      const found = await load(req, res);
+      if (!found) return;
+      const { row } = found;
+      res.setHeader("Cache-Control", "no-store");
+      return res.json({
+        active: Boolean(row?.current?.emergency_active),
+        pending_action: row?.version > row?.applied_version ? (row?.pending?.emergency_action || null) : null,
+        result: row?.current?.emergency_result || null,
+      });
+    } catch { return fail(res, 503, "تعذر تحميل حالة الطوارئ"); }
+  });
+
+  app.post("/api/atlas/dashboard/guilds/:guildId/emergency", async (req, res) => {
+    if (!sameOrigin(req)) return fail(res, 403, "طلب غير مسموح");
+    try {
+      const found = await load(req, res);
+      if (!found) return;
+      const { row, waiting, guild } = found;
+      if (!row) return fail(res, 409, "البوت لم يتصل بالموقع بعد");
+      const action = req.body?.action;
+      if (action !== "on" && action !== "off") return fail(res, 400, "إجراء الطوارئ غير صالح");
+      if (waiting) return fail(res, 409, "توجد دفعة إعدادات قيد التطبيق؛ انتظر إقرار البوت قبل طلب الطوارئ");
+      if (action === "on" && row.current?.emergency_active) return fail(res, 409, "وضع الطوارئ مفعّل بالفعل");
+      if (action === "off" && !row.current?.emergency_active) return fail(res, 409, "وضع الطوارئ غير مفعّل");
+      const pending = { ...(waiting ? row.pending : {}), emergency_action: action, emergency_reason: "طوارئ من لوحة ATLAS" };
+      await db(`${table}?guild_id=eq.${guild.id}`, { method: "PATCH", body: JSON.stringify({ pending, version: row.version + 1 }) });
+      res.setHeader("Cache-Control", "no-store");
+      return res.json({ ok: true, pending_action: action });
+    } catch { return fail(res, 503, "تعذر إرسال طلب الطوارئ"); }
+  });
+
   app.get("/api/atlas/dashboard/guilds/:guildId/bot", async (req, res) => {
     try {
       const found = await load(req, res);

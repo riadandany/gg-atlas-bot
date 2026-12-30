@@ -93,13 +93,13 @@ export default function Customize({ guildId, session, resources, supported, colo
     {tab === "manual" && (<PlanLock need={needed("identity_manual")} discord={discord}><>
     <section className="ax-card">
       <header className="ax-card-head"><h3>شكل البوت في السيرفر</h3></header>
-      <p className="ax-note">اسم وصورة وبانر ونبذة للبوت بسيرفرك فقط. اترك الحقل فارغاً ليبقى كما هو.</p>
+      <p className="ax-note">تخصيص هذا السيرفر فقط: لقب العضو (Nickname) والصورة والبانر والنبذة. اسم مستخدم حساب Discord العام لا يتغير لكل سيرفر.</p>
       <div className="cz-profile">
         <label className="cz-pick"><input type="file" accept="image/png,image/jpeg" disabled={!supported} onChange={(e) => { upload(e.target.files?.[0], 680, 240, setBanner); e.target.value = ""; }} /><div className="cz-banner">{banner ? <img src={banner} alt="معاينة البانر" /> : chosen ? <img src={chosen.banner} alt="" /> : null}</div></label>
         <label className="cz-pick"><input type="file" accept="image/png,image/jpeg" disabled={!supported} onChange={(e) => { upload(e.target.files?.[0], 256, 256, setAvatar); e.target.value = ""; }} /><div className="cz-avatar">{avatar ? <img src={avatar} alt="معاينة الصورة" /> : chosen ? <img src={chosen.avatar} alt="" /> : <span>A</span>}</div></label>
         <b dir="auto">{nick || "ATLAS"}</b>{bio && <p dir="auto">{bio}</p>}
       </div>
-      <div className="ax-field"><span>اسم البوت في السيرفر</span><input aria-label="اسم البوت في السيرفر" maxLength={32} placeholder="اتركه فارغاً للاسم الأصلي" value={nick} onChange={(e) => setNick(e.target.value)} /></div>
+      <div className="ax-field"><span>لقب البوت داخل هذا السيرفر</span><input aria-label="لقب البوت داخل هذا السيرفر" maxLength={32} placeholder="اتركه فارغاً للاسم الأصلي" value={nick} onChange={(e) => setNick(e.target.value)} /></div>
       <div className="ax-field"><span>النبذة (Bio)</span><textarea aria-label="النبذة" rows={3} maxLength={190} placeholder="حتى 190 حرفاً" value={bio} onChange={(e) => setBio(e.target.value)} /></div>
       {picture("صورة البوت", avatar, setAvatar, 256, 256, "PNG أو JPG، مربعة.")}
       {picture("بانر البوت", banner, setBanner, 680, 240, "المقاس المقترح 680×240.")}

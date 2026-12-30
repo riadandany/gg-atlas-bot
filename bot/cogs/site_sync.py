@@ -100,6 +100,8 @@ class SiteSync(commands.Cog):
             "SELECT panel_id, COUNT(*) FROM tickets WHERE guild_id=? AND panel_id IS NOT NULL GROUP BY panel_id", (guild.id,))}
         current["brand_color"] = data.get("brand_color") or ""
         current["emoji_map"] = data.get("emoji_map") or {}
+        current["emergency_active"] = bool(await self.bot.db.get(guild.id, "emergency_active"))
+        current["emergency_result"] = await self.bot.db.get(guild.id, "emergency_result")
         current["overview"] = await self.overview(guild, data)
         return {
             "guild_id": str(guild.id),
@@ -180,6 +182,41 @@ class SiteSync(commands.Cog):
 
     async def apply(self, guild: discord.Guild, settings: dict) -> bool:
         """Apply one batch from the website and report whether every item was handled."""
+        if "emergency_action" in settings:
+            action = settings.get("emergency_action")
+            ok = False
+            message = "إجراء الطوارئ غير صالح."
+            try:
+                emergency = self.bot.get_cog("Emergency")
+                if emergency is None:
+                    message = "بوت الطوارئ غير محمّل؛ تحقق من تشغيل ملفات البوت."
+                elif action == "on":
+                    reason = str(settings.get("emergency_reason") or "طوارئ من لوحة ATLAS")[:200]
+                    if await self.bot.db.get(guild.id, "emergency_active"):
+                        message = "وضع الطوارئ مفعّل بالفعل أو يحتاج إلى الاستعادة."
+                    else:
+                        channels = emergency._channels(guild, None)
+                        message = await emergency.activate(guild, channels, None, reason)
+                        ok = message.startswith("تم تفعيل وضع الطوارئ بالكامل.")
+                elif action == "off":
+                    message, ok = await emergency.deactivate(guild, "لوحة ATLAS")
+                await self.bot.db.set(guild.id, "emergency_result", {
+                    "action": action if action in ("on", "off") else "unknown",
+                    "ok": bool(ok), "message": str(message)[:1000], "at": datetime.now(timezone.utc).isoformat(),
+                })
+            except Exception as exc:
+                log.exception("Emergency action failed in guild %s", guild.id)
+                message = f"تعذر تنفيذ الإجراء: {str(exc)[:300]}"
+                try:
+                    await self.bot.db.set(guild.id, "emergency_result", {
+                        "action": action if action in ("on", "off") else "unknown",
+                        "ok": False, "message": message, "at": datetime.now(timezone.utc).isoformat(),
+                    })
+                except Exception:
+                    return False
+            # A handled failure must be acknowledged too, otherwise a non-idempotent
+            # partial lockdown could be repeated on every 20-second sync tick.
+            return True
         results: list[str] = []
         successful = True
         try:

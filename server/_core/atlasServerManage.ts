@@ -1,15 +1,16 @@
-// لوحة "تخصيص السيرفرات": للمالك فقط. تدير أي سيرفر دخل فيه البوت فعلياً عبر توكن البوت
+// لوحة "تخصيص السيرفرات": للمالك أو لمن منحه المالك صلاحية الصفحة صراحةً.
 // (رومات، رسائل، رتب الأعضاء). لا حذف جماعي ولا منشن إيفرون ولا طرد/حظر جماعي، بتصميم متعمد.
 import type { Express, Request, Response } from "express";
+import { canManageServerPage } from "./atlasAdminPermissions.js";
 
 type Deps = { db: (path: string, init?: RequestInit) => Promise<any>; auth: any; sameOrigin: (req: Request) => boolean };
 const API = "https://discord.com/api/v10";
 const token = () => process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN || "";
 const ID = /^[0-9]{5,30}$/;
 
-function ownerOnly(req: Request, res: Response, next: () => void) {
-  const admin = (req as Request & { admin?: { role?: string; id?: string } }).admin;
-  if (admin?.role !== "owner") return res.status(403).json({ error: "متاح للمالك فقط." });
+function managePageOnly(req: Request, res: Response, next: () => void) {
+  const admin = (req as Request & { admin?: { role?: string; permissions?: string[] } }).admin;
+  if (!admin || !canManageServerPage(admin)) return res.status(403).json({ error: "يلزم منح صلاحية صفحة تخصيص السيرفرات من المالك." });
   next();
 }
 
@@ -33,7 +34,7 @@ export function registerServerManage(app: Express, { db, auth, sameOrigin }: Dep
   };
 
   // السيرفرات التي يعضوها البوت فعلياً (ليس بالضرورة مربوطة بحساب على الموقع).
-  app.get("/api/atlas/admin/manage/guilds", auth, ownerOnly, async (_req, res) => {
+  app.get("/api/atlas/admin/manage/guilds", auth, managePageOnly, async (_req, res) => {
     if (!token()) return fail(res, 503, "البوت غير معدّ (لا يوجد توكن).");
     const guilds: any[] = []; let after = "";
     for (let page = 0; page < 20; page += 1) {
@@ -46,7 +47,7 @@ export function registerServerManage(app: Express, { db, auth, sameOrigin }: Dep
     return res.json(guilds.map((g) => ({ id: g.id, name: g.name, icon: g.icon ? `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=64` : null, member_count: g.approximate_member_count ?? null })));
   });
 
-  app.get("/api/atlas/admin/manage/guilds/:id", auth, ownerOnly, async (req, res) => {
+  app.get("/api/atlas/admin/manage/guilds/:id", auth, managePageOnly, async (req, res) => {
     const id = req.params.id; if (!ID.test(id)) return fail(res, 400, "معرّف غير صالح.");
     const [channels, roles] = await Promise.all([bot(`guilds/${id}/channels`), bot(`guilds/${id}/roles`)]);
     if (!channels.ok) return fail(res, 404, "السيرفر غير متاح (قد يكون البوت غادره).");
@@ -59,7 +60,7 @@ export function registerServerManage(app: Express, { db, auth, sameOrigin }: Dep
     return res.json({ categories, uncategorized, roles: sortedRoles });
   });
 
-  app.post("/api/atlas/admin/manage/guilds/:id/channels", auth, ownerOnly, async (req, res) => {
+  app.post("/api/atlas/admin/manage/guilds/:id/channels", auth, managePageOnly, async (req, res) => {
     if (!sameOrigin(req)) return fail(res, 403, "طلب غير مسموح.");
     const id = req.params.id; if (!ID.test(id)) return fail(res, 400, "معرّف غير صالح.");
     const name = String(req.body?.name || "").trim(), type = req.body?.type === "voice" ? 2 : req.body?.type === "category" ? 4 : 0;
@@ -72,7 +73,7 @@ export function registerServerManage(app: Express, { db, auth, sameOrigin }: Dep
     return res.status(201).json({ id: r.data.id, name: r.data.name });
   });
 
-  app.delete("/api/atlas/admin/manage/guilds/:id/channels/:channelId", auth, ownerOnly, async (req, res) => {
+  app.delete("/api/atlas/admin/manage/guilds/:id/channels/:channelId", auth, managePageOnly, async (req, res) => {
     if (!sameOrigin(req)) return fail(res, 403, "طلب غير مسموح.");
     const { id, channelId } = req.params; if (!ID.test(id) || !ID.test(channelId)) return fail(res, 400, "معرّف غير صالح.");
     if (!(await channelBelongsToGuild(id, channelId))) return fail(res, 404, "الروم غير موجود في هذا السيرفر.");
@@ -82,7 +83,7 @@ export function registerServerManage(app: Express, { db, auth, sameOrigin }: Dep
     return res.json({ deleted: true });
   });
 
-  app.post("/api/atlas/admin/manage/guilds/:id/channels/:channelId/message", auth, ownerOnly, async (req, res) => {
+  app.post("/api/atlas/admin/manage/guilds/:id/channels/:channelId/message", auth, managePageOnly, async (req, res) => {
     if (!sameOrigin(req)) return fail(res, 403, "طلب غير مسموح.");
     const { id, channelId } = req.params; if (!ID.test(id) || !ID.test(channelId)) return fail(res, 400, "معرّف غير صالح.");
     const content = String(req.body?.content || "").trim();
@@ -94,7 +95,7 @@ export function registerServerManage(app: Express, { db, auth, sameOrigin }: Dep
     return res.status(201).json({ id: r.data.id });
   });
 
-  app.post("/api/atlas/admin/manage/guilds/:id/members/:userId/roles/:roleId", auth, ownerOnly, async (req, res) => {
+  app.post("/api/atlas/admin/manage/guilds/:id/members/:userId/roles/:roleId", auth, managePageOnly, async (req, res) => {
     if (!sameOrigin(req)) return fail(res, 403, "طلب غير مسموح.");
     const { id, userId, roleId } = req.params; if (![id, userId, roleId].every((x) => ID.test(x))) return fail(res, 400, "معرّف غير صالح.");
     const roleList = await bot(`guilds/${id}/roles`);
@@ -108,7 +109,7 @@ export function registerServerManage(app: Express, { db, auth, sameOrigin }: Dep
   });
 
   // يُخرج البوت من السيرفر فقط، ولا يحذف أي محتوى داخله.
-  app.post("/api/atlas/admin/manage/guilds/:id/leave", auth, ownerOnly, async (req, res) => {
+  app.post("/api/atlas/admin/manage/guilds/:id/leave", auth, managePageOnly, async (req, res) => {
     if (!sameOrigin(req)) return fail(res, 403, "طلب غير مسموح.");
     const id = req.params.id; if (!ID.test(id)) return fail(res, 400, "معرّف غير صالح.");
     const r = await bot(`users/@me/guilds/${id}`, { method: "DELETE" });

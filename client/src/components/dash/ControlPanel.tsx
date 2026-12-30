@@ -17,6 +17,7 @@ import "@/styles/lux.css";
 import EmojiQueuePreview from "@/components/dash/EmojiQueuePreview";
 import "@/styles/pages.css";
 import AssistantChat from "@/components/dash/AssistantChat";
+import EmergencyControl from "@/components/EmergencyControl";
 
 type Values = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type BotData = { linked: boolean; online?: boolean; waiting?: boolean; commands?: BotCommand[]; settings?: Values };
@@ -36,6 +37,7 @@ const PAGES: Page[] = [
   own("giveaways", "السحوبات", "المجتمع", "gift", "ابدأ سحباً ينزل في القناة التي تختارها."),
   ...["moderation", "verification"].map(fromSchema),
   own("tickets", "التذاكر", "الحراسة", "ticket", "أنشئ لوحات التذاكر وأرسلها إلى القنوات."),
+  own("emergency", "وضع الطوارئ", "الحراسة", "shield", "اقفل الكتابة مؤقتاً واستعد الصلاحيات بأمان."),
   ...["helper", "azkar", "jail", "assistant", "applications", "logs"].map(fromSchema),
   own("identity", "التخصيص", "البوت", "user_gear", "شكل البوت وإيموجياته داخل السيرفر."),
   own("message", "صانع الرسائل", "البوت", "paper_plane", "أرسل رسالة منسقة باسم البوت."),
@@ -198,6 +200,7 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
     if (id === "commands") return <CommandManager commands={data?.commands || []} off={merged.disabled_commands || []} disabled={!linked} onChange={(v) => set("disabled_commands", v)} />;
     if (id === "identity") return <><Customize needed={needed} discord={access.discord} guildId={guildId} session={session} resources={resources} supported={!locked("emoji_map")} color={merged.brand_color || ""} emojiMap={merged.emoji_map || {}} set={set} /><EmojiQueuePreview guildId={guildId} session={session} /></>;
     if (id === "tickets") return <TicketStudio guildId={guildId} session={session} />;
+    if (id === "emergency") return <EmergencyControl guildId={guildId} session={session} />;
     if (id === "giveaways") return <GiveawayForm resources={resources} ready={ready} send={send} />;
     if (id === "message") return <MessageForm resources={resources} ready={ready} send={send} server={name} />;
     return section(id);

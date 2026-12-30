@@ -102,6 +102,9 @@ class Emergency(commands.Cog):
                 return "أُلغي التفعيل قبل التغيير: Manage Channels غير متاح في قناة واحدة أو أكثر."
             snapshot = {"channels": {}, "security": {}}
             await self.bot.db.set(guild.id, "emergency_snapshot", snapshot)
+            # Mark active before the first Discord write so a crash cannot leave
+            # a partially locked guild looking inactive with no restore action.
+            await self.bot.db.set(guild.id, "emergency_active", True)
             failures = 0
             for ch in channels:
                 for target in self._targets(ch, guild):
@@ -145,16 +148,9 @@ class Emergency(commands.Cog):
         # discord.py supports typed Object targets when the member is not cached.
         return member or discord.Object(id=ident, type=discord.User)
 
-    @emergency.command(name="off", description="إنهاء الطوارئ واستعادة القيم التي غيّرها البوت فقط")
-    async def off(self, interaction: discord.Interaction) -> None:
-        if not admin(interaction.user):
-            return await send_error(interaction, "يتطلب هذا الأمر صلاحية Administrator.")
-        if self._busy.locked():
-            return await send_error(interaction, "عملية طوارئ قيد التنفيذ، انتظر لحظة.")
-        guild = interaction.guild
+    async def deactivate(self, guild, actor: str = "لوحة ATLAS") -> tuple[str, bool]:
         if not await self.bot.db.get(guild.id, "emergency_active"):
-            return await send_error(interaction, "وضع الطوارئ غير مفعّل.")
-        await interaction.response.defer(ephemeral=True, thinking=True)
+            return "وضع الطوارئ غير مفعّل.", True
         async with self._busy:
             snapshot = await self.bot.db.get(guild.id, "emergency_snapshot") or {}
             restored = failures = 0
@@ -187,13 +183,23 @@ class Emergency(commands.Cog):
                 await self.bot.db.set(guild.id, "emergency_active", False)
                 await self.bot.db.set(guild.id, "emergency_snapshot", None)
         if not failures:
-            await log_event(self.bot, guild, f"✅ انتهى وضع الطوارئ بواسطة {interaction.user}")
+            await log_event(self.bot, guild, f"✅ انتهى وضع الطوارئ بواسطة {actor}")
         text = f"استُعيدت {restored} overwrite؛ إخفاقات الاستعادة: {failures}."
         if failures:
-            text += " بقي وضع الطوارئ وسجل الاستعادة محفوظين؛ أعد `/emergency off` لاحقاً."
+            text += " بقي وضع الطوارئ وسجل الاستعادة محفوظين؛ أعد المحاولة لاحقاً."
         else:
             text += " انتهى وضع الطوارئ."
-        await interaction.followup.send(embed=make_embed("نتيجة إنهاء الطوارئ", text, SUCCESS if not failures else DANGER), ephemeral=True)
+        return text, failures == 0
+
+    @emergency.command(name="off", description="إنهاء الطوارئ واستعادة القيم التي غيّرها البوت فقط")
+    async def off(self, interaction: discord.Interaction) -> None:
+        if not admin(interaction.user):
+            return await send_error(interaction, "يتطلب هذا الأمر صلاحية Administrator.")
+        if self._busy.locked():
+            return await send_error(interaction, "عملية طوارئ قيد التنفيذ، انتظر لحظة.")
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        text, success = await self.deactivate(interaction.guild, str(interaction.user))
+        await interaction.followup.send(embed=make_embed("نتيجة إنهاء الطوارئ", text, SUCCESS if success else DANGER), ephemeral=True)
 
 
 async def setup(bot: commands.Bot) -> None:

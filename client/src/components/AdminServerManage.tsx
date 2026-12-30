@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, LogOut, RefreshCw, Send, Trash2 } from "lucide-react";
+import { AlertTriangle, ExternalLink, LogOut, RefreshCw, Send, Trash2 } from "lucide-react";
 
 type Guild = { id: string; name: string; icon: string | null; member_count: number | null };
 type Chan = { id: string; name: string; type: "text" | "voice" };
@@ -9,6 +9,7 @@ type Api = (path: string, method?: string, body?: unknown) => Promise<unknown>;
 export default function AdminServerManage({ api, notify }: { api: Api; notify: (m: string) => void }) {
   const [guilds, setGuilds] = useState<Guild[]>([]);
   const [query, setQuery] = useState("");
+  const [inviteUrl, setInviteUrl] = useState("");
   const [open, setOpen] = useState<Guild | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [note, setNote] = useState("جارٍ تحميل سيرفرات البوت…");
@@ -38,6 +39,22 @@ export default function AdminServerManage({ api, notify }: { api: Api; notify: (
 
   const shown = guilds.filter((g) => g.name.toLowerCase().includes(query.trim().toLowerCase()));
 
+  const openBotInvite = () => {
+    try {
+      const url = new URL(inviteUrl.trim());
+      const scopes = (url.searchParams.get("scope") || "").split(/\s+/);
+      if (url.protocol !== "https:" || url.hostname !== "discord.com" || url.pathname !== "/oauth2/authorize" ||
+          !/^\d{5,30}$/.test(url.searchParams.get("client_id") || "") || !scopes.includes("bot")) {
+        setNote("أدخل رابط تثبيت Discord صالحاً من discord.com/oauth2/authorize ويحتوي على client_id ونطاق bot.");
+        return;
+      }
+      window.open(url.toString(), "_blank", "noopener,noreferrer");
+      setNote("");
+    } catch {
+      setNote("رابط الدعوة غير صالح. الصق رابط تثبيت البوت الرسمي من Discord.");
+    }
+  };
+
   if (open) return <div className="admin-card admin-form">
     <header className="admin-subhead"><div><h2>{open.name}</h2><p>رومات ورتب هذا السيرفر فقط، عبر صلاحيات البوت فيه.</p></div>
       <button type="button" onClick={() => { setOpen(null); setDetail(null); }}>رجوع للقائمة</button></header>
@@ -49,10 +66,12 @@ export default function AdminServerManage({ api, notify }: { api: Api; notify: (
         {channelType !== "category" && <select value={parent} onChange={(e) => setParent(e.target.value)}><option value="">بدون قسم</option>{detail.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
         <button type="button" onClick={createChannel}>إنشاء</button>
       </div>
-      <div className="admin-feature"><b>الرومات والأقسام</b>
-        {detail.categories.map((c) => <div key={c.id}><small>{c.name}</small>
-          {c.channels.map((ch) => <span key={ch.id}>{ch.name} <button type="button" onClick={() => deleteChannel(ch)} aria-label="حذف"><Trash2 size={13} /></button></span>)}</div>)}
-        {detail.uncategorized.map((ch) => <span key={ch.id}>{ch.name} <button type="button" onClick={() => deleteChannel(ch)} aria-label="حذف"><Trash2 size={13} /></button></span>)}
+      <div className="admin-feature admin-server-channels"><b>الرومات والأقسام</b>
+        <div className="admin-server-channel-groups">
+          {detail.categories.map((c) => <section className="admin-server-channel-group" key={c.id}><h3>{c.name}</h3>
+            <div className="admin-server-channel-list">{c.channels.map((ch) => <span className="admin-server-channel" key={ch.id}><bdi>{ch.name}</bdi><button type="button" onClick={() => deleteChannel(ch)} aria-label={`حذف ${ch.name}`}><Trash2 size={13} /></button></span>)}</div></section>)}
+          {detail.uncategorized.length > 0 && <section className="admin-server-channel-group"><h3>بدون قسم</h3><div className="admin-server-channel-list">{detail.uncategorized.map((ch) => <span className="admin-server-channel" key={ch.id}><bdi>{ch.name}</bdi><button type="button" onClick={() => deleteChannel(ch)} aria-label={`حذف ${ch.name}`}><Trash2 size={13} /></button></span>)}</div></section>}
+        </div>
       </div>
       <div className="admin-feature"><b>إرسال رسالة لروم</b>
         <select value={msgChannel} onChange={(e) => setMsgChannel(e.target.value)}><option value="">اختر روم نصي</option>{allChannels.filter((c) => c.type === "text").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
@@ -70,8 +89,13 @@ export default function AdminServerManage({ api, notify }: { api: Api; notify: (
   </div>;
 
   return <div className="admin-card admin-form">
-    <header className="admin-subhead"><div><h2>تخصيص السيرفرات ({guilds.length})</h2><p>كل سيرفر دخل فيه بوت ATLAS فعلياً. متاح للمالك فقط.</p></div>
+    <header className="admin-subhead"><div><h2>تخصيص السيرفرات ({guilds.length})</h2><p>كل سيرفر دخل فيه بوت ATLAS فعلياً. ظهور هذه الصفحة يتطلب منحة تخصيص السيرفرات.</p></div>
       <button type="button" onClick={() => void loadGuilds()}><RefreshCw size={14} /> تحديث</button></header>
+    <div className="admin-feature"><b>إضافة البوت إلى سيرفر</b>
+      <p>الصق رابط التثبيت الرسمي للبوت من Discord، ثم اختر السيرفر وراجع الصلاحيات ووافق من شاشة Discord. لا يمكن للموقع إضافة البوت أو منح الصلاحيات دون موافقة مالك السيرفر أو مسؤول مخوّل.</p>
+      <input type="url" dir="ltr" autoComplete="url" value={inviteUrl} onChange={(e) => setInviteUrl(e.target.value)} placeholder="https://discord.com/oauth2/authorize?..." aria-label="رابط تثبيت البوت من Discord" />
+      <button type="button" disabled={!inviteUrl.trim()} onClick={openBotInvite}><ExternalLink size={14} /> متابعة التثبيت في Discord</button>
+    </div>
     <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث باسم السيرفر" />
     {note && <p role="status">{note}</p>}
     {shown.map((g) => <div className="admin-feature" key={g.id}>

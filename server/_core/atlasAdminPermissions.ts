@@ -4,6 +4,7 @@ export const ADMIN_PAGE_IDS = [
   "features",
   "admins",
   "subscriptions",
+  "rewards",
   "store",
   "users",
   "notifications",
@@ -12,6 +13,7 @@ export const ADMIN_PAGE_IDS = [
   "themes",
   "team",
   "templates",
+  "manage",
   "uploads",
   "audit",
 ] as const;
@@ -33,6 +35,10 @@ export const LEGACY_ADMIN_PERMISSIONS = [
 
 export const ADMIN_PERMISSION_VALUES = [...LEGACY_ADMIN_PERMISSIONS, ...PAGE_PERMISSION_VALUES] as const;
 
+export function canManageServerPage(account: { role?: string; permissions?: readonly string[] }): boolean {
+  return account.role === "owner" || Boolean(account.permissions?.includes(PAGE_GRANT_MARKER) && account.permissions.includes("page:manage"));
+}
+
 const LEGACY_PAGE_MAP: Record<(typeof LEGACY_ADMIN_PERMISSIONS)[number], AdminPageId[]> = {
   "settings:read": ["overview", "settings", "features", "bot", "themes", "team", "templates", "access"],
   "settings:write": ["settings", "bot", "themes", "team", "templates", "access"],
@@ -52,15 +58,19 @@ export function inferLegacyAdminPages(permissions: readonly string[] = []): Admi
   return ADMIN_PAGE_IDS.filter((page) => inferred.has(page));
 }
 
-export function pageForAdminRequest(path: string): AdminPageId | undefined {
+export function pageForAdminRequest(path: string, method = "GET"): AdminPageId | AdminPageId[] | undefined {
   const normalized = path.replace(/\/+$/, "") || "/";
   if (/^\/api\/atlas\/admin\/settings\/plan-access$/.test(normalized)) return "access";
   if (/^\/api\/atlas\/admin\/discord-users\/[^/]+\/subscription$/.test(normalized)) return "subscriptions";
+  if (/^\/api\/atlas\/admin\/store\/codes(?:\/|$)/.test(normalized)) return "rewards";
+  if (method.toUpperCase() === "GET" && /^\/api\/atlas\/admin\/plans(?:\/|$)/.test(normalized)) return ["subscriptions", "rewards"];
   const routes: [RegExp, AdminPageId][] = [
     [/^\/api\/atlas\/admin\/settings$/, "settings"],
     [/^\/api\/atlas\/admin\/features(?:\/|$)/, "features"],
     [/^\/api\/atlas\/admin\/plans(?:\/|$)/, "subscriptions"],
-    [/^\/api\/atlas\/admin\/subscription-codes(?:\/|$)/, "subscriptions"],
+    [/^\/api\/atlas\/admin\/subscription-codes(?:\/|$)/, "rewards"],
+    [/^\/api\/atlas\/admin\/rewards(?:\/|$)/, "rewards"],
+    [/^\/api\/atlas\/admin\/manage(?:\/|$)/, "manage"],
     [/^\/api\/atlas\/admin\/store(?:\/|$)/, "store"],
     [/^\/api\/atlas\/admin\/admins(?:\/|$)/, "admins"],
     [/^\/api\/atlas\/admin\/discord-users(?:\/|$)/, "users"],

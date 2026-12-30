@@ -205,9 +205,9 @@ function allow(permission: Permission) {
     const admin = (req as Request & { admin?: Admin }).admin;
     const grants = admin?.permissions || [];
     const pageMode = grants.includes(PAGE_GRANT_MARKER);
-    const page = pageForAdminRequest(req.path);
+    const page = pageForAdminRequest(req.path, req.method);
     const granted = admin?.role === "owner" || (pageMode
-      ? Boolean(page && grants.includes(`page:${page}` as Permission))
+      ? (Array.isArray(page) ? page.some((id) => grants.includes(`page:${id}` as Permission)) : Boolean(page && grants.includes(`page:${page}` as Permission)))
       : grants.includes(permission));
     return granted ? next() : res.status(403).json({ error: "لا تملك الصلاحية لهذه العملية" });
   };

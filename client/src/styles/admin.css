@@ -120,3 +120,17 @@ html[data-atlas-theme="dark"] .admin-editor-dialog{border-color:#4b3c22;backgrou
 .atlas-discord-user-actions :is(button,a){min-height:42px;padding:8px 12px;line-height:1.45;white-space:normal;overflow-wrap:normal;word-break:normal;text-align:center}
 @media(max-width:900px){.atlas-discord-user{grid-template-columns:48px minmax(0,1fr)}.atlas-discord-user>.atlas-discord-user-actions{grid-column:2;justify-content:flex-start}}
 @media(max-width:560px){.atlas-discord-user{grid-template-columns:44px minmax(0,1fr)}.atlas-discord-user>.atlas-discord-user-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));justify-content:stretch}.atlas-discord-user-actions>*{min-width:0;width:100%}}
+
+/* Server channel inventory: keep each name and delete control together on narrow phones. */
+.admin-feature.admin-server-channels{grid-template-columns:minmax(0,1fr);align-items:start;gap:14px}
+.admin-server-channel-groups{display:grid;gap:12px;min-width:0}
+.admin-server-channel-group{min-width:0;padding:12px;border:1px solid #eee8da;border-radius:12px;background:#fbf8f0}
+.admin-server-channel-group h3{margin:0 0 9px;color:#63583f;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.admin-server-channel-list{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.admin-server-channel{display:inline-flex;align-items:center;gap:7px;max-width:100%;min-width:0;padding:5px 7px 5px 10px;border:1px solid #e8e1d2;border-radius:10px;background:#fffefa;color:#39352d;line-height:1.5}
+.admin-server-channel>bdi{min-width:0;overflow-wrap:anywhere;word-break:normal;writing-mode:horizontal-tb}
+.admin-server-channel>button{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0!important;border-radius:8px;background:#fbefec!important;color:#9b463b!important}
+html[data-atlas-theme="dark"] .admin-server-channel-group{border-color:#40351f;background:#201c15}
+html[data-atlas-theme="dark"] .admin-server-channel-group h3{color:#e2d8c5}
+html[data-atlas-theme="dark"] .admin-server-channel{border-color:#4b3c22;background:#11100e;color:#f4eddf}
+html[data-atlas-theme="dark"] .admin-server-channel>button{background:#39231f!important;color:#ffb7a7!important}
