@@ -4,7 +4,12 @@ import { registerBotAdmin, registerBotSync } from "./atlasBotSync.js";
 import { registerAtlasMedia } from "./atlasMedia.js";
 import { registerAtlasTemplates } from "./atlasTemplates.js";
 import { registerAtlasStore } from "./atlasStore.js";
+import { registerAtlasStoreOrders } from "./atlasStoreOrders.js";
 import { registerServerManage } from "./atlasServerManage.js";
+import { registerAtlasStaffShifts } from "./atlasStaffShifts.js";
+import { registerAtlasGuildSites } from "./atlasGuildSites.js";
+import { registerAtlasKnowledge } from "./atlasKnowledge.js";
+import { registerAtlasTeamOperations } from "./atlasTeamOperations.js";
 import { ADMIN_PERMISSION_VALUES, PAGE_GRANT_MARKER, PAGE_PERMISSION_VALUES, pageForAdminRequest } from "./atlasAdminPermissions.js";
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response, NextFunction } from "express";
@@ -218,7 +223,7 @@ function ownerOnly(req: Request, res: Response, next: NextFunction) {
   return admin?.role === "owner" ? next() : res.status(403).json({ error: "إدارة الحسابات ومنح الصلاحيات متاحة لمالك الموقع فقط." });
 }
 
-async function audit(admin: Admin, action: string, targetType: string, targetId: string) {
+async function audit(admin: Pick<Admin, "id">, action: string, targetType: string, targetId: string) {
   try {
     await db("audit_logs", {
       method: "POST",
@@ -573,7 +578,30 @@ export function registerAtlasApi(app: Express) {
   registerThemes(app, { db, auth, allow, sameOrigin });
   registerBotSync(app, { db, guildAuth: dashboardGuildAuth, botInGuild: requireAtlasBotInGuild, sameOrigin });
   registerAtlasStore(app, { db, auth, allow, sameOrigin, dashboardUserAuth: (req, res) => dashboardUserAuth(req, res, true) });
+  registerAtlasStoreOrders(app, { db, dashboardUserAuth: (req, res) => dashboardUserAuth(req, res, true) });
   registerServerManage(app, { db, auth, sameOrigin });
+  registerAtlasGuildSites(app, {
+    db,
+    guildAuth: dashboardGuildAuth,
+    botInGuild: requireAtlasBotInGuild,
+    sameOrigin,
+    guildStats: async (guildId) => {
+      const token = process.env.ATLAS_DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN;
+      if (!token) return {};
+      const response = await discordFetch(`https://discord.com/api/v10/guilds/${encodeURIComponent(guildId)}?with_counts=true`, {
+        headers: { Authorization: `Bot ${token}` },
+      });
+      if (!response.ok) return {};
+      const guild = await response.json() as { approximate_member_count?: number; approximate_presence_count?: number };
+      return {
+        member_count: guild.approximate_member_count,
+        online_count: guild.approximate_presence_count,
+      };
+    },
+  });
+  registerAtlasStaffShifts(app, { db, guildAuth: dashboardGuildAuth, botInGuild: requireAtlasBotInGuild, sameOrigin });
+  registerAtlasKnowledge(app, { db, auth, allow, sameOrigin, audit });
+  registerAtlasTeamOperations(app, { db, auth, allow, sameOrigin, audit });
   app.post("/api/atlas/webhooks/discord-post", async (req, res) => {
     const secret = process.env.ATLAS_DISCORD_WEBHOOK_SECRET || "";
     const stamp = req.get("x-atlas-timestamp") || "";

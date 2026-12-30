@@ -18,6 +18,8 @@ import EmojiQueuePreview from "@/components/dash/EmojiQueuePreview";
 import "@/styles/pages.css";
 import AssistantChat from "@/components/dash/AssistantChat";
 import EmergencyControl from "@/components/EmergencyControl";
+import StaffShiftDashboard from "@/components/StaffShiftDashboard";
+import GuildSiteManager from "@/components/dash/GuildSiteManager";
 
 type Values = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type BotData = { linked: boolean; online?: boolean; waiting?: boolean; commands?: BotCommand[]; settings?: Values };
@@ -32,18 +34,20 @@ const own = (id: string, label: string, group: string, mark: string, desc: strin
 const fromSchema = (id: string) => BOT_SETTINGS.sections.find((s) => s.id === id)!;
 const PAGES: Page[] = [
   own("home", "الرئيسية", "الأساسيات", "server", "حالة البوت وأنظمة السيرفر."),
+  own("site", "موقع المجتمع", "الموقع", "server", "أنشئ صفحة عامة للسيرفر وعاينها قبل النشر."),
   own("commands", "الأوامر", "الأساسيات", "terminal", "فعّل أو عطّل أي أمر في سيرفرك."),
   ...["welcome", "levels", "responses", "extras"].map(fromSchema),
   own("giveaways", "السحوبات", "المجتمع", "gift", "ابدأ سحباً ينزل في القناة التي تختارها."),
   ...["moderation", "verification"].map(fromSchema),
   own("tickets", "التذاكر", "الحراسة", "ticket", "أنشئ لوحات التذاكر وأرسلها إلى القنوات."),
+  own("shifts", "المناوبات", "الحراسة", "terminal", "تابع حالة الإداريين وساعات العمل والاستراحات والسجلات."),
   own("emergency", "وضع الطوارئ", "الحراسة", "shield", "اقفل الكتابة مؤقتاً واستعد الصلاحيات بأمان."),
   ...["helper", "azkar", "jail", "assistant", "applications", "logs"].map(fromSchema),
   own("identity", "التخصيص", "البوت", "user_gear", "شكل البوت وإيموجياته داخل السيرفر."),
   own("message", "صانع الرسائل", "البوت", "paper_plane", "أرسل رسالة منسقة باسم البوت."),
 ];
 const EXTRA_WORDS: Record<string, string> = { tickets: "لوحة لوحات رتب الدعم تصنيف التذاكر المغلقة", identity: "ثيم بانر صورة اسم نبذة إيموجي لون" };
-const GROUPS = ["الأساسيات", "المجتمع", "الحراسة", "البوت"];
+const GROUPS = ["الأساسيات", "المجتمع", "الحراسة", "البوت", "الموقع"];
 const FIELDS = BOT_SETTINGS.sections.flatMap((s) => s.cards.flatMap((c) => [...c.fields, ...(c.toggle ? [c.toggle] : [])]));
 const BOTTOM = ["home", "tickets", "moderation", "welcome"];
 
@@ -77,7 +81,7 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
       atlasDashboardRequest<{ plan_key: string; status: string }>("/api/atlas/dashboard/subscription", session).catch(() => null),
     ]).then(([pub, sub]) => { if (alive) setAccess({ rules: parseRules(pub.plan_access), plan: sub?.status === "active" && sub.plan_key !== "poster" ? sub.plan_key : "free", discord: String(pub.discord_server_url || "") }); });
     return () => { alive = false; };
-  }, [session.user.id]);
+  }, [session]);
   /** The plan still missing for a page or setting, if any. */
   const needed = (key: string) => (planAllows(access.rules[key], access.plan) ? undefined : access.rules[key]);
 
@@ -195,11 +199,13 @@ export default function ControlPanel({ guildId, name, avatar, members, session }
   };
 
   const content = (id: string) => {
+    if (id === "site") return <GuildSiteManager guildId={guildId} name={name} members={members} session={session} />;
     if (id === "helper") return <><AssistantChat request={String(merged.assistant_request || "")} reply={String(settings.assistant_reply || "")} onChange={(v) => set("assistant_request", v)} />{section(id)}</>;
     if (id === "home") return <><nav className="qk" aria-label="اختصارات">{([["welcome", "👋 الترحيب"], ["logs", "📖 السجلات"], ["tickets", "🎫 التذاكر"], ["identity", "🎨 شكل البوت"], ["helper", "✨ المساعد"]] as const).map(([key, label]) => <button type="button" key={key} onClick={() => go(key)}>{label}</button>)}</nav><Overview systems={systemsOf(merged)} info={settings.overview as OverviewData | undefined} members={members} go={go} /></>;
     if (id === "commands") return <CommandManager commands={data?.commands || []} off={merged.disabled_commands || []} disabled={!linked} onChange={(v) => set("disabled_commands", v)} />;
     if (id === "identity") return <><Customize needed={needed} discord={access.discord} guildId={guildId} session={session} resources={resources} supported={!locked("emoji_map")} color={merged.brand_color || ""} emojiMap={merged.emoji_map || {}} set={set} /><EmojiQueuePreview guildId={guildId} session={session} /></>;
     if (id === "tickets") return <TicketStudio guildId={guildId} session={session} />;
+    if (id === "shifts") return <StaffShiftDashboard guildId={guildId} session={session} />;
     if (id === "emergency") return <EmergencyControl guildId={guildId} session={session} />;
     if (id === "giveaways") return <GiveawayForm resources={resources} ready={ready} send={send} />;
     if (id === "message") return <MessageForm resources={resources} ready={ready} send={send} server={name} />;

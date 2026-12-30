@@ -14,7 +14,7 @@ from discord.ext import commands, tasks
 
 from emojis import e
 from visuals import PIL_OK, render_profile_card
-from .common import BRAND, DANGER, SUCCESS, WARNING, make_embed, send_error
+from .common import BRAND, DANGER, SUCCESS, WARNING, complaint_channel_is_private, make_embed, send_error
 
 log = logging.getLogger("ameer.community")
 XP_COOLDOWN = 60.0
@@ -227,6 +227,8 @@ class Community(commands.Cog):
         channel = interaction.guild.get_channel(int(channel_id)) if channel_id else None
         if not isinstance(channel, discord.TextChannel):
             return await send_error(interaction, "لم يتم ضبط قناة الشكاوى. استخدم `/setcomplaints` أولاً.")
+        if not complaint_channel_is_private(interaction.guild, channel):
+            return await send_error(interaction, "قناة الشكاوى ظاهرة لـ @everyone؛ أوقف ظهورها قبل استقبال الشكاوى.")
         embed = make_embed("📨 شكوى جديدة", content, DANGER)
         embed.add_field(name="مقدم الشكوى", value=f"{interaction.user.mention}\n`{interaction.user.id}`", inline=False)
         await interaction.response.defer(ephemeral=True, thinking=True)

@@ -20,6 +20,26 @@ def admin() -> app_commands.check:
     return app_commands.checks.has_permissions(manage_guild=True)
 
 
+def assignable_role(guild, role) -> bool:
+    """Only permit ordinary roles below the bot for automated assignment."""
+    me = getattr(guild, "me", None)
+    return bool(
+        me is not None
+        and not role.is_default()
+        and not role.managed
+        and not role.permissions.administrator
+        and role < me.top_role
+    )
+
+
+def complaint_channel_is_private(guild, channel) -> bool:
+    """Require the complaint channel to be hidden from @everyone."""
+    try:
+        return channel.permissions_for(guild.default_role).view_channel is False
+    except (AttributeError, TypeError):
+        return False
+
+
 def trim(text: object, limit: int) -> str:
     value = str(text)
     return value if len(value) <= limit else value[: max(0, limit - 1)] + "…"

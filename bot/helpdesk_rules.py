@@ -1,6 +1,27 @@
 """Pure helpers for ticket reports."""
 import csv
 import io
+from collections import Counter
+
+
+def normalize_days(days, default: int = 30) -> int:
+    """Return a usable report window, clamped to the supported 1–365 days."""
+    try:
+        days = int(days)
+    except (TypeError, ValueError, OverflowError):
+        days = default
+    return max(1, min(days, 365))
+
+
+def report_summary(rows):
+    """Summarize ticket states, first-response timing, and tickets still awaiting a reply."""
+    rows = list(rows)
+    states = Counter(str(row.get("status") or "غير محددة") for row in rows)
+    return {
+        "states": dict(sorted(states.items())),
+        "first_reply_average": average(rows, "created", "first_reply"),
+        "awaiting_first_reply": sum(1 for row in rows if not row.get("first_reply")),
+    }
 
 def duration(seconds) -> str:
     if seconds is None:

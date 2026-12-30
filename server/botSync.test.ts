@@ -122,6 +122,85 @@ it("saves ticket panels only for a bot that understands them, and keeps every se
     expect((await save({ ticket_panels: [panel], ticket_publish: [{ panel: "p1", channel }] })).status).toBe(200);
     expect((await save({ ticket_publish: [{ panel: "p2", channel }] })).status).toBe(200);
     expect(row.pending.ticket_publish.map((x: any) => x.panel)).toEqual(["p1", "p2"]);
+    const actionIds = row.pending.ticket_publish.map((item: { action_id: string }) => item.action_id);
+    expect(actionIds.every((id: string) => /^[a-zA-Z0-9_-]{16,64}$/.test(id))).toBe(true);
+    expect(new Set(actionIds).size).toBe(2);
+    expect((await save({ ticket_publish: [{ panel: "p1", channel, action_id: "invalid" }] })).status).toBe(400);
     expect(row.pending.ticket_panels).toHaveLength(1);
+  } finally { server.close(); }
+});
+
+it("returns shift settings in one batch and tolerates an unapplied shift migration", async () => {
+  const gid = "123456789012345678", secret = "s".repeat(40);
+  process.env.ATLAS_SYNC_SECRET = secret;
+  const config = { enabled: false, timezone: "Asia/Amman", permissions: { use_role_ids: [] } };
+  let failShiftStorage = false;
+  let shiftQueryCount = 0;
+  const app = express(); app.use(express.json());
+  registerBotSync(app, {
+    db: async (path, init) => {
+      if (path.startsWith("atlas_staff_shift_settings?")) {
+        shiftQueryCount += 1;
+        if (failShiftStorage) throw new Error("migration not applied");
+        return [{ guild_id: gid, config, revision: 7, updated_at: "2026-12-30T00:00:00Z" }];
+      }
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        return body.map((item: any) => ({ pending: {}, version: 0, applied_version: 0, ...item }));
+      }
+      return [];
+    },
+    guildAuth: async () => null, botInGuild: async () => true, sameOrigin: () => true,
+  });
+  const server = app.listen(0);
+  const post = (body: object) => fetch(`http://127.0.0.1:${(server.address() as any).port}/api/atlas/bot/sync`, {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` }, body: JSON.stringify(body),
+  });
+  try {
+    const snapshot = { guilds: [{ guild_id: gid, channels: [], roles: [], current: {} }] };
+    const first = await post(snapshot);
+    const firstData = await first.json();
+    expect(first.status).toBe(200);
+    expect(firstData.shift_settings).toEqual([{ guild_id: gid, settings: config, revision: 7, updated_at: "2026-12-30T00:00:00Z" }]);
+    expect(shiftQueryCount).toBe(1);
+
+    failShiftStorage = true;
+    const second = await post(snapshot);
+    expect(second.status).toBe(200);
+    expect((await second.json()).shift_settings).toEqual([]);
+    expect(shiftQueryCount).toBe(2);
+  } finally { server.close(); }
+});
+
+it("exposes shift mutation and recovery only to the authenticated bot and delegates state to Postgres RPCs", async () => {
+  const secret = "shift-test-secret-012345678901234567890123456789";
+  process.env.ATLAS_SYNC_SECRET = secret;
+  const calls: string[] = [];
+  const app = express(); app.use(express.json());
+  registerBotSync(app, {
+    db: async (path, _init) => {
+      calls.push(path);
+      if (path === "rpc/atlas_staff_shift_action") return { ok: true, duplicate: false, status: "active", role_owned: true, shift_id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" };
+      if (path === "rpc/atlas_staff_shift_runtime") return { settings: { enabled: true }, sessions: [] };
+      if (path === "rpc/atlas_staff_shift_role_released") return true;
+      return [];
+    },
+    guildAuth: async () => null, botInGuild: async () => true, sameOrigin: () => true,
+  });
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${(server.address() as any).port}/api/atlas/bot/shifts`;
+  const post = (path: string, body: object, auth = `Bearer ${secret}`) => fetch(`${base}/${path}`, {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: auth }, body: JSON.stringify(body),
+  });
+  const ids = { guild_id: "123456789012345678", user_id: "223456789012345678", actor_id: "223456789012345678" };
+  try {
+    expect((await post("action", { ...ids, action: "start", event_key: "idempotent-event-001" }, "Bearer bad")).status).toBe(401);
+    expect((await post("action", { ...ids, action: "start", event_key: "idempotent-event-001" })).status).toBe(200);
+    expect(calls[0]).toBe("rpc/atlas_staff_shift_action");
+    expect((await post("action", { ...ids, action: "unknown", event_key: "idempotent-event-002" })).status).toBe(400);
+    expect(await (await post("runtime", { guild_id: ids.guild_id })).json()).toEqual({ settings: { enabled: true }, sessions: [] });
+    expect(await (await post("role-released", { guild_id: ids.guild_id, shift_id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" })).json()).toEqual({ ok: true, released: true });
+    expect(calls).toContain("rpc/atlas_staff_shift_runtime");
+    expect(calls).toContain("rpc/atlas_staff_shift_role_released");
   } finally { server.close(); }
 });

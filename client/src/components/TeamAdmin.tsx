@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, ExternalLink, Eye, EyeOff, Plus, Save, Trash2 } from "lucide-react";
 import ImageUpload from "@/components/ImageUpload";
 import Select from "@/components/Select";
+import TeamOperations from "@/components/TeamOperations";
 import { BADGES, type Member } from "@/pages/Team";
 import "@/styles/team-admin.css";
 
@@ -73,5 +74,6 @@ export default function TeamAdmin({ api, notify }: { api: Api; notify: (text: st
     </article>)}
     {error && <p className="ad-error" role="alert">{error}</p>}
     {dirty && <button type="button" className="ad-savebar" disabled={busy} onClick={() => void save()}><Save size={17} /> {busy ? "جارٍ الحفظ…" : "حفظ تغييرات الفريق"}</button>}
+    <TeamOperations api={api} notify={notify} />
   </div>;
 }

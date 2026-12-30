@@ -6,6 +6,11 @@ from cogs.common import log_event
 from log_events import EVENTS, audit_key
 
 
+def message_content_summary(content: str) -> str:
+    """Keep audit usefulness without copying secrets or private message text."""
+    return f"[محتوى الرسالة مخفي حفاظاً على الخصوصية — {len(content)} حرفاً]" if content else "[لا يوجد نص]"
+
+
 async def send_log(bot, guild: discord.Guild, key: str, text: str, *, fallback: bool = False) -> None:
     settings = await bot.db.settings(guild.id)
     if not settings.get(f"logx_{key}"):
@@ -47,13 +52,13 @@ class ServerLogs(commands.Cog):
     async def on_message_delete(self, m) -> None:
         if m.guild and not m.author.bot:
             files = "\n".join(a.filename for a in m.attachments)
-            await send_log(self.bot, m.guild, "msg_delete", f"{who(m.author)} في <#{m.channel.id}>\n>>> {m.content[:1500]}\n{files}")
+            await send_log(self.bot, m.guild, "msg_delete", f"{who(m.author)} في <#{m.channel.id}>\n{message_content_summary(m.content)}\n{files}")
 
     @commands.Cog.listener()
     async def on_message_edit(self, before, after) -> None:
         if after.guild and not after.author.bot and before.content != after.content:
             await send_log(self.bot, after.guild, "msg_edit",
-                           f"{who(after.author)} [الرسالة]({after.jump_url})\n**قبل:** {before.content[:1500]}\n**بعد:** {after.content[:1500]}")
+                           f"{who(after.author)} [الرسالة]({after.jump_url})\n**قبل:** {message_content_summary(before.content)}\n**بعد:** {message_content_summary(after.content)}")
 
     @commands.Cog.listener()
     async def on_bulk_message_delete(self, messages) -> None:

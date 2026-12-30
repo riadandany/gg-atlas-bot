@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import discord
+from cogs.common import assignable_role, complaint_channel_is_private
 
 SCHEMA = json.loads(Path(__file__).with_name("settings_schema.json").read_text(encoding="utf-8"))
 FIELDS: dict[str, dict] = {
@@ -20,7 +21,7 @@ SKIP = object()
 
 
 def assignable(guild: discord.Guild, role: discord.Role) -> bool:
-    return not (role.is_default() or role.managed or role.permissions.administrator or role >= guild.me.top_role)
+    return assignable_role(guild, role)
 
 
 def clean(guild: discord.Guild, key: str, value):
@@ -38,7 +39,12 @@ def clean(guild: discord.Guild, key: str, value):
             if role is None or (key in SAFE_ROLE_KEYS and not assignable(guild, role)):
                 return SKIP
             return number
-        return number if isinstance(guild.get_channel(number), ID_TYPES[kind]) else SKIP
+        channel = guild.get_channel(number)
+        if not isinstance(channel, ID_TYPES[kind]):
+            return SKIP
+        if key == "complaint_channel" and not complaint_channel_is_private(guild, channel):
+            return SKIP
+        return number
     if kind == "toggle":
         return bool(value)
     if kind == "number":

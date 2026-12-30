@@ -13,12 +13,8 @@ from discord.ext import commands
 
 from .common import DANGER, log_event, send_error
 
-TLDS = (
-    "com|net|org|gg|io|me|tv|ly|co|app|dev|xyz|info|ru|sa|ae|eg|ps|jo|us|uk|de|fr|es|it|nl|br|in|"
-    "tk|ml|ga|cf|gq|to|cc|su|pw|link|click|top|site|online|store|shop"
-)
-# Catches explicit links (https://, www., discord.gg/) and bare domains such as example.com/path.
-URL_RE = re.compile(rf"(?:https?://|www\.)\S+|(?:[a-z0-9-]+\.)+(?:{TLDS})\b(?:/\S*)?", re.IGNORECASE)
+# Catches explicit links and bare DNS names without relying on a stale TLD allowlist.
+URL_RE = re.compile(r"(?:https?://|www\.)\S+|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\b(?:/\S*)?", re.IGNORECASE)
 
 
 class Security(commands.Cog):

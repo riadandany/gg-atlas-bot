@@ -22,6 +22,7 @@ const Store = lazy(() => import("@/pages/Store"));
 const AnnouncementBar = lazy(() => import("@/components/AnnouncementBar"));
 const Dashboard = lazy(() => import("@/pages/Dashboard").then((module) => ({ default: module.Dashboard })));
 const GuildDashboard = lazy(() => import("@/pages/Dashboard").then((module) => ({ default: module.GuildDashboard })));
+const GuildSitePage = lazy(() => import("@/pages/GuildSitePage"));
 
 function PageLoading() {
   return <main aria-live="polite" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#f8f7f3", color: "#514c40", fontFamily: "Cairo, sans-serif" }}>جارٍ فتح صفحة ATLAS…</main>;
@@ -29,7 +30,7 @@ function PageLoading() {
 
 function SiteNavigation() {
   const [location] = useLocation();
-  if (location === "/" || location.startsWith("/admin") || location === "/404" || /^\/dashboard\/servers(?:\/|$)/.test(location)) return null;
+  if (location === "/" || location.startsWith("/admin") || location === "/404" || /^\/dashboard\/servers(?:\/|$)/.test(location) || /^\/s(?:\/|$)/.test(location)) return null;
   const active: AtlasNavKey = location.startsWith("/dashboard") ? "servers"
     : location.startsWith("/templates") ? "templates"
     : location.startsWith("/subscriptions") ? "subscriptions"
@@ -51,6 +52,7 @@ export default function App() {
       <Route path="/gallery" component={Gallery} />
       <Route path="/team" component={Team} />
       <Route path="/u/:slug" component={TeamProfile} />
+      <Route path="/s/:slug" component={GuildSitePage} />
       <Route path="/admin/:tab?" component={AtlasAdmin} />
       <Route path="/dashboard/servers/:guildId/:page?" component={GuildDashboard} />
       <Route path="/dashboard" component={Dashboard} />

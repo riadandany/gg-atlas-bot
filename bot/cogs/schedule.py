@@ -15,6 +15,7 @@ from .common import SUCCESS, WARNING, make_embed, send_error
 
 log = logging.getLogger("ameer.schedule")
 MAX_PER_GUILD = 20
+MAX_DUE_PER_TICK = 10
 NO_MENTIONS = discord.AllowedMentions.none()
 
 
@@ -125,8 +126,8 @@ class Schedule(commands.Cog):
         try:
             rows = await self.bot.db.fetchall(
                 "SELECT id,guild_id,channel_id,message,hour,minute,repeat,weekday FROM scheduled_messages "
-                "WHERE next_run<=?",
-                (now.timestamp(),),
+                "WHERE next_run<=? ORDER BY next_run,id LIMIT ?",
+                (now.timestamp(), MAX_DUE_PER_TICK),
             )
         except Exception:
             log.exception("Could not read scheduled messages")
@@ -137,23 +138,42 @@ class Schedule(commands.Cog):
     async def _send(self, row, now: datetime) -> None:
         guild = self.bot.get_guild(row["guild_id"])
         channel = guild.get_channel(row["channel_id"]) if guild else None
-        try:
-            if isinstance(channel, discord.TextChannel):
-                await channel.send(row["message"], allowed_mentions=NO_MENTIONS)
-        except discord.HTTPException:
-            log.warning("Scheduled message %s could not be sent", row["id"], exc_info=True)
-        await asyncio.sleep(0.2)
-
-        if row["repeat"] == "once":
-            await self.bot.db.execute("DELETE FROM scheduled_messages WHERE id=?", (row["id"],))
+        # Do not consume a schedule while its server/channel is unavailable.
+        if not isinstance(channel, discord.TextChannel):
             return
-        if row["repeat"] == "weekly":
-            nxt = next_weekly(now, row["hour"], row["minute"], row["weekday"])
-        else:
-            nxt = next_daily(now, row["hour"], row["minute"])
-        await self.bot.db.execute(
-            "UPDATE scheduled_messages SET next_run=? WHERE id=?", (nxt.timestamp(), row["id"])
-        )
+
+        # Claim atomically before the Discord side effect. This is intentionally
+        # at-most-once: a process crash after the claim can lose one delivery,
+        # but cannot make a due announcement repeat after restart or overlap.
+        async with self.bot.db.transaction() as conn:
+            cur = await conn.execute(
+                "SELECT next_run FROM scheduled_messages WHERE id=? AND next_run<=?",
+                (row["id"], now.timestamp()),
+            )
+            current = await cur.fetchone()
+            if current is None:
+                return
+            if row["repeat"] == "once":
+                await conn.execute("DELETE FROM scheduled_messages WHERE id=?", (row["id"],))
+            else:
+                scheduled_at = datetime.fromtimestamp(current["next_run"], tz=STREAK_TZ)
+                if row["repeat"] == "weekly":
+                    nxt = next_weekly(scheduled_at, row["hour"], row["minute"], row["weekday"])
+                else:
+                    nxt = next_daily(scheduled_at, row["hour"], row["minute"])
+                # Compare-and-set makes duplicate loop workers harmless.
+                changed = await conn.execute(
+                    "UPDATE scheduled_messages SET next_run=? WHERE id=? AND next_run<=?",
+                    (nxt.timestamp(), row["id"], now.timestamp()),
+                )
+                if changed.rowcount != 1:
+                    return
+
+        try:
+            await channel.send(row["message"], allowed_mentions=NO_MENTIONS)
+        except discord.HTTPException:
+            log.warning("Scheduled message %s was claimed but Discord rejected the send; it will not repeat", row["id"], exc_info=True)
+        await asyncio.sleep(0.2)
 
     @runner.before_loop
     async def before_runner(self) -> None:

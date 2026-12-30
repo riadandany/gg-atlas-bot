@@ -3,13 +3,14 @@ import { ADMIN_PAGE_IDS, PAGE_PERMISSION_VALUES, PAGE_GRANT_MARKER, canManageSer
 
 describe("ATLAS admin page grants", () => {
   it("includes the independently assignable requested pages", () => {
-    for (const page of ["overview", "settings", "features", "admins", "subscriptions", "rewards", "store", "access", "templates", "manage", "themes", "team", "users", "notifications", "bot"]) {
+    for (const page of ["overview", "settings", "features", "knowledge", "admins", "subscriptions", "rewards", "store", "access", "templates", "manage", "themes", "team", "users", "notifications", "bot"]) {
       expect(ADMIN_PAGE_IDS).toContain(page);
       expect(PAGE_PERMISSION_VALUES).toContain(`page:${page}`);
     }
   });
 
   it("routes reward APIs separately and allows plan reads to either relevant page", () => {
+    expect(pageForAdminRequest("/api/atlas/admin/knowledge/123", "PATCH")).toBe("knowledge");
     expect(pageForAdminRequest("/api/atlas/admin/subscription-codes", "GET")).toBe("rewards");
     expect(pageForAdminRequest("/api/atlas/admin/store/codes/abc", "DELETE")).toBe("rewards");
     expect(pageForAdminRequest("/api/atlas/admin/plans", "GET")).toEqual(["subscriptions", "rewards"]);

@@ -110,7 +110,12 @@ export function createAtlasStore(deps: StoreDeps) {
           db("atlas_store_categories?is_visible=eq.true&select=id,slug,name,description,sort_order&order=sort_order.asc&limit=100"),
           db("atlas_store_products?is_visible=eq.true&is_active=eq.true&select=id,category_id,slug,name,description,kind,slot,price_credits,metadata,sort_order&order=sort_order.asc&limit=300"),
         ]);
-        return res.json({ categories: categories || [], products: products || [] });
+        const visibleCategories = Array.isArray(categories) ? categories : [];
+        const visibleIds = new Set(visibleCategories.map((item: any) => item.id));
+        const visibleProducts = (Array.isArray(products) ? products : []).filter(
+          (item: any) => item.category_id == null || visibleIds.has(item.category_id),
+        );
+        return res.json({ categories: visibleCategories, products: visibleProducts });
       } catch { return fail(res, 503, "store_unavailable", "تعذر تحميل المتجر."); }
     },
     me: async (req: Request, res: Response) => {
@@ -201,10 +206,12 @@ export function createAtlasStore(deps: StoreDeps) {
     adminProductCreate: async (req: Request, res: Response) => {
       if (!adminAllowed(req, res)) return;
       const b = req.body;
+      if (object(b) && b.kind !== undefined && !["cosmetic", "subscription"].includes(String(b.kind))) return fail(res, 400, "invalid_input", "نوع المنتج غير صالح.");
       const kind = b?.kind === "subscription" ? "subscription" : "cosmetic";
       const valid = object(b) && typeof b.slug === "string" && SLUG.test(b.slug) && typeof b.name === "string" && b.name.trim().length > 0 && b.name.length <= 120 && Number.isSafeInteger(b.price_credits) && Number(b.price_credits) >= 0 && (b.category_id === null || b.category_id === undefined || typeof b.category_id === "string" && UUID.test(b.category_id)) && (b.slot === undefined || b.slot === null || typeof b.slot === "string" && /^[a-z][a-z0-9_-]{0,39}$/.test(b.slot));
       if (!valid) return fail(res, 400, "invalid_input", "بيانات المنتج غير صالحة.");
-      let metadata: Record<string, unknown> = object(b.metadata) && JSON.stringify(b.metadata).length <= 5000 ? b.metadata : {};
+      if (b.metadata !== undefined && (!object(b.metadata) || JSON.stringify(b.metadata).length > 5000)) return fail(res, 400, "invalid_input", "بيانات معاينة المنتج غير صالحة.");
+      let metadata: Record<string, unknown> = b.metadata ?? {};
       const slot = typeof b.slot === "string" ? b.slot : "profile";
       if (kind === "subscription") {
         const planKey = b.plan_key, duration = Number(b.duration_days);

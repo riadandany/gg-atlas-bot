@@ -6,7 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from .common import SUCCESS, WARNING, make_embed, log_event, send_error
+from .common import SUCCESS, WARNING, assignable_role, make_embed, log_event, send_error
 
 
 def managed_channels(guild: discord.Guild, excluded_ids: set[int] | None = None) -> list[discord.abc.GuildChannel]:
@@ -109,8 +109,8 @@ async def lock_member(bot, member: discord.Member) -> int:
 async def apply_lockdown(bot, guild: discord.Guild) -> tuple[int, int, int]:
     role_id = await bot.db.get(guild.id, "verified_role_id")
     role = guild.get_role(int(role_id)) if role_id else None
-    if role is None:
-        raise ValueError("حدد رتبة التحقق أولاً باستخدام /verifysetup.")
+    if role is None or not assignable_role(guild, role):
+        raise ValueError("رتبة التحقق غير صالحة أو خطرة؛ اختر رتبة عادية أدنى من رتبة البوت عبر /verifysetup.")
     await bot.db.set(guild.id, "verification_enabled", True)
     panel_id = await bot.db.get(guild.id, "verification_panel_channel")
     panel_channel = guild.get_channel(int(panel_id)) if panel_id else None
@@ -196,8 +196,8 @@ class VerifyModal(discord.ui.Modal, title="التحقق من العضوية"):
             return await interaction.response.send_message("هذا التحقق يعمل داخل السيرفر فقط.", ephemeral=True)
         role_id = await self.bot.db.get(interaction.guild.id, "verified_role_id")
         role = interaction.guild.get_role(int(role_id)) if role_id else None
-        if role is None:
-            return await interaction.response.send_message("لم تضبط الإدارة رتبة التحقق بعد.", ephemeral=True)
+        if role is None or not assignable_role(interaction.guild, role):
+            return await interaction.response.send_message("رتبة التحقق غير صالحة؛ راجع /verifysetup مع رتبة آمنة.", ephemeral=True)
         if role not in interaction.user.roles:
             try:
                 await interaction.user.add_roles(role, reason="ATLAS verification completed")
@@ -221,6 +221,8 @@ class VerifyPanelView(discord.ui.View):
             return await interaction.response.send_message("نظام التحقق غير مفعّل حالياً.", ephemeral=True)
         role_id = await self.bot.db.get(interaction.guild.id, "verified_role_id")
         role = interaction.guild.get_role(int(role_id)) if role_id else None
+        if role is None or not assignable_role(interaction.guild, role):
+            return await interaction.response.send_message("رتبة التحقق غير صالحة؛ راجع /verifysetup مع رتبة آمنة.", ephemeral=True)
         if role and isinstance(interaction.user, discord.Member) and role in interaction.user.roles:
             return await interaction.response.send_message("أنت متحقق بالفعل.", ephemeral=True)
         left = secrets.randbelow(9) + 2
@@ -236,8 +238,8 @@ class Verification(commands.Cog):
     @app_commands.command(name="verifysetup", description="تحديد رتبة العضو الذي اجتاز التحقق")
     @app_commands.checks.has_permissions(manage_guild=True)
     async def verifysetup(self, interaction: discord.Interaction, verified_role: discord.Role) -> None:
-        if verified_role.is_default() or verified_role.managed:
-            return await send_error(interaction, "اختر رتبة عادية وليست رتبة @everyone أو رتبة بوت.")
+        if not assignable_role(interaction.guild, verified_role):
+            return await send_error(interaction, "اختر رتبة عادية بلا صلاحية Administrator وأدنى من رتبة البوت.")
         if await self.bot.db.get(interaction.guild.id, "verification_enabled"):
             return await send_error(interaction, "أوقف قفل التحقق أولاً قبل تغيير رتبة التحقق.")
         await self.bot.db.set(interaction.guild.id, "verified_role_id", verified_role.id)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 from io import BytesIO
 
@@ -9,12 +10,13 @@ from discord import app_commands
 from discord.ext import commands
 
 from database import DEFAULTS
-from .common import make_embed, send_error
+from .common import assignable_role, complaint_channel_is_private, make_embed, send_error
 
 
 # الإعدادات التي يحفظها البوت لكل سيرفر، وتُستعاد من النسخة الاحتياطية بعد التحقق من نوعها.
 EXTRA_TEXT_KEYS = {"ticket_welcome", "ticket_prefix"}
 EXTRA_OBJECT_KEYS = {"ticket_types", "panel", "shop"}
+logger = logging.getLogger(__name__)
 
 
 def _valid_setting(key: str, value) -> bool:
@@ -85,8 +87,8 @@ class Config(commands.Cog):
     @app_commands.command(name="setautorole", description="تحديد رتبة تلقائية للأعضاء الجدد؛ اتركها فارغة للإيقاف")
     @app_commands.checks.has_permissions(manage_roles=True)
     async def setautorole(self, interaction: discord.Interaction, role: discord.Role | None = None) -> None:
-        if role and (role.is_default() or role.managed or role >= interaction.guild.me.top_role):
-            return await send_error(interaction, "يجب أن تكون رتبة البوت أعلى من الرتبة المطلوبة.")
+        if role and not assignable_role(interaction.guild, role):
+            return await send_error(interaction, "اختر رتبة عادية بلا صلاحية Administrator وأدنى من رتبة البوت.")
         await self.bot.db.set(interaction.guild.id, "autorole_id", role.id if role else None)
         await interaction.response.send_message(
             f"✅ الرتبة التلقائية: {role.mention if role else 'متوقفة'}.", ephemeral=True
@@ -101,6 +103,8 @@ class Config(commands.Cog):
     @app_commands.command(name="setcomplaints", description="تحديد قناة الشكاوى الخاصة بالإدارة")
     @app_commands.checks.has_permissions(manage_guild=True)
     async def setcomplaints(self, interaction: discord.Interaction, channel: discord.TextChannel) -> None:
+        if not complaint_channel_is_private(interaction.guild, channel):
+            return await send_error(interaction, "قناة الشكاوى يجب أن تكون مخفية عن @everyone؛ اضبط صلاحياتها أولاً.")
         await self.bot.db.set(interaction.guild.id, "complaint_channel", channel.id)
         await interaction.response.send_message(f"✅ قناة الشكاوى: {channel.mention}. اجعلها خاصة بفريق الإدارة.", ephemeral=True)
 
@@ -259,12 +263,30 @@ class Config(commands.Cog):
             backup_guild_id = 0
         if backup_guild_id != interaction.guild.id:
             return await send_error(interaction, "هذه النسخة لا تخص هذا السيرفر.")
-        restored = 0
+        settings = {}
         for key, value in data.items():
-            if key.startswith("_") or not _valid_setting(key, value):
+            if key.startswith("_"):
                 continue
-            await self.bot.db.set(interaction.guild.id, key, value)
-            restored += 1
+            if not _valid_setting(key, value):
+                return await send_error(interaction, f"الإعداد `{key}` غير صالح؛ لم يتم تغيير أي إعداد.")
+            settings[key] = value
+        db = self.bot.db
+        try:
+            async with db.transaction() as conn:
+                for key, value in settings.items():
+                    await conn.execute(
+                        "INSERT INTO settings(guild_id,key,value) VALUES(?,?,?) "
+                        "ON CONFLICT(guild_id,key) DO UPDATE SET value=excluded.value",
+                        (interaction.guild.id, key, json.dumps(value, ensure_ascii=False)),
+                    )
+        except Exception:
+            db.invalidate(interaction.guild.id)
+            logger.exception("Failed to restore settings for guild %s", interaction.guild.id)
+            return await send_error(interaction, "تعذر حفظ النسخة؛ تم التراجع عن التغييرات ولم يتم استبدال الإعدادات.")
+        cache = db._settings.get(interaction.guild.id)
+        if cache is not None:
+            cache.update({key: json.dumps(value, ensure_ascii=False) for key, value in settings.items()})
+        restored = len(settings)
         await interaction.response.send_message(f"✅ تمت استعادة **{restored}** إعداداً صالحاً. راجع القنوات والرتب إذا تغيرت.", ephemeral=True)
 
 

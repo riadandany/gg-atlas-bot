@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import "@/styles/templates.css";
+import "@/styles/knowledge.css";
+import type { HelpArticle } from "../../../shared/knowledge.js";
 
 type Group = { title: string; guide: string; questions: string[] };
 const groups: Group[] = [
@@ -17,14 +19,17 @@ const groups: Group[] = [
   { title: "الصوت والترحيب وقراءة الرسائل", guide: "الصوت يحتاج FFmpeg وlibopus وPyNaCl واتصال UDP من الاستضافة، إضافة إلى صلاحيات View Channel وConnect وSpeak في الروم. جرّب /waitroom status و/waitroom test، ثم /voice speak من نفس الروم وراجع سجل الاستضافة إذا استمر الصمت.", questions: ["لماذا لا أسمع صوت البوت؟", "ما المكتبات اللازمة للصوت؟", "كيف أختبر الترحيب الصوتي؟", "لماذا لا يقرأ البوت الرسائل؟", "هل يحتاج البوت صلاحية Speak؟", "لماذا يفشل أمر voice speak؟", "ماذا أفعل إذا كان البوت في روم آخر؟", "لماذا لا يعمل الرد الصوتي بالذكاء الاصطناعي؟", "كيف أتحقق من وجود FFmpeg؟", "ما الذي أرسله للدعم عند استمرار مشكلة الصوت؟"] },
   { title: "الأمان وحل المشاكل", guide: "حدّث الصفحة مرة واحدة، ثم تحقق من حالة الاتصال وتسجيل الدخول. لا ترسل كلمات المرور أو رموز الوصول. عند الإبلاغ أرفق اسم الصفحة، وقت حدوث المشكلة، نص رسالة الخطأ، ونوع الجهاز والمتصفح مع إخفاء البيانات الخاصة.", questions: ["ماذا أفعل إذا بقيت الصفحة تحمل؟", "كيف أصلح مشكلة عرض على الهاتف؟", "لماذا لا تعمل الأزرار؟", "كيف أمسح مشكلة التخزين المؤقت؟", "ما المعلومات المفيدة عند الإبلاغ عن خطأ؟", "هل أرسل كلمة المرور للدعم؟", "كيف أخفي بياناتي في لقطة الشاشة؟", "ماذا أفعل إذا ظهرت رسالة خطأ عامة؟", "كيف أتأكد من تحديث الموقع؟", "أين أطلب مساعدة إضافية؟"] },
 ];
-const rows = groups.flatMap((group, groupIndex) => group.questions.map((question, index) => ({ id: `${groupIndex}-${index}`, group: group.title, question, answer: group.guide })));
+const fallbackRows: HelpArticle[] = groups.flatMap((group, groupIndex) => group.questions.map((question, index) => ({ id: `fallback-${groupIndex}-${index}`, category: group.title, question, answer: group.guide, sort_order: groupIndex * 100 + index, is_published: true })));
 export default function Help() {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const filtered = useMemo(() => { const q = search.trim().toLocaleLowerCase(); return rows.filter(item => !q || `${item.question} ${item.group} ${item.answer}`.toLocaleLowerCase().includes(q)); }, [search]);
-  return <main className="tpl" dir="rtl"><header className="tpl-heading"><span>مركز المساعدة</span><h1>الدعم والأسئلة الشائعة</h1><p>أكثر من 100 سؤال وجواب حول ATLAS، قابلة للبحث والفتح.</p></header>
+  const [articles, setArticles] = useState<HelpArticle[]>(fallbackRows);
+  useEffect(() => { let active = true; void fetch("/api/atlas/public/help-articles").then(response => { if (!response.ok) throw new Error("help unavailable"); return response.json(); }).then((value: unknown) => { if (active && Array.isArray(value)) setArticles(value.filter((item): item is HelpArticle => Boolean(item && typeof item.id === "string" && typeof item.category === "string" && typeof item.question === "string" && typeof item.answer === "string"))); }).catch(() => { /* Keep the existing local FAQ available if the optional content table is not installed. */ }); return () => { active = false; }; }, []);
+  const categories = useMemo(() => [...new Set(articles.map(item => item.category))], [articles]);
+  const filtered = useMemo(() => { const q = search.trim().toLocaleLowerCase(); return articles.filter(item => !q || `${item.question} ${item.category} ${item.answer}`.toLocaleLowerCase().includes(q)); }, [articles, search]);
+  return <main className="tpl" dir="rtl"><header className="tpl-heading"><span>مركز المساعدة</span><h1>الدعم والأسئلة الشائعة</h1><p>إجابات عملية عن ATLAS، قابلة للبحث والفتح.</p></header>
     <div className="tpl-toolbar"><label className="tpl-search"><span aria-hidden="true">⌕</span><input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="ابحث عن سؤال…" aria-label="ابحث في الأسئلة" /></label><span className="tpl-like-count">{filtered.length} سؤال</span></div>
-    {groups.map(group => { const questions = filtered.filter(item => item.group === group.title); if (!questions.length) return null; return <section className="tpl-spec-section" key={group.title}><h2>{group.title}</h2><div className="atlas-faq-list">{questions.map(item => <article className="atlas-faq-item" key={item.id}><button type="button" aria-expanded={open === item.id} onClick={() => setOpen(open === item.id ? null : item.id)}>{item.question}<span>{open === item.id ? "−" : "+"}</span></button>{open === item.id && <p>{item.answer}</p>}</article>)}</div></section>; })}
+    {categories.map(category => { const questions = filtered.filter(item => item.category === category); if (!questions.length) return null; return <section className="tpl-spec-section" key={category}><h2>{category}</h2><div className="atlas-faq-list">{questions.map(item => <article className="atlas-faq-item" key={item.id}><button type="button" aria-expanded={open === item.id} onClick={() => setOpen(open === item.id ? null : item.id)}>{item.question}<span>{open === item.id ? "−" : "+"}</span></button>{open === item.id && <p>{item.answer}</p>}</article>)}</div></section>; })}
     {!filtered.length && <div className="tpl-empty"><strong>ما لقينا سؤال بهالكلمات</strong><span>جرّب صياغة ثانية أو تواصل مع الدعم من سيرفرك.</span></div>}
     <div className="tpl-modal-actions"><Link className="tpl-external" href="/templates">العودة إلى القوالب</Link><a className="tpl-external" href="https://discord.com" target="_blank" rel="noreferrer">فتح Discord للتواصل ↗</a></div>
   </main>;

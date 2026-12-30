@@ -70,3 +70,43 @@ def test_site_giveaway_retry_posts_once_and_keeps_custom_content(monkeypatch):
     assert "اشتراك شهر كامل" in embed.description
     assert embed.image.url == "https://example.com/prize.png"
     assert "giveaway-action-1234567890" in sync.bot.db.values[(123, "site_giveaway_action_ids")]
+
+
+def test_shift_settings_cache_advances_only_to_a_newer_valid_revision():
+    sync = object.__new__(SiteSync)
+    sync.bot = SimpleNamespace(db=DB())
+    guild_id = 123456789012345678
+    sync.bot.db.values[(guild_id, "staff_shift_config")] = {"revision": 5, "settings": {"enabled": False}}
+
+    asyncio.run(sync.cache_shift_settings([
+        {"guild_id": str(guild_id), "revision": 6, "settings": {"enabled": True, "timezone": "Asia/Amman"}},
+        {"guild_id": str(guild_id), "revision": 4, "settings": {"enabled": False}},
+        {"guild_id": "bad-id", "revision": 9, "settings": {"enabled": True}},
+        {"guild_id": str(guild_id), "revision": 7, "settings": "invalid"},
+    ]))
+
+    assert sync.bot.db.values[(guild_id, "staff_shift_config")] == {
+        "revision": 6, "settings": {"enabled": True, "timezone": "Asia/Amman"}
+    }
+
+
+def test_shift_controls_are_persistent_and_owner_bypasses_configured_role_lists():
+    from cogs.staff_shifts import ShiftPanelView, _authorize
+
+    class FakeBot:
+        pass
+
+    view = ShiftPanelView(FakeBot())
+    assert view.timeout is None
+    assert {item.custom_id for item in view.children} == {
+        "atlas:shift:start", "atlas:shift:end", "atlas:shift:afk-start", "atlas:shift:afk-end"
+    }
+
+    guild = SimpleNamespace(owner_id=123)
+    owner = SimpleNamespace(id=123, guild=guild, guild_permissions=SimpleNamespace(administrator=False), roles=[])
+    ordinary = SimpleNamespace(id=456, guild=guild, guild_permissions=SimpleNamespace(administrator=False),
+                               roles=[SimpleNamespace(id=789)])
+    config = {"permissions": {"use_role_ids": ["789"]}}
+    assert asyncio.run(_authorize(owner, config, "use_role_ids")) is True
+    assert asyncio.run(_authorize(ordinary, config, "use_role_ids")) is True
+    assert asyncio.run(_authorize(ordinary, {"permissions": {"use_role_ids": []}}, "use_role_ids")) is False

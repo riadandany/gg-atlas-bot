@@ -2,6 +2,7 @@ export const ADMIN_PAGE_IDS = [
   "overview",
   "settings",
   "features",
+  "knowledge",
   "admins",
   "subscriptions",
   "rewards",
@@ -67,6 +68,7 @@ export function pageForAdminRequest(path: string, method = "GET"): AdminPageId |
   const routes: [RegExp, AdminPageId][] = [
     [/^\/api\/atlas\/admin\/settings$/, "settings"],
     [/^\/api\/atlas\/admin\/features(?:\/|$)/, "features"],
+    [/^\/api\/atlas\/admin\/knowledge(?:\/|$)/, "knowledge"],
     [/^\/api\/atlas\/admin\/plans(?:\/|$)/, "subscriptions"],
     [/^\/api\/atlas\/admin\/subscription-codes(?:\/|$)/, "rewards"],
     [/^\/api\/atlas\/admin\/rewards(?:\/|$)/, "rewards"],
@@ -77,6 +79,7 @@ export function pageForAdminRequest(path: string, method = "GET"): AdminPageId |
     [/^\/api\/atlas\/admin\/notifications(?:\/|$)/, "notifications"],
     [/^\/api\/atlas\/admin\/bot-profile(?:\/|$)/, "bot"],
     [/^\/api\/atlas\/admin\/themes(?:\/|$)/, "themes"],
+    [/^\/api\/atlas\/admin\/team-operations(?:\/|$)/, "team"],
     [/^\/api\/atlas\/admin\/team(?:\/|$)/, "team"],
     [/^\/api\/atlas\/admin\/templates(?:\/|$)/, "templates"],
     [/^\/api\/atlas\/admin\/uploads(?:\/|$)/, "uploads"],

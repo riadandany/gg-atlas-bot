@@ -8,7 +8,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
-from .common import BRAND, SUCCESS, make_embed, send_error, trim
+from .common import BRAND, SUCCESS, assignable_role, make_embed, send_error, trim
 
 log = logging.getLogger("ameer.automation")
 
@@ -18,6 +18,10 @@ MAX_TEMP_HOURS = 168  # أسبوع
 MAX_AUTOREPLIES = 25
 AUTOREPLY_COOLDOWN = 10  # ثواني بين الرد على نفس الكلمة في نفس الروم
 SWEEP_INTERVAL = 60
+
+
+def prune_reply_cooldowns(cooldowns: dict, now: float) -> dict:
+    return {key: stamped for key, stamped in cooldowns.items() if 0 <= now - stamped < AUTOREPLY_COOLDOWN}
 
 
 class Automation(commands.Cog):
@@ -57,7 +61,7 @@ class Automation(commands.Cog):
         if not role_id:
             return
         role = guild.get_role(int(role_id))
-        if role is None or guild.me is None or role >= guild.me.top_role:
+        if role is None or not assignable_role(guild, role):
             return
         try:
             await member.add_roles(role, reason="ATLAS Bot Auto Role")
@@ -68,8 +72,8 @@ class Automation(commands.Cog):
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_roles=True)
     async def setbotrole(self, interaction: discord.Interaction, role: discord.Role | None = None) -> None:
-        if role and (role.is_default() or role.managed or role >= interaction.guild.me.top_role):
-            return await send_error(interaction, "يجب أن تكون رتبة البوت أعلى من الرتبة المطلوبة، وألا تكون رتبة مُدارة.")
+        if role and not assignable_role(interaction.guild, role):
+            return await send_error(interaction, "اختر رتبة عادية بلا صلاحية Administrator وأدنى من رتبة البوت.")
         await self.bot.db.set(interaction.guild.id, "bot_autorole_id", role.id if role else None)
         await interaction.response.send_message(
             f"✅ رتبة البوتات التلقائية: {role.mention if role else 'متوقفة'}.", ephemeral=True
@@ -194,6 +198,7 @@ class Automation(commands.Cog):
     @tasks.loop(seconds=SWEEP_INTERVAL)
     async def janitor(self) -> None:
         now = time.time()
+        self._reply_cooldowns = prune_reply_cooldowns(self._reply_cooldowns, time.monotonic())
         for guild in list(self.bot.guilds):
             try:
                 await self._sweep_guild(guild, now)

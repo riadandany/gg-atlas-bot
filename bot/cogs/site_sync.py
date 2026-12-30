@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import base64
+import asyncio
 import logging
 import os
 import time
+import uuid
 from datetime import datetime, timezone
 
 import aiohttp
@@ -45,6 +47,7 @@ class SiteSync(commands.Cog):
         self.secret = os.getenv("ATLAS_SYNC_SECRET", "").strip()
         self.applied: dict[str, int] = {}
         self.session: aiohttp.ClientSession | None = None
+        self._giveaway_lock = asyncio.Lock()
 
     async def cog_load(self) -> None:
         if len(self.secret) < 32 or not self.url.startswith(("https://", "http://127.0.0.1", "http://localhost")):
@@ -137,8 +140,9 @@ class SiteSync(commands.Cog):
             "systems": {name: any(data.get(key) for key in keys) for name, keys in checks.items()},
         }
 
-    async def apply_tickets(self, guild: discord.Guild, settings: dict) -> None:
+    async def apply_tickets(self, guild: discord.Guild, settings: dict) -> bool:
         db = self.bot.db
+        successful = True
         if "ticket_panels" in settings:
             await db.set(guild.id, "ticket_panels", panels.clean_panels(guild, settings["ticket_panels"]))
         if "ticket_support_roles" in settings:
@@ -170,7 +174,8 @@ class SiteSync(commands.Cog):
                 if value is None or exists(value):
                     await db.set(guild.id, key, value)
         for item in (settings.get("ticket_publish") or [])[:10]:
-            await self.publish(guild, item)
+            if not await self.publish(guild, item):
+                successful = False
         if settings.get("panel_publish"):
             channel = guild.get_channel(int(settings["panel_publish"]))
             if isinstance(channel, discord.TextChannel):
@@ -178,17 +183,33 @@ class SiteSync(commands.Cog):
                     await publish_panel(self.bot, channel)
                 except discord.HTTPException:
                     log.exception("Could not publish the ticket panel")
+                    successful = False
+        return successful
 
-    async def publish(self, guild: discord.Guild, data: dict) -> None:
+    async def publish(self, guild: discord.Guild, data: dict) -> bool:
+        action_id = str(data.get("action_id") or "")[:64]
+        receipt_key = "ticket_publish_action_ids"
+        saved = await self.bot.db.get(guild.id, receipt_key)
+        receipts = saved if isinstance(saved, list) else []
+        if action_id and action_id in receipts:
+            return True
         panel, _ = await panels.find(self.bot.db, guild.id, data.get("panel"))
-        channel = guild.get_channel(int(data["channel"]))
+        try:
+            channel = guild.get_channel(int(data["channel"]))
+        except (KeyError, TypeError, ValueError):
+            channel = None
         if not panel or not panel["options"] or not isinstance(channel, discord.TextChannel):
             log.warning("Ticket panel was not published: missing panel, options or channel (guild %s)", guild.id)
-            return
+            return False
         try:
             await channel.send(**panels.build_message(panel))
         except (discord.HTTPException, ValueError):
             log.exception("Could not publish ticket panel %s", panel["id"])
+            return False
+        if action_id:
+            recent = [str(item) for item in receipts if isinstance(item, str) and item != action_id]
+            await self.bot.db.set(guild.id, receipt_key, (recent + [action_id])[-500:])
+        return True
 
     async def apply(self, guild: discord.Guild, settings: dict) -> bool:
         """Apply one batch from the website and report whether every item was handled."""
@@ -230,7 +251,8 @@ class SiteSync(commands.Cog):
         results: list[str] = []
         successful = True
         try:
-            await self.apply_tickets(guild, settings)
+            if not await self.apply_tickets(guild, settings):
+                successful = False
         except Exception:
             successful = False
             log.exception("Could not apply ticket settings in guild %s", guild.id)
@@ -425,7 +447,19 @@ class SiteSync(commands.Cog):
             await self.load_style(guild.id)
 
     async def start_giveaway(self, guild: discord.Guild, data: dict) -> None:
+        # Site sync is periodic. Serialize this action locally and look for its
+        # durable marker before posting, so a retry/restart can recover the row.
+        lock = getattr(self, "_giveaway_lock", None)
+        if lock is None:
+            lock = self._giveaway_lock = asyncio.Lock()
+        async with lock:
+            await self._start_giveaway_once(guild, data)
+
+    async def _start_giveaway_once(self, guild: discord.Guild, data: dict) -> None:
         action_id = str(data.get("action_id") or "")[:64]
+        if not action_id:
+            log.warning("Skipped site giveaway without an idempotency action_id (guild %s)", guild.id)
+            return
         receipt_key = "site_giveaway_action_ids"
         saved_receipts = await self.bot.db.get(guild.id, receipt_key)
         receipts = saved_receipts if isinstance(saved_receipts, list) else []
@@ -448,15 +482,30 @@ class SiteSync(commands.Cog):
         if image.startswith("https://"):
             embed.set_image(url=image)
         embed.add_field(name="ينتهي", value=discord.utils.format_dt(datetime.fromtimestamp(ends, tz=timezone.utc), "R"))
-        message = await channel.send(embed=embed, view=GiveawayView(self.bot))
-        try:
-            await self.bot.db.execute(
-                "INSERT INTO giveaways(guild_id,channel_id,message_id,host_id,prize,ends,winners,status) VALUES(?,?,?,?,?,?,?,'active')",
-                (guild.id, channel.id, message.id, self.bot.user.id, prize, ends, winners),
-            )
-        except Exception:
-            await message.delete()
-            raise
+        marker = f"atlas-site-giveaway:{action_id}"
+        embed.set_footer(text=marker)
+
+        message = None
+        history = getattr(channel, "history", None)
+        if callable(history):
+            try:
+                async for recent in history(limit=100):
+                    if any(item.footer and item.footer.text == marker for item in recent.embeds):
+                        message = recent
+                        break
+            except discord.HTTPException:
+                # Without history access, avoid a potentially duplicate send.
+                log.warning("Cannot verify site giveaway action %s in channel history; deferring", action_id)
+                raise
+        if message is None:
+            message = await channel.send(embed=embed, view=GiveawayView(self.bot))
+        # The unique message_id makes recovery safe if a prior attempt inserted
+        # the giveaway but failed while recording the website receipt.
+        await self.bot.db.execute(
+            "INSERT OR IGNORE INTO giveaways(guild_id,channel_id,message_id,host_id,prize,ends,winners,status) "
+            "VALUES(?,?,?,?,?,?,?,'active')",
+            (guild.id, channel.id, message.id, self.bot.user.id, prize, ends, winners),
+        )
         if action_id:
             recent = [str(item) for item in receipts if isinstance(item, str) and item != action_id]
             await self.bot.db.set(guild.id, receipt_key, (recent + [action_id])[-500:])
@@ -471,6 +520,57 @@ class SiteSync(commands.Cog):
         if str(data.get("image") or "").startswith("https://"):
             embed.set_image(url=data["image"])
         await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+
+    async def cache_shift_settings(self, items: object) -> None:
+        """Cache the database-owned shift config locally only when its revision changes."""
+        if not isinstance(items, list):
+            return
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            guild_text = item.get("guild_id")
+            settings = item.get("settings")
+            revision = item.get("revision")
+            if not isinstance(guild_text, str) or not guild_text.isdigit() or not 17 <= len(guild_text) <= 20:
+                continue
+            if not isinstance(settings, dict) or type(revision) is not int or revision < 0:
+                continue
+            guild_id = int(guild_text)
+            record = {"revision": revision, "settings": settings}
+            try:
+                current = await self.bot.db.get(guild_id, "staff_shift_config")
+                if isinstance(current, dict) and type(current.get("revision")) is int and current["revision"] > revision:
+                    continue
+                if current != record:
+                    await self.bot.db.set(guild_id, "staff_shift_config", record)
+            except Exception:
+                log.exception("Could not cache staff-shift settings for guild %s", guild_text)
+
+    async def shift_request(self, endpoint: str, body: dict) -> dict:
+        """Call the site's private shift API using the already configured bot link."""
+        if not self.session or not self.url or len(self.secret) < 32:
+            raise RuntimeError("مزامنة ATLAS غير مهيأة؛ تحقق من ATLAS_SITE_URL وATLAS_SYNC_SECRET.")
+        async with self.session.post(f"{self.url}/api/atlas/bot/shifts/{endpoint}", json=body,
+                                     headers={"Authorization": f"Bearer {self.secret}"}) as response:
+            data = await response.json(content_type=None)
+            if response.status != 200:
+                raise RuntimeError(str(data.get("error") or "تعذر الاتصال بنظام المناوبات.")[:200])
+            if not isinstance(data, dict):
+                raise RuntimeError("استجابة غير صالحة من نظام المناوبات.")
+            return data
+
+    async def shift_action(self, guild_id: int, user_id: int, action: str, *, actor_id: int | None = None,
+                           role_owned: bool = False, role_id: str | None = None) -> dict:
+        return await self.shift_request("action", {
+            "guild_id": str(guild_id), "user_id": str(user_id), "actor_id": str(actor_id or user_id),
+            "action": action, "event_key": uuid.uuid4().hex, "role_owned": role_owned, "role_id": role_id,
+        })
+
+    async def shift_runtime(self, guild_id: int) -> dict:
+        return await self.shift_request("runtime", {"guild_id": str(guild_id)})
+
+    async def shift_role_released(self, guild_id: int, shift_id: str) -> None:
+        await self.shift_request("role-released", {"guild_id": str(guild_id), "shift_id": shift_id})
 
     @tasks.loop(seconds=5)
     async def sync(self) -> None:
@@ -490,6 +590,7 @@ class SiteSync(commands.Cog):
                         return
                     data = await response.json()
                     pending = data.get("pending", [])
+                await self.cache_shift_settings(data.get("shift_settings"))
                 shared = data.get("global") or {}
                 if shared != (await self.bot.db.get(0, "atlas_global") or {}):
                     await self.bot.db.set(0, "atlas_global", shared)

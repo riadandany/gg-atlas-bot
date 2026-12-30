@@ -77,4 +77,28 @@ describe("Atlas store RPC mapping",()=>{
   expect(db).toHaveBeenCalledWith("rpc/atlas_store_earn",expect.objectContaining({body:JSON.stringify({p_discord_id:identity.discordId,p_reason:"work",p_idempotency_key:`bot:${identity.discordId}:work:123456789012345678`})}));
   expect(res.statusCode).toBe(409); expect(res.body).toMatchObject({code:"reward_cooldown",retry_after_seconds:41});
  });
+
+ it("does not expose products assigned to hidden categories",async()=>{
+  const db=vi.fn(async(path:string)=>path.startsWith("atlas_store_categories?")
+   ?[{id:"visible",name:"عام"}]
+   :[{id:"a",category_id:"visible"},{id:"b",category_id:"hidden"},{id:"c",category_id:null}]);
+  const res=response(); await createAtlasStore(deps(db)).catalog(request(),res);
+  expect(res.body.categories).toHaveLength(1);
+  expect(res.body.products.map((p:any)=>p.id)).toEqual(["a","c"]);
+ });
+
+ it("rejects malformed product metadata and kind instead of silently replacing them",async()=>{
+  const db=vi.fn();
+  for (const body of [
+   {name:"منتج",slug:"product",price_credits:10,metadata:"not-an-object"},
+   {name:"منتج",slug:"product",price_credits:10,metadata:{x:"x".repeat(5001)}},
+   {name:"منتج",slug:"product",price_credits:10,kind:"anything-else"},
+  ]) {
+   const res=response();
+   await createAtlasStore(deps(db)).adminProductCreate(request(body),res);
+   expect(res.statusCode).toBe(400);
+   expect(res.body.code).toBe("invalid_input");
+  }
+  expect(db).not.toHaveBeenCalled();
+ });
 });

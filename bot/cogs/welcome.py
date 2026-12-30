@@ -9,12 +9,25 @@ import discord
 from discord.ext import commands
 
 from visuals import PIL_OK, render_welcome_card
-from .common import SUCCESS, log_event, make_embed
+from .common import SUCCESS, assignable_role, log_event, make_embed
 
 log = logging.getLogger("ameer.welcome")
 
 
 BACKGROUNDS = Path(__file__).resolve().parents[1] / "data" / "welcome_bg"
+
+
+def render_goodbye_template(template: str, member: discord.Member) -> str:
+    guild = member.guild
+    count = str(guild.member_count or 0)
+    for name, value in (
+        ("user", member.mention), ("username", discord.utils.escape_markdown(member.display_name)),
+        ("server", discord.utils.escape_markdown(guild.name)), ("date", f"{discord.utils.utcnow():%Y-%m-%d}"),
+        ("created", f"{member.created_at:%Y-%m-%d}"), ("boosts", str(guild.premium_subscription_count or 0)),
+        ("count", count), ("member_count", count),
+    ):
+        template = template.replace("{" + name + "}", value)
+    return template
 
 
 def background_of(guild_id: int) -> bytes | None:
@@ -106,7 +119,7 @@ class WelcomeEvents(commands.Cog):
         role_id = await self.bot.db.get(guild.id, "autorole_id")
         if role_id:
             role = guild.get_role(int(role_id))
-            if role and guild.me and role < guild.me.top_role:
+            if role and assignable_role(guild, role):
                 try:
                     await member.add_roles(role, reason="ATLAS Auto Role")
                 except (discord.Forbidden, discord.HTTPException):
@@ -144,15 +157,7 @@ class WelcomeEvents(commands.Cog):
         channel = guild.get_channel(int(channel_id)) if channel_id else None
         if isinstance(channel, discord.TextChannel):
             template = str(await self.bot.db.get(guild.id, "goodbye_text") or "غادر {user} السيرفر.")
-            content = (
-                template.replace("{user}", discord.utils.escape_markdown(member.display_name))
-                .replace("{username}", discord.utils.escape_markdown(member.display_name))
-                .replace("{server}", discord.utils.escape_markdown(guild.name))
-                .replace("{date}", f"{discord.utils.utcnow():%Y-%m-%d}")
-                .replace("{created}", f"{member.created_at:%Y-%m-%d}")
-                .replace("{boosts}", str(guild.premium_subscription_count or 0))
-                .replace("{count}", str(guild.member_count or 0))
-            )
+            content = render_goodbye_template(template, member)
             try:
                 await channel.send(content, allowed_mentions=discord.AllowedMentions.none())
             except (discord.Forbidden, discord.HTTPException):

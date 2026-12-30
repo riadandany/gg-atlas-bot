@@ -2,6 +2,7 @@ import { discordFetch } from "./discordCache.js";
 import { timingSafeEqual, createHash, randomUUID } from "node:crypto";
 import type { Express, Request, Response } from "express";
 import { BOT_SETTINGS, type Field } from "../../shared/botSettings.js";
+import { DEFAULT_STAFF_SHIFT_SETTINGS } from "../../shared/staffShiftSettings.js";
 
 // Link between the website and the bot. The bot calls /api/atlas/bot/sync; the dashboard reads and writes /bot.
 import { THEME_HASHES } from "../../shared/themeHashes.js";
@@ -68,7 +69,8 @@ export function cleanSettings(input: unknown, channels: Ids, roles: Ids, extra: 
       : key === "ticket_support_role" ? v === null || roles.has(v)
       : key === "ticket_log_channel" || key === "panel_publish" ? v === null || channels.has(v)
       : key === "ticket_panels" ? isPanels(v)
-      : key === "ticket_publish" ? Array.isArray(v) && v.length >= 1 && v.length <= 10 && v.every((x) => /^[a-z0-9]{1,12}$/.test(x?.panel) && channels.has(x?.channel))
+      : key === "ticket_publish" ? Array.isArray(v) && v.length >= 1 && v.length <= 10 && v.every((x) => /^[a-z0-9]{1,12}$/.test(x?.panel) && channels.has(x?.channel)
+        && (x.action_id === undefined || (short(x.action_id, 64) && /^[a-zA-Z0-9_-]{16,64}$/.test(x.action_id))))
       : key === "ticket_support_roles" ? Array.isArray(v) && v.length <= 10 && v.every((x) => roles.has(x))
       : key === "ticket_closed_category" ? idOrNull(v)
       : key === "brand_color" ? v === "" || (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v))
@@ -124,8 +126,77 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
         .map((g: any) => ({ guild_id: g.guild_id, channels: g.channels, roles: g.roles, current: g.current, seen_at }));
       const saved = rows.length ? await db(`${table}?on_conflict=guild_id`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify(rows) }) : [];
       const shared = (await db(`${table}?guild_id=eq.global&select=current`))?.[0]?.current || {};
-      return res.json({ global: shared, pending: saved.filter((r: any) => r.version > r.applied_version).map((r: any) => ({ guild_id: r.guild_id, version: r.version, settings: r.pending })) });
+      let shift_settings: any[] = [];
+      const guildIds = [...new Set(saved.map((row: any) => row.guild_id).filter(isId))];
+      if (guildIds.length) {
+        try {
+          const configured = await db(`atlas_staff_shift_settings?guild_id=in.(${guildIds.join(",")})&select=guild_id,config,revision,updated_at`);
+          const byGuild = new Map((configured || []).map((row: any) => [row.guild_id, row]));
+          shift_settings = guildIds.map((guild_id) => {
+            const row: any = byGuild.get(guild_id);
+            return {
+              guild_id,
+              settings: row?.config && typeof row.config === "object" && !Array.isArray(row.config) ? row.config : DEFAULT_STAFF_SHIFT_SETTINGS,
+              revision: Number.isSafeInteger(Number(row?.revision)) && Number(row?.revision) >= 0 ? Number(row.revision) : 0,
+              updated_at: typeof row?.updated_at === "string" ? row.updated_at : null,
+            };
+          });
+        } catch {
+          // The additive shifts migration may be applied after this code; never break existing bot sync.
+          shift_settings = [];
+        }
+      }
+      return res.json({ global: shared, pending: saved.filter((r: any) => r.version > r.applied_version).map((r: any) => ({ guild_id: r.guild_id, version: r.version, settings: r.pending })), shift_settings });
     } catch { return fail(res, 503, "sync unavailable"); }
+  });
+
+  const botAuthorized = (req: Request) => {
+    const secret = process.env.ATLAS_SYNC_SECRET || "";
+    const given = Buffer.from(String(req.headers.authorization || ""));
+    const wanted = Buffer.from(`Bearer ${secret}`);
+    return secret.length >= 32 && given.length === wanted.length && timingSafeEqual(given, wanted);
+  };
+  const rpcError = (res: Response, error: any) => {
+    const code = String(error?.code || "");
+    const status = code === "P0002" ? 409 : code === "23505" || code === "P0001" ? 409
+      : code === "42501" ? 403 : code === "22023" ? 400 : 503;
+    return res.status(status).json({ error: status === 409 ? "تعارض في حالة المناوبة؛ حدّث الحالة وحاول مجدداً." : "تعذر تنفيذ عملية المناوبة.", code: code || "shift_storage_unavailable" });
+  };
+
+  // Only the bot, authenticated with the existing server-to-server secret, can mutate shift state.
+  app.post("/api/atlas/bot/shifts/action", async (req, res) => {
+    if (!botAuthorized(req)) return fail(res, 401, "unauthorized");
+    const { guild_id, user_id, actor_id, action, event_key, role_owned, role_id } = req.body || {};
+    if (![guild_id, user_id, actor_id].every(isId) || !["start", "end", "admin_end", "afk_start", "afk_end", "auto_end", "afk_timeout"].includes(action)
+        || typeof event_key !== "string" || !/^[A-Za-z0-9_-]{8,100}$/.test(event_key) || (role_owned !== undefined && typeof role_owned !== "boolean")
+        || (role_id !== undefined && role_id !== null && !isId(role_id))) {
+      return fail(res, 400, "invalid shift action");
+    }
+    try {
+      const result = await db("rpc/atlas_staff_shift_action", { method: "POST", body: JSON.stringify({
+        p_guild_id: guild_id, p_user_id: user_id, p_actor_id: actor_id, p_action: action,
+        p_event_key: event_key, p_role_owned: role_owned === true, p_role_id: role_id || null,
+      }) });
+      return res.json(result);
+    } catch (error) { return rpcError(res, error); }
+  });
+
+  app.post("/api/atlas/bot/shifts/runtime", async (req, res) => {
+    if (!botAuthorized(req)) return fail(res, 401, "unauthorized");
+    const guildId = req.body?.guild_id;
+    if (!isId(guildId)) return fail(res, 400, "invalid guild id");
+    try { return res.json(await db("rpc/atlas_staff_shift_runtime", { method: "POST", body: JSON.stringify({ p_guild_id: guildId }) })); }
+    catch (error) { return rpcError(res, error); }
+  });
+
+  app.post("/api/atlas/bot/shifts/role-released", async (req, res) => {
+    if (!botAuthorized(req)) return fail(res, 401, "unauthorized");
+    const { guild_id, shift_id } = req.body || {};
+    if (!isId(guild_id) || typeof shift_id !== "string" || !/^[0-9a-f-]{36}$/i.test(shift_id)) return fail(res, 400, "invalid role receipt");
+    try {
+      const released = await db("rpc/atlas_staff_shift_role_released", { method: "POST", body: JSON.stringify({ p_guild_id: guild_id, p_shift_id: shift_id }) });
+      return res.json({ ok: true, released: released === true });
+    } catch (error) { return rpcError(res, error); }
   });
 
   const load = async (req: Request, res: Response) => {
@@ -263,6 +334,12 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
       if ("giveaway_start" in queued) {
         const giveaway = queued.giveaway_start as Record<string, unknown>;
         queued.giveaway_start = { ...giveaway, action_id: typeof giveaway.action_id === "string" ? giveaway.action_id : randomUUID() };
+      }
+      if (Array.isArray(queued.ticket_publish)) {
+        queued.ticket_publish = (queued.ticket_publish as Record<string, unknown>[]).map((item) => ({
+          ...item,
+          action_id: typeof item.action_id === "string" ? item.action_id : randomUUID(),
+        }));
       }
       const pending: Record<string, unknown> = { ...(waiting ? row.pending : {}), ...queued };
       // Two sends before the bot's next sync must both happen.

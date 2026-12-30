@@ -5,7 +5,7 @@ import io
 import discord
 from discord.ext import commands
 
-from helpdesk_rules import average, clean_tag, duration, to_csv
+from helpdesk_rules import average, clean_tag, duration, normalize_days, report_summary, to_csv
 
 STATES = {"مفتوحة": "🟢", "قيد-المعالجة": "🟡", "بانتظار-العضو": "🟠"}
 QUERY = ("SELECT t.id, t.channel_id, t.user_id, t.claimed_by, t.status, t.priority, t.created, t.closed, "
@@ -101,13 +101,17 @@ class Helpdesk(commands.Cog):
     @commands.command(name="report", aliases=["تقرير"])
     @commands.has_permissions(manage_guild=True)
     async def report(self, ctx: commands.Context, days: int = 30) -> None:
-        days = max(1, min(days, 365))
+        days = normalize_days(days)
         since = discord.utils.utcnow().timestamp() - days * 86400
         rows = await self.bot.db.fetchall(QUERY + "AND t.created>=? ORDER BY t.id", (ctx.guild.id, since))
         top = collections.Counter(r["claimed_by"] for r in rows if r["claimed_by"]).most_common(5)
+        summary = report_summary(rows)
         embed = discord.Embed(title=f"تقرير التذاكر — {days} يوم", colour=0xD8B566)
         embed.add_field(name="العدد", value=str(len(rows)))
-        embed.add_field(name="متوسط أول رد", value=duration(average(rows, "created", "first_reply")))
+        embed.add_field(name="حالات التذاكر", value="\n".join(
+            f"{status}: {count}" for status, count in summary["states"].items()) or "لا توجد تذاكر", inline=False)
+        embed.add_field(name="متوسط أول رد", value=duration(summary["first_reply_average"]))
+        embed.add_field(name="بانتظار أول رد", value=str(summary["awaiting_first_reply"]))
         embed.add_field(name="متوسط الإغلاق", value=duration(average(rows, "created", "closed")))
         embed.add_field(name="الأكثر نشاطًا", value="\n".join(f"<@{i}>: {n}" for i, n in top) or "—", inline=False)
         await ctx.reply(embed=embed, file=discord.File(io.BytesIO(to_csv(rows)), "tickets.csv"))

@@ -62,6 +62,8 @@ DEFAULTS: dict[str, Any] = {
     "season_last_month": None,
     "emergency_active": False,
     "waiting_room_enabled": True,
+    # Local cache only; Supabase/Postgres remains the authoritative shift-config store.
+    "staff_shift_config": None,
 }
 
 SCHEMA = """
@@ -242,6 +244,23 @@ CREATE TABLE IF NOT EXISTS scheduled_messages (
     next_run REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_scheduled_due ON scheduled_messages(next_run);
+CREATE TABLE IF NOT EXISTS appointments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    channel_id INTEGER NOT NULL,
+    creator_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    starts_at REAL NOT NULL,
+    ends_at REAL NOT NULL,
+    timezone TEXT NOT NULL,
+    reminder_at REAL NOT NULL,
+    reminder_sent INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled','cancelled','completed')),
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_appointments_due ON appointments(status, reminder_sent, reminder_at);
+CREATE INDEX IF NOT EXISTS idx_appointments_creator_window ON appointments(guild_id, creator_id, status, starts_at, ends_at);
 CREATE TABLE IF NOT EXISTS birthdays (
     guild_id INTEGER NOT NULL,
     user_id INTEGER NOT NULL,
@@ -258,6 +277,7 @@ CREATE INDEX IF NOT EXISTS idx_giveaways_due ON giveaways(status, ends);
 CREATE INDEX IF NOT EXISTS idx_applications_review ON applications(review_message_id);
 CREATE INDEX IF NOT EXISTS idx_suggestions_msg ON suggestions(message_id);
 CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders(due);
+CREATE INDEX IF NOT EXISTS idx_appointments_guild_window ON appointments(guild_id, status, starts_at);
 """
 
 

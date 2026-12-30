@@ -34,9 +34,13 @@ class MemberCounter(commands.Cog):
     async def setup_counter(self, interaction: discord.Interaction, channel: discord.VoiceChannel) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
         await self.bot.db.set(interaction.guild.id, "member_counter_channel", channel.id)
-        await self._update(interaction.guild)
+        updated = await self._update(interaction.guild)
         await interaction.followup.send(
-            embed=make_embed("👥 تم ضبط العداد", f"الروم: {channel.mention}\nيتحدث كل 15 دقيقة.", SUCCESS),
+            embed=make_embed(
+                "👥 تم ضبط العداد" if updated else "⚠️ تم حفظ الإعداد دون تحديث الاسم",
+                f"الروم: {channel.mention}\n{'يتحدث كل 15 دقيقة.' if updated else 'تحقق من صلاحية Manage Channels للبوت ثم أعد المحاولة.'}",
+                SUCCESS if updated else 0xF5C542,
+            ),
             ephemeral=True,
         )
 
@@ -45,24 +49,29 @@ class MemberCounter(commands.Cog):
         await self.bot.db.set(interaction.guild.id, "member_counter_channel", None)
         await interaction.response.send_message("تم إيقاف العداد.", ephemeral=True)
 
-    async def _update(self, guild: discord.Guild) -> None:
+    async def _update(self, guild: discord.Guild) -> bool:
         channel_id = await self.bot.db.get(guild.id, "member_counter_channel")
         channel = guild.get_channel(int(channel_id)) if channel_id else None
         if not isinstance(channel, discord.VoiceChannel):
-            return
+            return False
         count = guild.member_count or len(guild.members)
         name = f"👥 الأعضاء: {count:,}"
         if channel.name == name:
-            return
+            return True
         try:
             await channel.edit(name=name, reason="تحديث عداد الأعضاء")
+            return True
         except discord.HTTPException:
             log.warning("Could not rename counter channel in guild %s", guild.id)
+            return False
 
     @tasks.loop(minutes=15)
     async def refresh(self) -> None:
         for guild in list(self.bot.guilds):
-            await self._update(guild)
+            try:
+                await self._update(guild)
+            except Exception:
+                log.exception("Could not refresh member counter in guild %s", guild.id)
 
     @refresh.before_loop
     async def before_refresh(self) -> None:
