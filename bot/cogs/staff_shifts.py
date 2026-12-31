@@ -43,7 +43,10 @@ async def _authorize(member: discord.Member, config: dict[str, Any], key: str) -
     if _owner_or_admin(member):
         return True
     permissions = config.get("permissions") or {}
-    return _has_role(member, permissions.get(key, []))
+    role_ids = permissions.get(key, [])
+    if key == "use_role_ids" and not role_ids:
+        return True
+    return _has_role(member, role_ids)
 
 
 def _embed(title: str, description: str, *, color: int = 0xC9A84C) -> discord.Embed:

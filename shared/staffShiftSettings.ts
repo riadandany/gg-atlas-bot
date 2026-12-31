@@ -50,18 +50,18 @@ const emptyPermissions = (): StaffShiftPermissions => ({
 });
 
 export const DEFAULT_STAFF_SHIFT_SETTINGS: StaffShiftSettings = {
-  enabled: false,
+  enabled: true,
   shift_role_id: null,
   log_channel_id: null,
   notification_channel_id: null,
   timezone: "UTC",
-  shift_notifications_enabled: true,
+  shift_notifications_enabled: false,
   max_shift_minutes: null,
-  auto_logout_enabled: true,
+  auto_logout_enabled: false,
   warning_before_minutes: 10,
   allow_rejoin_after_logout: true,
   min_shift_minutes: null,
-  afk_enabled: true,
+  afk_enabled: false,
   max_afk_minutes: null,
   max_afk_count: null,
   afk_limit_action: "end_afk",
@@ -196,10 +196,9 @@ export function validateStaffShiftSettings(
   if (value.auto_logout_enabled && maxShift !== null && Number(value.warning_before_minutes) >= maxShift) {
     return { settings: null, error: "يجب أن يكون التنبيه قبل نهاية المناوبة بمدة أقل من الحد الأقصى للمناوبة." };
   }
-  if (value.enabled && (!shiftRole || !logChannel || !permissions.use_role_ids.length
-      || (value.auto_logout_enabled && maxShift === null)
+  if (value.enabled && ((value.auto_logout_enabled && maxShift === null)
       || (value.afk_enabled && maxAfk === null))) {
-    return { settings: null, error: "قبل التفعيل حدّد رتبة المناوبة، قناة السجلات، رتب الاستخدام، وحدود الخروج التلقائي وAFK المفعّلة." };
+    return { settings: null, error: "قبل التفعيل حدّد حدود الخروج التلقائي واستراحة AFK عند تشغيل أيٍّ منهما." };
   }
 
   return {

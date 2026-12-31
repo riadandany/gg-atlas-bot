@@ -90,7 +90,7 @@ def test_shift_settings_cache_advances_only_to_a_newer_valid_revision():
     }
 
 
-def test_shift_controls_are_persistent_and_owner_bypasses_configured_role_lists():
+def test_shift_controls_are_persistent_and_global_use_does_not_open_admin_actions():
     from cogs.staff_shifts import ShiftPanelView, _authorize
 
     class FakeBot:
@@ -109,4 +109,5 @@ def test_shift_controls_are_persistent_and_owner_bypasses_configured_role_lists(
     config = {"permissions": {"use_role_ids": ["789"]}}
     assert asyncio.run(_authorize(owner, config, "use_role_ids")) is True
     assert asyncio.run(_authorize(ordinary, config, "use_role_ids")) is True
-    assert asyncio.run(_authorize(ordinary, {"permissions": {"use_role_ids": []}}, "use_role_ids")) is False
+    assert asyncio.run(_authorize(ordinary, {"permissions": {"use_role_ids": []}}, "use_role_ids")) is True
+    assert asyncio.run(_authorize(ordinary, {"permissions": {"end_other_shifts_role_ids": []}}, "end_other_shifts_role_ids")) is False

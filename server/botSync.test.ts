@@ -172,6 +172,43 @@ it("returns shift settings in one batch and tolerates an unapplied shift migrati
   } finally { server.close(); }
 });
 
+it("creates and returns a globally enabled shift config for a newly observed guild", async () => {
+  const gid = "123456789012345678", secret = "s".repeat(40);
+  process.env.ATLAS_SYNC_SECRET = secret;
+  const settings = new Map<string, any>();
+  const app = express(); app.use(express.json());
+  registerBotSync(app, {
+    db: async (path, init) => {
+      if (path.startsWith("atlas_staff_shift_settings?guild_id=in.")) {
+        return [...settings.values()].filter((row) => path.includes(row.guild_id));
+      }
+      if (path.startsWith("atlas_staff_shift_settings?on_conflict=") && init?.method === "POST") {
+        for (const row of JSON.parse(String(init.body))) {
+          if (!settings.has(row.guild_id)) settings.set(row.guild_id, { ...row, revision: 0, updated_at: null });
+        }
+        return [];
+      }
+      if (path.startsWith("atlas_bot_guilds?guild_id=eq.global")) return [];
+      if (init?.method === "POST") return JSON.parse(String(init.body)).map((item: any) => ({ pending: {}, version: 0, applied_version: 0, ...item }));
+      return [];
+    },
+    guildAuth: async () => null, botInGuild: async () => true, sameOrigin: () => true,
+  });
+  const server = app.listen(0);
+  try {
+    const response = await fetch(`http://127.0.0.1:${(server.address() as any).port}/api/atlas/bot/sync`, {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
+      body: JSON.stringify({ guilds: [{ guild_id: gid, channels: [], roles: [], current: {} }] }),
+    });
+    const data = await response.json();
+    expect(response.status).toBe(200);
+    expect(settings.has(gid)).toBe(true);
+    expect(data.shift_settings).toMatchObject([{ guild_id: gid, revision: 0, settings: {
+      enabled: true, shift_role_id: null, log_channel_id: null, permissions: { use_role_ids: [] },
+    } }]);
+  } finally { server.close(); }
+});
+
 it("exposes shift mutation and recovery only to the authenticated bot and delegates state to Postgres RPCs", async () => {
   const secret = "shift-test-secret-012345678901234567890123456789";
   process.env.ATLAS_SYNC_SECRET = secret;

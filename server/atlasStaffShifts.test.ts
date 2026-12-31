@@ -34,7 +34,7 @@ function createApp(db: (path: string, init?: RequestInit) => Promise<any>, opts:
   return app;
 }
 
-it("returns disabled defaults when no per-guild shift config exists", async () => {
+it("returns globally enabled defaults when no per-guild shift config exists", async () => {
   const app = createApp(async (path) => path.startsWith("atlas_bot_guilds?") ? [snapshot] : []);
   const server = app.listen(0);
   try {
@@ -42,7 +42,10 @@ it("returns disabled defaults when no per-guild shift config exists", async () =
     const data = await response.json();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(data).toMatchObject({ guild_id: guildId, revision: 0, settings: { enabled: false, timezone: "UTC" } });
+    expect(data).toMatchObject({ guild_id: guildId, revision: 0, settings: {
+      enabled: true, timezone: "UTC", shift_role_id: null, log_channel_id: null,
+      permissions: { use_role_ids: [] },
+    } });
   } finally { server.close(); }
 });
 
@@ -121,6 +124,28 @@ it("validates guild roles/channels and writes a revisioned, auditable config", a
       p_config: enabledSettings,
     });
     expect(rpcBody.p_event_key).toBe("shift-config-save-0001");
+  } finally { server.close(); }
+});
+
+it("accepts the global-use setup without per-guild role or log-channel configuration", async () => {
+  let savedConfig: any;
+  const app = createApp(async (path, init) => {
+    if (path.startsWith("atlas_bot_guilds?")) return [snapshot];
+    if (path === "rpc/atlas_save_staff_shift_settings") {
+      const body = JSON.parse(String(init?.body));
+      savedConfig = body.p_config;
+      return { guild_id: guildId, config: body.p_config, revision: 1, updated_at: "2026-12-31T00:00:00Z" };
+    }
+    return [];
+  });
+  const server = app.listen(0);
+  try {
+    const response = await fetch(`http://127.0.0.1:${(server.address() as any).port}/api/atlas/dashboard/guilds/${guildId}/shifts/settings`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ expected_revision: 0, settings: DEFAULT_STAFF_SHIFT_SETTINGS }),
+    });
+    expect(response.status).toBe(200);
+    expect(savedConfig).toMatchObject({ enabled: true, shift_role_id: null, log_channel_id: null, permissions: { use_role_ids: [] } });
   } finally { server.close(); }
 });
 

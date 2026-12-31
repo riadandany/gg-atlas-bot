@@ -130,8 +130,19 @@ export function registerBotSync(app: Express, { db, guildAuth, botInGuild, sameO
       const guildIds = [...new Set(saved.map((row: any) => row.guild_id).filter(isId))];
       if (guildIds.length) {
         try {
-          const configured = await db(`atlas_staff_shift_settings?guild_id=in.(${guildIds.join(",")})&select=guild_id,config,revision,updated_at`);
-          const byGuild = new Map((configured || []).map((row: any) => [row.guild_id, row]));
+          const settingsPath = `atlas_staff_shift_settings?guild_id=in.(${guildIds.join(",")})&select=guild_id,config,revision,updated_at`;
+          let configured = await db(settingsPath);
+          let byGuild = new Map((configured || []).map((row: any) => [row.guild_id, row]));
+          const missing = guildIds.filter((guild_id) => !byGuild.has(guild_id));
+          if (missing.length) {
+            await db("atlas_staff_shift_settings?on_conflict=guild_id", {
+              method: "POST",
+              headers: { Prefer: "resolution=ignore-duplicates" },
+              body: JSON.stringify(missing.map((guild_id) => ({ guild_id, config: DEFAULT_STAFF_SHIFT_SETTINGS }))),
+            });
+            configured = await db(settingsPath);
+            byGuild = new Map((configured || []).map((row: any) => [row.guild_id, row]));
+          }
           shift_settings = guildIds.map((guild_id) => {
             const row: any = byGuild.get(guild_id);
             return {
