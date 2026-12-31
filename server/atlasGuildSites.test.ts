@@ -55,6 +55,11 @@ it("normalizes and reserves slugs and validates bounded public configuration", (
   expect(validateGuildSiteConfig({ ...baseConfig, imageUrl: "https://evil.example/not-uploaded.png" })).toBe(false);
   expect(validateGuildSiteConfig({ ...baseConfig, imageUrl: "https://storage.example/storage/v1/object/public/atlas-media/guild/hero.webp" })).toBe(true);
   expect(validateGuildSiteConfig({ ...baseConfig, theme: "system" })).toBe(false);
+  expect(validateGuildSiteConfig({ ...baseConfig, socialLinks: [{ label: "YouTube", url: "https://youtube.com/@atlas" }] })).toBe(true);
+  expect(validateGuildSiteConfig({ ...baseConfig, customButtons: [{ label: "متجر المجتمع", url: "https://shop.example.com" }] })).toBe(true);
+  expect(validateGuildSiteConfig({ ...baseConfig, socialLinks: [{ label: "رابط", url: "javascript:alert(1)" }] })).toBe(false);
+  expect(validateGuildSiteConfig({ ...baseConfig, customButtons: [{ label: "رابط", url: "https://user:pass@example.com" }] })).toBe(false);
+  expect(normalizeGuildSiteConfig({ ...legacy, imageUrl: "", bannerUrl: "", theme: "light" })).toMatchObject({ socialLinks: [], customButtons: [] });
   expect(publicGuildSiteFields({ ...baseConfig, showRules: false, showStaff: false })).not.toHaveProperty("rules");
 });
 

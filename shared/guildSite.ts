@@ -1,16 +1,19 @@
 export type GuildSiteStaff = { name: string; role: string };
+export type GuildSiteLink = { label: string; url: string };
 
 export type GuildSiteConfig = {
   slug: string; title: string; description: string; inviteUrl: string; published: boolean;
   showRules: boolean; rules: string[]; showStaff: boolean; staff: GuildSiteStaff[];
   showMembers: boolean; showOnline: boolean; primaryColor: string; accentColor: string;
   imageUrl: string; bannerUrl: string; theme: "light" | "dark";
+  socialLinks: GuildSiteLink[]; customButtons: GuildSiteLink[];
 };
 
 export const DEFAULT_GUILD_SITE_CONFIG: GuildSiteConfig = {
   slug: "", title: "", description: "", inviteUrl: "", published: false,
   showRules: false, rules: [], showStaff: false, staff: [], showMembers: false, showOnline: false,
   primaryColor: "#14243D", accentColor: "#C49A47", imageUrl: "", bannerUrl: "", theme: "light",
+  socialLinks: [], customButtons: [],
 };
 
 const RESERVED_SLUGS = new Set(["admin", "api", "dashboard", "help", "login", "s", "store", "templates", "u", "www"]);
@@ -19,13 +22,28 @@ const colorPattern = /^#[0-9a-fA-F]{6}$/;
 const discordInvitePattern = /^https:\/\/(?:discord\.gg\/[a-zA-Z0-9-]{2,64}|discord\.com\/invite\/[a-zA-Z0-9-]{2,64})\/?$/;
 const imageUrlPattern = /^https:\/\/[a-zA-Z0-9.-]+\/storage\/v1\/object\/public\/atlas-media\/[a-zA-Z0-9/_-]+\.(?:png|jpe?g|webp|gif)(?:\?[^#]{0,500})?$/i;
 
+function validWebUrl(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 300) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && Boolean(url.hostname) && !url.username && !url.password;
+  } catch { return false; }
+}
+
+function validLinks(value: unknown, max: number) {
+  return Array.isArray(value) && value.length <= max && value.every((item) =>
+    item && typeof item === "object" && !Array.isArray(item)
+    && typeof item.label === "string" && item.label.trim().length > 0 && item.label.length <= 32
+    && validWebUrl(item.url));
+}
+
 export function normalizeGuildSiteSlug(input: unknown): string | null {
   if (typeof input !== "string") return null;
   const value = input.trim().toLowerCase();
   return slugPattern.test(value) && !RESERVED_SLUGS.has(value) ? value : null;
 }
 
-/** Adds defaults for older JSONB rows that predate image and theme options. */
+/** Fills additions made after older JSONB rows were created. */
 export function normalizeGuildSiteConfig(input: unknown): GuildSiteConfig | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   const raw = input as Partial<GuildSiteConfig>;
@@ -33,6 +51,8 @@ export function normalizeGuildSiteConfig(input: unknown): GuildSiteConfig | null
   if (merged.theme !== "light" && merged.theme !== "dark") merged.theme = "light";
   if (typeof merged.imageUrl !== "string") merged.imageUrl = "";
   if (typeof merged.bannerUrl !== "string") merged.bannerUrl = "";
+  if (!Array.isArray(merged.socialLinks)) merged.socialLinks = [];
+  if (!Array.isArray(merged.customButtons)) merged.customButtons = [];
   return validateGuildSiteConfig(merged) ? merged : null;
 }
 
@@ -51,6 +71,7 @@ export function validateGuildSiteConfig(input: unknown): input is GuildSiteConfi
   if (typeof value.primaryColor !== "string" || !colorPattern.test(value.primaryColor) || typeof value.accentColor !== "string" || !colorPattern.test(value.accentColor)) return false;
   if (typeof value.imageUrl !== "string" || value.imageUrl.length > 600 || (value.imageUrl !== "" && !imageUrlPattern.test(value.imageUrl))) return false;
   if (typeof value.bannerUrl !== "string" || value.bannerUrl.length > 600 || (value.bannerUrl !== "" && !imageUrlPattern.test(value.bannerUrl))) return false;
+  if (!validLinks(value.socialLinks, 12) || !validLinks(value.customButtons, 8)) return false;
   return value.theme === "light" || value.theme === "dark";
 }
 
@@ -59,6 +80,7 @@ export function publicGuildSiteFields(config: GuildSiteConfig) {
     slug: config.slug, title: config.title, description: config.description, inviteUrl: config.inviteUrl,
     primaryColor: config.primaryColor, accentColor: config.accentColor,
     imageUrl: config.imageUrl, bannerUrl: config.bannerUrl, theme: config.theme,
+    socialLinks: config.socialLinks, customButtons: config.customButtons,
     showRules: config.showRules, ...(config.showRules ? { rules: config.rules } : {}),
     showStaff: config.showStaff, ...(config.showStaff ? { staff: config.staff } : {}),
     showMembers: config.showMembers, showOnline: config.showOnline,

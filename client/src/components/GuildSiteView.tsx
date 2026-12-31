@@ -1,10 +1,10 @@
 import type { CSSProperties } from "react";
-import { ArrowUpRight, BookOpen, Crown, Users } from "lucide-react";
+import { ArrowUpRight, BookOpen, Crown, ExternalLink, Link2, Users } from "lucide-react";
 import type { GuildSiteConfig } from "../../../shared/guildSite";
 
 export type GuildSiteViewConfig = Pick<GuildSiteConfig,
   "slug" | "title" | "description" | "inviteUrl" | "primaryColor" | "accentColor" | "showRules" | "showStaff" | "imageUrl" | "bannerUrl" | "theme"
-> & Partial<Pick<GuildSiteConfig, "rules" | "staff" | "showMembers" | "showOnline">>;
+> & Partial<Pick<GuildSiteConfig, "rules" | "staff" | "showMembers" | "showOnline" | "socialLinks" | "customButtons">>;
 
 export default function GuildSiteView({
   page,
@@ -23,6 +23,8 @@ export default function GuildSiteView({
   } as CSSProperties;
   const rules = page.showRules && Array.isArray(page.rules) ? page.rules : [];
   const staff = page.showStaff && Array.isArray(page.staff) ? page.staff : [];
+  const socialLinks = Array.isArray(page.socialLinks) ? page.socialLinks : [];
+  const customButtons = Array.isArray(page.customButtons) ? page.customButtons : [];
 
   return <main className={`atlas-guild-site${preview ? " is-preview" : ""} theme-${page.theme || "light"}` } style={style} dir="rtl">
     {preview && <div className="guild-site-preview-label"><span/> معاينة خاصة · تغييراتك غير محفوظة أو منشورة</div>}
@@ -34,7 +36,7 @@ export default function GuildSiteView({
     </header>
 
     <section className="guild-site-hero">
-      <div className="guild-site-glow" aria-hidden="true"/>{page.bannerUrl && <img className="guild-site-banner" src={page.bannerUrl} alt="" loading="lazy"/>}
+      <div className="guild-site-glow" aria-hidden="true"/>
       <div className="guild-site-hero-copy">
         {page.imageUrl && <img className="guild-site-community-image" src={page.imageUrl} alt="صورة المجتمع" loading="lazy"/>}
         <p className="guild-site-eyebrow"><span/> مساحة المجتمع</p>
@@ -45,12 +47,21 @@ export default function GuildSiteView({
             ? <button className="guild-site-primary" type="button" disabled>انضم إلى السيرفر <ArrowUpRight size={16}/></button>
             : <a className="guild-site-primary" href={page.inviteUrl} target="_blank" rel="noopener noreferrer">انضم إلى السيرفر <ArrowUpRight size={16}/></a>
             : <span className="guild-site-no-invite">لم يضف المسؤول رابط دعوة بعد</span>}
+          {customButtons.map((button, index) => <a className="guild-site-secondary" key={`${index}:${button.label}`} href={button.url} target="_blank" rel="noopener noreferrer">{button.label}<ExternalLink size={14}/></a>)}
           {page.showMembers && <span className="guild-site-stat"><Users size={16}/>{Number.isSafeInteger(memberCount) ? memberCount!.toLocaleString("en-US") : preview ? "—" : "غير متاح"} عضو</span>}
           {page.showOnline && <span className="guild-site-stat"><i className="guild-site-online-dot"/>{Number.isSafeInteger(onlineCount) ? onlineCount!.toLocaleString("en-US") : "غير متاح"} متصل</span>}
         </div>
       </div>
-      <div className="guild-site-orbit" aria-hidden="true"><span/><span/><i/></div>
+      <div className={`guild-site-hero-visual${page.bannerUrl ? " has-banner" : ""}`} aria-label={page.bannerUrl ? "بانر المجتمع" : undefined}>
+        {page.bannerUrl ? <img src={page.bannerUrl} alt="" fetchPriority="high"/> : page.imageUrl ? <img src={page.imageUrl} alt="" loading="lazy"/> : <span className="guild-site-visual-placeholder">{(page.title || "م").trim().slice(0, 1)}</span>}
+        <span className="guild-site-visual-caption"><i/><span>{page.bannerUrl ? "بانر المجتمع" : "مجتمع ATLAS"}</span></span>
+      </div>
     </section>
+
+    {socialLinks.length > 0 && <section className="guild-site-social-section" aria-label="روابط التواصل">
+      <div><small>تواصل معنا</small><h2>تابع المجتمع</h2></div>
+      <div className="guild-site-social-links">{socialLinks.map((link, index) => <a key={`${index}:${link.label}`} href={link.url} target="_blank" rel="noopener noreferrer"><Link2 size={15}/><span>{link.label}</span><ArrowUpRight size={13}/></a>)}</div>
+    </section>}
 
     {rules.length > 0 && <section className="guild-site-section">
       <div className="guild-site-section-heading"><span><BookOpen size={18}/></span><div><small>إرشادات المجتمع</small><h2>قوانين السيرفر</h2></div></div>

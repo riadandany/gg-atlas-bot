@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ExternalLink, Eye, LoaderCircle, Save, ShieldCheck } from "lucide-react";
+import { ExternalLink, Eye, ImagePlus, Link2, LoaderCircle, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { atlasDashboardMutation, atlasDashboardRequest, type DiscordSession } from "@/lib/atlasAuth";
 import GuildSiteView from "@/components/GuildSiteView";
 import ImageUpload from "@/components/ImageUpload";
@@ -35,6 +35,9 @@ export default function GuildSiteManager({ guildId, name, members, session }: { 
   const normalizedSlug = normalizeGuildSiteSlug(draft.slug);
   const publicUrl = useMemo(() => normalizedSlug ? `${window.location.origin}/s/${encodeURIComponent(normalizedSlug)}` : "", [normalizedSlug]);
   const set = <K extends keyof GuildSiteConfig>(key: K, value: GuildSiteConfig[K]) => setDraft((current) => ({ ...current, [key]: value }));
+  const updateLink = (key: "socialLinks" | "customButtons", index: number, field: "label" | "url", value: string) => set(key, draft[key].map((item, itemIndex) => itemIndex === index ? { ...item, [field]: value } : item));
+  const addLink = (key: "socialLinks" | "customButtons") => set(key, [...draft[key], { label: "", url: "" }]);
+  const removeLink = (key: "socialLinks" | "customButtons", index: number) => set(key, draft[key].filter((_, itemIndex) => itemIndex !== index));
   const setRulesText = (text: string) => set("rules", text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean));
   const rulesText = draft.rules.join("\n");
   const staffText = draft.staff.map((person) => `${person.name} | ${person.role}`).join("\n");
@@ -68,10 +71,40 @@ export default function GuildSiteManager({ guildId, name, members, session }: { 
           <h3>المعلومات الأساسية</h3>
           <label>رابط الصفحة <span dir="ltr">/s/</span><input dir="ltr" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={32} value={draft.slug} onChange={(event) => set("slug", event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="my-community" aria-label="المعرّف المخصص لصفحة المجتمع"/><small>{publicUrl || "اكتب رابطًا لاتينيًا قصيرًا؛ يجب أن يكون فريدًا وغير محجوز."}</small></label>
           <label>اسم المجتمع<input maxLength={80} value={draft.title} onChange={(event) => set("title", event.target.value)} placeholder={name}/></label>
-          <label>وصف الصفحة <small>{draft.description.length}/1000</small><textarea maxLength={1000} rows={4} value={draft.description} onChange={(event) => set("description", event.target.value)} placeholder="اكتب نبذة واضحة عن المجتمع…"/></label>
-          <ImageUpload label="صورة المجتمع" value={draft.imageUrl} onChange={(url) => set("imageUrl", url)} auth={{ account: true }} />
-          <ImageUpload label="بانر المجتمع" value={draft.bannerUrl} onChange={(url) => set("bannerUrl", url)} auth={{ account: true }} />
+          <label>وصف الصفحة <small>{draft.description.length}/1000</small><textarea maxLength={1000} rows={4} value={draft.description} onChange={(event) => set("description", event.target.value)} placeholder="اكتب نبذة واضحة عن المجتمع وما يميّزه…"/><small>يظهر الوصف تحت اسم السيرفر في واجهتك العامة.</small></label>
           <label>رابط دعوة Discord<input type="url" dir="ltr" maxLength={200} value={draft.inviteUrl} onChange={(event) => set("inviteUrl", event.target.value.trim())} placeholder="https://discord.gg/..."/><small>يُقبل رابط Discord الآمن فقط؛ لا نجلب الرابط من الخادم.</small></label>
+        </article>
+
+        <article className="gsm-card gsm-media-card">
+          <h3><ImagePlus size={17}/> صور وهوية المجتمع</h3>
+          <p className="gsm-card-intro">ارفع الصور من جهازك مباشرة. صورة المجتمع تظهر بجانب الاسم، والبانر هو الصورة الرئيسية الكبيرة بدل الرسوم الكوكبية.</p>
+          <div className="gsm-media-grid">
+            <ImageUpload label="صورة المجتمع / الشعار" value={draft.imageUrl} onChange={(url) => set("imageUrl", url)} auth={{ account: true }} />
+            <ImageUpload label="بانر المجتمع (الصورة الرئيسية)" value={draft.bannerUrl} onChange={(url) => set("bannerUrl", url)} auth={{ account: true }} />
+          </div>
+          <small className="gsm-media-hint">PNG أو JPG أو WEBP أو GIF. اسحب الصورة هنا أو اضغط المساحة لاختيارها.</small>
+        </article>
+
+        <article className="gsm-card gsm-links-card">
+          <h3><Link2 size={17}/> روابط التواصل الاجتماعي</h3>
+          <p className="gsm-card-intro">أضف روابط Kick وYouTube وFacebook وأي منصة أخرى تريدها. تظهر كروابط أنيقة في صفحة المجتمع.</p>
+          {draft.socialLinks.map((link, index) => <div className="gsm-link-row" key={`social-${index}`}>
+            <label>اسم المنصة<input maxLength={32} value={link.label} onChange={(event) => updateLink("socialLinks", index, "label", event.target.value)} placeholder="Kick / YouTube / Facebook"/></label>
+            <label>رابط الصفحة<input type="url" dir="ltr" maxLength={300} value={link.url} onChange={(event) => updateLink("socialLinks", index, "url", event.target.value)} placeholder="https://..."/></label>
+            <button type="button" className="gsm-remove-link" aria-label={`حذف رابط ${link.label || index + 1}`} onClick={() => removeLink("socialLinks", index)}><Trash2 size={15}/></button>
+          </div>)}
+          <button type="button" className="gsm-add-link" disabled={draft.socialLinks.length >= 12} onClick={() => addLink("socialLinks")}><Plus size={15}/> إضافة رابط تواصل</button>
+        </article>
+
+        <article className="gsm-card gsm-links-card">
+          <h3><ExternalLink size={17}/> أزرار وروابط مخصصة</h3>
+          <p className="gsm-card-intro">أنشئ أزرارًا واضحة مثل المتجر، التسجيل، القوانين أو أي صفحة خارجية.</p>
+          {draft.customButtons.map((link, index) => <div className="gsm-link-row" key={`button-${index}`}>
+            <label>نص الزر<input maxLength={32} value={link.label} onChange={(event) => updateLink("customButtons", index, "label", event.target.value)} placeholder="مثال: متجر المجتمع"/></label>
+            <label>الرابط<input type="url" dir="ltr" maxLength={300} value={link.url} onChange={(event) => updateLink("customButtons", index, "url", event.target.value)} placeholder="https://..."/></label>
+            <button type="button" className="gsm-remove-link" aria-label={`حذف زر ${link.label || index + 1}`} onClick={() => removeLink("customButtons", index)}><Trash2 size={15}/></button>
+          </div>)}
+          <button type="button" className="gsm-add-link" disabled={draft.customButtons.length >= 8} onClick={() => addLink("customButtons")}><Plus size={15}/> إضافة زر مخصص</button>
         </article>
 
         <article className="gsm-card">
@@ -89,8 +122,6 @@ export default function GuildSiteManager({ guildId, name, members, session }: { 
           <label>نمط الصفحة<select value={draft.theme} onChange={(event) => set("theme", event.target.value as "light" | "dark")}><option value="light">نهاري</option><option value="dark">ليلي</option></select></label>
           <div className="gsm-colors"><label>الكحلي الأساسي<input type="color" value={draft.primaryColor} onChange={(event) => set("primaryColor", event.target.value)}/><code dir="ltr">{draft.primaryColor}</code></label><label>الذهبي الثانوي<input type="color" value={draft.accentColor} onChange={(event) => set("accentColor", event.target.value)}/><code dir="ltr">{draft.accentColor}</code></label></div>
         </article>
-
-        <article className="gsm-card gsm-future"><h3>أقسام إضافية</h3><p>المتجر، الأخبار، العروض، التقييمات، الفعاليات، السحوبات، البطولات، التقديم المفتوح وأعلى المستويات غير معروضة كميزات فعّالة الآن؛ لم يظهر في البيانات الحالية مصدر عام موثوق ومتكامل لها لكل سيرفر.</p></article>
 
         <article className="gsm-publish-card"><label className="gsm-toggle"><input type="checkbox" checked={draft.published} onChange={(event) => set("published", event.target.checked)}/><span><b>{draft.published ? "نشر الصفحة للزوار" : "تفعيل النشر بعد الحفظ"}</b><small>{draft.published ? "إيقاف الخيار ثم الحفظ يجعل الرابط العام غير متاح." : "تبقى الصفحة خاصة إلى أن تحفظ هذا الخيار مفعّلًا."}</small></span></label>
           {notice && <p className={`gsm-notice${notice.bad ? " is-bad" : ""}`} role={notice.bad ? "alert" : "status"}>{notice.text}</p>}
