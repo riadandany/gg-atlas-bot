@@ -552,9 +552,13 @@ class SiteSync(commands.Cog):
             raise RuntimeError("مزامنة ATLAS غير مهيأة؛ تحقق من ATLAS_SITE_URL وATLAS_SYNC_SECRET.")
         async with self.session.post(f"{self.url}/api/atlas/bot/shifts/{endpoint}", json=body,
                                      headers={"Authorization": f"Bearer {self.secret}"}) as response:
-            data = await response.json(content_type=None)
             if response.status != 200:
-                raise RuntimeError(str(data.get("error") or "تعذر الاتصال بنظام المناوبات.")[:200])
+                message = " ".join((await response.text()).split())[:120]
+                raise RuntimeError(f"تعذر الاتصال بنظام المناوبات (HTTP {response.status})" + (f": {message}" if message else "."))
+            try:
+                data = await response.json(content_type=None)
+            except (aiohttp.ContentTypeError, ValueError) as exc:
+                raise RuntimeError("استجابة غير صالحة من نظام المناوبات.") from exc
             if not isinstance(data, dict):
                 raise RuntimeError("استجابة غير صالحة من نظام المناوبات.")
             return data
@@ -572,7 +576,7 @@ class SiteSync(commands.Cog):
     async def shift_role_released(self, guild_id: int, shift_id: str) -> None:
         await self.shift_request("role-released", {"guild_id": str(guild_id), "shift_id": shift_id})
 
-    @tasks.loop(seconds=5)
+    @tasks.loop(seconds=300)
     async def sync(self) -> None:
         guilds = list(self.bot.guilds)
         try:

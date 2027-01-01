@@ -243,7 +243,7 @@ class StaffShifts(commands.Cog):
         except Exception as exc:
             await interaction.followup.send(str(exc)[:500], ephemeral=True)
 
-    @tasks.loop(seconds=30)
+    @tasks.loop(seconds=300)
     async def reconcile(self) -> None:
         site = self.bot.get_cog("SiteSync")
         if site is None or not getattr(site, "session", None):
@@ -251,7 +251,11 @@ class StaffShifts(commands.Cog):
         now = time.time()
         for guild in list(self.bot.guilds):
             try:
-                state = await site.shift_runtime(guild.id)
+                try:
+                    state = await site.shift_runtime(guild.id)
+                except RuntimeError as exc:
+                    log.warning("Shift reconciliation skipped; website API unavailable for guild %s: %s", guild.id, exc)
+                    break
                 config = state.get("settings") or {}
                 sessions = state.get("sessions") or []
                 if not config.get("enabled"):
